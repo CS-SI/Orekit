@@ -189,7 +189,7 @@ public class Attitude implements TimeStamped, TimeShiftable<Attitude> {
     }
 
     /** Get the satellite rotation acceleration.
-     * <p>The rotation acceleration. vector is defined in <strong>satellite</strong> frame.</p>
+     * <p>The rotation acceleration vector is defined in <strong>satellite</strong> frame.</p>
      * @return rotation acceleration
      * @see #getOrientation()
      * @see #getRotation()
@@ -197,5 +197,16 @@ public class Attitude implements TimeStamped, TimeShiftable<Attitude> {
     public Vector3D getRotationAcceleration() {
         return orientation.getRotationAcceleration();
     }
+
+    // To implement:
+    // /** Get the satellite rotation jerk.
+    //  * <p>The rotation jerk vector is defined in <strong>satellite</strong> frame.</p>
+    //  * @return rotation jerk
+    //  * @see #getOrientation()
+    //  * @see #getRotation()
+    //  */
+    // public Vector3D getRotationJerk() {
+    //     return orientation.getRotationJerk();
+    // }
 
 }

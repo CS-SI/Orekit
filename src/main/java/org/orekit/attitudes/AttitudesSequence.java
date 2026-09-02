@@ -37,12 +37,12 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeInterpolator;
 import org.orekit.time.TimeInterpolator;
 import org.orekit.utils.AngularDerivativesFilter;
-import org.orekit.utils.FieldPVCoordinatesProvider;
-import org.orekit.utils.PVCoordinatesProvider;
 import org.orekit.utils.TimeStampedAngularCoordinates;
 import org.orekit.utils.TimeStampedAngularCoordinatesHermiteInterpolator;
 import org.orekit.utils.TimeStampedFieldAngularCoordinates;
 import org.orekit.utils.TimeStampedFieldAngularCoordinatesHermiteInterpolator;
+import org.orekit.utils.FieldPVCoordinatesProvider;
+import org.orekit.utils.PVCoordinatesProvider;
 
 /** This classes manages a sequence of different attitude providers that are activated
  * in turn according to switching events. It includes non-zero transition durations between subsequent modes.
@@ -51,6 +51,9 @@ import org.orekit.utils.TimeStampedFieldAngularCoordinatesHermiteInterpolator;
  * @see AttitudesSwitcher
  */
 public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
+
+    /** Threshold (s) below which a transition window is treated as instantaneous and skipped. */
+    private static final double THRESHOLD = 1.0e-12;
 
     /** Switching events list. */
     private final List<Switch> switches;
@@ -129,7 +132,12 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
      * @param switchHandler handler to call for notifying when switch occurs (may be null)
      * @param <T> class type for the switch event
      * @since 13.0
+     * @deprecated as of 14.0, replaced by {@link #addSwitchingCondition(AttitudeProvider, AttitudeProvider,
+     *             EventDetector, boolean, boolean, AttitudeTransitionModel, AttitudeSwitchHandler)}, which takes
+     *             an explicit {@link AttitudeTransitionModel} instead of a {@code (transitionTime, transitionFilter)}
+     *             pair. Kept for backward compatibility; internally it bridges to the new overload.
      */
+    @Deprecated
     public <T extends EventDetector> void addSwitchingCondition(final AttitudeProvider past,
                                                                 final AttitudeProvider future,
                                                                 final T switchEvent,
@@ -150,15 +158,54 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
             resetActiveProvider(past);
         }
 
-        // add the switching condition
-        switches.add(new Switch(switchEvent, switchOnIncrease, switchOnDecrease,
-                                past, future, transitionTime, transitionFilter, switchHandler));
+        // bridge to new API:
+        // - USE_R / USE_RR / USE_RRA / USE_RRAJ use LegacyHermiteTransitionModel to preserve the original Orekit behaviour
+        final AttitudeTransitionModel bridgeModel = new LegacyHermiteTransitionModel(transitionTime, transitionFilter);
+                                                    addSwitchingCondition(past, future, switchEvent, switchOnIncrease, switchOnDecrease,
+                                                                        bridgeModel, switchHandler);
+    }
 
+    /** Add a switching condition between two attitude providers using a slew model.
+     * <p>
+     * Accepts any {@link AttitudeTransitionModel}. At event time the model is bound to the
+     * surrounding laws and the spacecraft state via
+     * {@link AttitudeTransitionModel#withBoundaries(AttitudeProvider, AttitudeProvider, SpacecraftState, boolean)
+     * withBoundaries}, which returns a live {@link AttitudeTransitionProvider} exposing the
+     * resolved transition window through {@link AttitudeTransitionProvider#getMinDate()} /
+     * {@link AttitudeTransitionProvider#getMaxDate()}. For fixed-time models the window is
+     * constant; for Hermite-time and optimal-time models the model resolves both boundaries
+     * and the duration itself (e.g. {@code theta / omega_max}).
+     * </p>
+     * @param past attitude provider applicable for times in the switch event occurrence past
+     * @param future attitude provider applicable for times in the switch event occurrence future
+     * @param switchEvent event triggering the attitude providers switch
+     * @param switchOnIncrease if true, switch is triggered on increasing event
+     * @param switchOnDecrease if true, switch is triggered on decreasing event
+     * @param slewModel transition model (fixed-time, Hermite-time or optimal-time)
+     * @param switchHandler handler to call for notifying when switch occurs (may be null)
+     * @param <T> class type for the switch event
+     * @since 14.0
+     */
+    public <T extends EventDetector> void addSwitchingCondition(final AttitudeProvider past,
+                                                                final AttitudeProvider future,
+                                                                final T switchEvent,
+                                                                final boolean switchOnIncrease,
+                                                                final boolean switchOnDecrease,
+                                                                final AttitudeTransitionModel slewModel,
+                                                                final AttitudeSwitchHandler switchHandler) {
+
+        // if it is the first switching condition, assume first active law is the past one
+        if (getActivated() == null) {
+            resetActiveProvider(past);
+        }
+
+        switches.add(new Switch(switchEvent, switchOnIncrease, switchOnDecrease,
+                                past, future, slewModel, switchHandler));
     }
 
     @Override
     public Stream<EventDetector> getEventDetectors() {
-        return Stream.concat(switches.stream().map(Switch.class::cast), getEventDetectors(getParametersDrivers()));
+        return Stream.concat(switches.stream().map(AbstractAttitudeSwitch.class::cast), getEventDetectors(getParametersDrivers()));
     }
 
     @Override
@@ -168,69 +215,93 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
     }
 
     /**
-     * Gets a deep copy of the switches stored in this instance.
+     * Gets a shallow copy of the switches stored in this instance: a new list backed by the
+     * same {@link Switch} instances, so callers cannot modify the internal
+     * list but the switch objects themselves are shared.
      *
-     * @return deep copy of the switches stored in this instance
+     * @return shallow copy of the switches list
      */
     public List<Switch> getSwitches() {
         return new ArrayList<>(switches);
     }
 
-    /** Switch specification. Handles the transition. */
+    /** Switch specification.
+     * <p>
+     * Handles fixed-time, Hermite-time, and optimal-time transitions through a single
+     * {@link AttitudeTransitionModel} reference. No {@code instanceof} checks are
+     * needed — the {@link BoundedAttitudeProvider} contract is uniform across all
+     * concrete types.
+     * </p>
+     * <p>
+     * The transition window is resolved uniformly at event time by binding the template to
+     * the surrounding laws and the spacecraft state:
+     * {@code slewModel.withBoundaries(getPast(), getFuture(), s, forward)} returns a live
+     * {@link AttitudeTransitionProvider} whose {@link BoundedAttitudeProvider#getMaxDate()}
+     * and {@link BoundedAttitudeProvider#getMinDate()} expose the window. The installed
+     * transition window is stored as an internal {@link BoundedAttitudeProvider} entry
+     * in the activated {@link org.orekit.utils.TimeSpanMap}; {@link #init} on
+     * subsequent propagation restarts reads the cutoff back via
+     * {@link BoundedAttitudeProvider#getMinDate()} /
+     * {@link BoundedAttitudeProvider#getMaxDate()}.
+     * </p>
+     */
     public class Switch extends AbstractAttitudeSwitch {
 
         /** Event function. */
         private final SwitchEventFunction switchEventFunction;
 
-        /** Duration of the transition between the past and future attitude laws. */
-        private final double transitionTime;
-
-        /** Order at which the transition law time derivatives should match past and future attitude laws. */
-        private final AngularDerivativesFilter transitionFilter;
+        /** Transition model — fixed-time, Hermite-time, or optimal-time. */
+        private final AttitudeTransitionModel slewModel;
 
         /** Propagation direction. */
         private boolean forward;
 
-        /**
-         * Simple constructor.
-         *
-         * @param event event
+        /** Simple constructor.
+         * @param event underlying event detector
          * @param switchOnIncrease if true, switch is triggered on increasing event
-         * @param switchOnDecrease if true, switch is triggered on decreasing event otherwise switch is triggered on
-         * decreasing event
-         * @param past attitude provider applicable for times in the switch event occurrence past
-         * @param future attitude provider applicable for times in the switch event occurrence future
-         * @param transitionTime duration of the transition between the past and future attitude laws
-         * @param transitionFilter order at which the transition law time derivatives should match past and future attitude
-         * laws
-         * @param switchHandler handler to call for notifying when switch occurs (may be null)
+         * @param switchOnDecrease if true, switch is triggered on decreasing event
+         * @param past attitude provider for times before the switch
+         * @param future attitude provider for times after the switch
+         * @param slewModel transition model (fixed-time, Hermite-time, or optimal-time)
+         * @param switchHandler switch notification handler (may be null)
          */
         private Switch(final EventDetector event, final boolean switchOnIncrease, final boolean switchOnDecrease,
-                       final AttitudeProvider past, final AttitudeProvider future, final double transitionTime,
-                       final AngularDerivativesFilter transitionFilter, final AttitudeSwitchHandler switchHandler) {
+                       final AttitudeProvider past, final AttitudeProvider future,
+                       final AttitudeTransitionModel slewModel, final AttitudeSwitchHandler switchHandler) {
             super(event, switchOnIncrease, switchOnDecrease, past, future, switchHandler);
-            this.transitionTime   = transitionTime;
-            this.transitionFilter = transitionFilter;
             this.switchEventFunction = new SwitchEventFunction(event.getEventFunction());
+            this.slewModel = slewModel;
         }
 
         /** {@inheritDoc} */
         @Override
         public void init(final SpacecraftState s0, final AbsoluteDate t) {
             super.init(s0, t);
-
-            // reset the transition parameters (this will be done once for each switch,
-            //  despite doing it only once would have sufficient; it's not really a problem)
             forward = t.durationFrom(s0.getDate()) >= 0.0;
+
+            // Trim transitions that will be overridden during the upcoming propagation.
+            // If we are restarting inside a transition window installed by a previous
+            // propagation, the cutoff is the boundary of that window (read back from
+            // the installed TransitionProvider via BoundedAttitudeProvider); otherwise
+            // it is the current date.
             if (getActivated().getSpansNumber() > 1) {
-                // remove transitions that will be overridden during upcoming propagation
-                if (forward) {
-                    setActivated(getActivated().extractRange(AbsoluteDate.PAST_INFINITY, s0.getDate().shiftedBy(transitionTime)));
+                final AttitudeProvider currentProv = getActivated().get(s0.getDate());
+                final AbsoluteDate cutoff;
+                // Use the BoundedAttitudeProvider contract rather than the private
+                // TransitionProvider type — this keeps init() decoupled from the
+                // internal implementation class and works for any future provider type.
+                if (currentProv instanceof BoundedAttitudeProvider) {
+                    final BoundedAttitudeProvider bp = (BoundedAttitudeProvider) currentProv;
+                    cutoff = forward ? bp.getMaxDate() : bp.getMinDate();
                 } else {
-                    setActivated(getActivated().extractRange(s0.getDate().shiftedBy(-transitionTime), AbsoluteDate.FUTURE_INFINITY));
+                    cutoff = s0.getDate();
+                }
+                if (forward) {
+                    setActivated(getActivated().extractRange(AbsoluteDate.PAST_INFINITY, cutoff));
+                } else {
+                    setActivated(getActivated().extractRange(cutoff, AbsoluteDate.FUTURE_INFINITY));
                 }
             }
-
         }
 
         @Override
@@ -238,163 +309,425 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
             return switchEventFunction;
         }
 
-        /** {@inheritDoc} */
+        /** {@inheritDoc}
+         * <p>
+         * In backward propagation, pre-shifts the detection date by the transition duration
+         * so the event fires at the start of the transition window. The duration is read
+         * uniformly from the bounded-attitude window of the model bound to the surrounding
+         * laws and the current state:
+         * {@code slewModel.withBoundaries(getPast(), getFuture(), s, false)}, then
+         * {@code slew.getMaxDate().durationFrom(slew.getMinDate())}.
+         * For fixed-time models this returns the constant duration supplied at construction;
+         * for Hermite-time and optimal-time models it returns the duration the model derives
+         * from the boundary attitudes ({@code theta / omega_max}), which varies smoothly
+         * during root finding.
+         * Note that {@code withBoundaries()} is cheap in terms of computation for fixed-time models
+         * (constant window) but expensive for Hermite-time and optimal-time models (resolves both
+         * attitude boundaries and the duration itself).
+         * </p>
+         * @throws Exception if backward propagation is requested for a non-fixed-time slew model
+         */
         @Override
         public double g(final SpacecraftState s) {
-            return getEventFunction().value(forward ? s : s.shiftedBy(-transitionTime));
+            if (forward) {
+                return getEventFunction().value(s);
+            }
+            // Backward: pre-shift the detection date by the transition duration so the event fires at
+            // the start of the transition window. Bind the model to the surrounding laws and the
+            // current state, then read the window length from the live provider it returns.
+            if (! slewModel.isFixedTime()){
+                throw new OrekitException(OrekitMessages.INTERNAL_ERROR, "Backward propagation is only supported for fixed-time slew models; use a forward propagation instead");
+            }
+            final AttitudeTransitionProvider slew = slewModel.withBoundaries(getPast(), getFuture(), s, false);
+            final double duration = slew.getMaxDate().durationFrom(slew.getMinDate());
+            return getEventFunction().value(s.shiftedBy(-duration));
         }
 
-        /** {@inheritDoc} */
+        /** {@inheritDoc}
+         * <p>
+         * Forward and backward propagation are handled by mirrored branches below. Both branches
+         * distinguish the same three cases, in the same order, differing only in which side
+         * ({@link #getPast()} / {@link #getFuture()}) is installed as the transition boundary and
+         * in which {@link org.orekit.utils.TimeSpanMap} direction ({@code addValidAfter} /
+         * {@code addValidBefore}) is used:
+         * </p>
+         * <ol>
+         *   <li><b>Identical laws</b> ({@code getPast() == getFuture()}): no attitude
+         *       discontinuity to smooth over, so the switch is instantaneous and no
+         *       {@link TransitionProvider} is installed. This is a cheap reference-equality
+         *       check, evaluated first so it short-circuits before the potentially expensive
+         *       {@link AttitudeTransitionModel#withBoundaries withBoundaries()} call.</li>
+         *   <li><b>Degenerate (zero-width) window</b>: {@code withBoundaries()} resolves a
+         *       transition no longer than {@link #THRESHOLD} (e.g. a zero-angle minimum-time
+         *       slew). Treated as instantaneous as well, again with no transition law
+         *       installed.</li>
+         *   <li><b>Genuine transition window</b>: a {@link TransitionProvider} spanning the
+         *       resolved window is installed, followed by the post-transition (forward) or
+         *       pre-transition (backward) law, so the *next* switch can recognise the active
+         *       law by reference.</li>
+         * </ol>
+         */
         public Action eventOccurred(final SpacecraftState s, final EventDetector detector, final boolean increasing) {
 
             final AbsoluteDate date = s.getDate();
+
             if (getActivated().get(date) == (forward ? getPast() : getFuture()) &&
                 (increasing && isSwitchOnIncrease() || !increasing && isSwitchOnDecrease())) {
 
                 if (forward) {
 
-                    // prepare transition
-                    final AbsoluteDate transitionEnd = date.shiftedBy(transitionTime);
-                    getActivated().addValidAfter(new TransitionProvider(s.getAttitude(), transitionEnd), date, false);
+                    // Case 1: identical laws. No attitude discontinuity to smooth over, so the
+                    // switch is instantaneous and no transition law is installed. Cheap
+                    // reference-equality check, evaluated before the potentially expensive
+                    // withBoundaries() call below.
+                    if (getPast() == getFuture()) {
+                        getActivated().addValidAfter(getFuture(), date, false);
+                        if (getSwitchHandler() != null) {
+                            getSwitchHandler().switchOccurred(getPast(), getFuture(), s);
+                        }
+                        return getDetector().getHandler().eventOccurred(s, getDetector(), increasing);
+                    }
 
-                    // prepare future law after transition
+                    // Bind the transition model to the surrounding laws and the current state:
+                    // this resolves the transition window boundaries (and, for Hermite-time /
+                    // optimal-time models, the duration itself, e.g. theta / omega_max).
+                    final AttitudeTransitionProvider provider = slewModel.withBoundaries(getPast(), getFuture(), s, true);
+
+                    // Case 2: degenerate (zero-width) window, such as a zero-angle minimum-time
+                    // slew. Treated as instantaneous as well: no transition law is installed.
+                    if (provider.getMaxDate().durationFrom(provider.getMinDate()) <= THRESHOLD) {
+                        getActivated().addValidAfter(getFuture(), date, false);
+                        if (getSwitchHandler() != null) {
+                            getSwitchHandler().switchOccurred(getPast(), getFuture(), s);
+                        }
+                        return getDetector().getHandler().eventOccurred(s, getDetector(), increasing);
+                    }
+
+                    // Case 3: genuine transition window. Install the transition law, then register
+                    // the post-transition law: the second registration is essential so that, on the
+                    // *next* switch event, getActivated().get(date) returns getFuture() (not this
+                    // TransitionProvider), which is how AbstractAttitudeSwitch recognises the
+                    // active law by reference.
+                    final AbsoluteDate transitionEnd = provider.getMaxDate();
+                    getActivated().addValidAfter(new TransitionProvider(provider, provider.getMinDate(), transitionEnd), date, false);
                     getActivated().addValidAfter(getFuture(), transitionEnd, false);
 
-                    // notify about the switch
                     if (getSwitchHandler() != null) {
                         getSwitchHandler().switchOccurred(getPast(), getFuture(), s);
                     }
-
                     return getDetector().getHandler().eventOccurred(s, getDetector(), increasing);
 
                 } else {
 
-                    // estimate state at transition start, according to the past attitude law
-                    final double dt = -transitionTime;
-                    final AbsoluteDate shiftedDate = date.shiftedBy(dt);
-                    final SpacecraftState shiftedState = s.shiftedBy(dt);
-                    final Attitude sAttitude;
-                    if (s.isOrbitDefined()) {
-                        sAttitude = getPast().getAttitude(shiftedState.getOrbit(), shiftedDate, s.getFrame());
-                    } else {
-                        sAttitude = getPast().getAttitude(shiftedState.getAbsPVA(), shiftedDate, s.getFrame());
+                    // Case 1: identical laws. No attitude discontinuity to smooth over, so the
+                    // switch is instantaneous and no transition law is installed. Cheap
+                    // reference-equality check, evaluated before the potentially expensive
+                    // withBoundaries() call below.
+                    if (getPast() == getFuture()) {
+                        getActivated().addValidBefore(getPast(), date, false);
+                        if (getSwitchHandler() != null) {
+                            getSwitchHandler().switchOccurred(getFuture(), getPast(), s);
+                        }
+                        return getDetector().getHandler().eventOccurred(s, getDetector(), increasing);
                     }
-                    final SpacecraftState sState    = shiftedState.withAttitude(sAttitude).withMass(s.getMass());
 
-                    // prepare transition
-                    getActivated().addValidBefore(new TransitionProvider(sAttitude, date), date, false);
+                    // Backward propagation. The model binds to the surrounding laws and the current
+                    // state and resolves both boundaries itself (sampling the past law at the true
+                    // transition start date t0 - duration).
+                    final AttitudeTransitionProvider provider = slewModel.withBoundaries(getPast(), getFuture(), s, false);
 
-                    // prepare past law before transition
-                    getActivated().addValidBefore(getPast(), shiftedDate, false);
+                    // Case 2: degenerate (zero-width) window, such as a zero-angle minimum-time
+                    // slew. Treated as instantaneous as well: no transition law is installed. A
+                    // genuine fixed-duration window is kept even if the boundary attitudes
+                    // coincide, so the switch is reported at the detector date, not the
+                    // pre-shifted event date.
+                    if (provider.getMaxDate().durationFrom(provider.getMinDate()) <= THRESHOLD) {
+                        getActivated().addValidBefore(getPast(), date, false);
+                        if (getSwitchHandler() != null) {
+                            getSwitchHandler().switchOccurred(getFuture(), getPast(), s);
+                        }
+                        return getDetector().getHandler().eventOccurred(s, getDetector(), increasing);
+                    }
 
-                    // notify about the switch
+                    // Case 3: genuine transition window.
+                    final AbsoluteDate transitionStart = provider.getMinDate();
+                    final double       duration        = date.durationFrom(transitionStart);
+
+                    // The corrected start attitude is stamped by the model at transitionStart, so its
+                    // date matches s.shiftedBy(-duration).getOrbit().getDate() — a hard invariant of
+                    // SpacecraftState.withAttitude().
+                    final SpacecraftState sState = s.shiftedBy(-duration).withAttitude(provider.getStartAtt()).withMass(s.getMass());
+
+                    // Install the transition law, then register the pre-transition law: the second
+                    // registration is essential so that, on the *next* switch event,
+                    // getActivated().get(date) returns getPast() (not this TransitionProvider),
+                    // which is how AbstractAttitudeSwitch recognises the active law by reference.
+                    getActivated().addValidBefore(new TransitionProvider(provider, transitionStart, date), date, false);
+                    getActivated().addValidBefore(getPast(), transitionStart, false);
+
                     if (getSwitchHandler() != null) {
                         getSwitchHandler().switchOccurred(getFuture(), getPast(), sState);
                     }
-
                     return getDetector().getHandler().eventOccurred(sState, getDetector(), increasing);
-
                 }
 
             } else {
                 // trigger the underlying event despite no attitude switch occurred
                 return getDetector().getHandler().eventOccurred(s, getDetector(), increasing);
             }
-
         }
 
-        /** Local switch event function.
-         * @since 14.0
-         * */
-        private class SwitchEventFunction implements EventFunctionModifier {
-
-            /** Wrapped event function. */
-            private final EventFunction function;
-
-            SwitchEventFunction(final EventFunction function) {
-                this.function = function;
-            }
-
-            @Override
-            public EventFunction getBaseFunction() {
-                return function;
-            }
-
-            @Override
-            public boolean dependsOnMainVariablesOnly() {
-                return false;
-            }
-        }
-
-        /** Provider for transition phases.
-         * @since 9.2
+        /** Self-routing transition provider.
+         * <p>
+         * Active over {@code [transitionStart, transitionEnd]}. For dates outside this
+         * window, delegates to {@code getPast()} (date &lt; transitionStart) or
+         * {@code getFuture()} (date &gt; transitionEnd), so the provider always returns a
+         * consistent attitude even when queried outside its own window.
+         * </p>
+         * <p>
+         * The surrounding {@code past} / {@code future} laws are still installed as their own
+         * spans in the activated {@link org.orekit.utils.TimeSpanMap} when the switch fires:
+         * that separate registration is what lets the next switch recognise the active law by
+         * reference, whereas this delegation only guarantees attitude continuity at the window
+         * edges.
+         * </p>
          */
-        private class TransitionProvider implements AttitudeProvider {
+        private class TransitionProvider implements BoundedAttitudeProvider {
 
-            /** Attitude at preceding transition. */
-            private final Attitude transitionPreceding;
+            /** Live slew for this transition window. */
+            private final AttitudeTransitionProvider slew;
 
-            /** Date of final switch to following attitude law. */
+            /** Start of the transition window. */
+            private final AbsoluteDate transitionStart;
+
+            /** End of the transition window. */
             private final AbsoluteDate transitionEnd;
 
             /** Simple constructor.
-             * @param transitionPreceding attitude at preceding transition
-             * @param transitionEnd date of final switch to following attitude law
+             * @param slew  live slew (fully bound with boundary attitudes)
+             * @param transitionStart start of the transition window
+             * @param transitionEnd   end of the transition window
              */
-            TransitionProvider(final Attitude transitionPreceding, final AbsoluteDate transitionEnd) {
-                this.transitionPreceding = transitionPreceding;
-                this.transitionEnd       = transitionEnd;
+            TransitionProvider(final AttitudeTransitionProvider slew,
+                               final AbsoluteDate transitionStart, final AbsoluteDate transitionEnd) {
+                this.slew  = slew;
+                this.transitionStart  = transitionStart;
+                this.transitionEnd    = transitionEnd;
             }
 
             /** {@inheritDoc} */
             public Attitude getAttitude(final PVCoordinatesProvider pvProv,
                                         final AbsoluteDate date, final Frame frame) {
-
-                // Create sample
-                final TimeStampedAngularCoordinates start =
-                        transitionPreceding.withReferenceFrame(frame).getOrientation();
-                final TimeStampedAngularCoordinates end =
-                        getFuture().getAttitude(pvProv, transitionEnd, frame).getOrientation();
-                final List<TimeStampedAngularCoordinates> sample =  Arrays.asList(start, end);
-
-                // Create interpolator
-                final TimeInterpolator<TimeStampedAngularCoordinates> interpolator =
-                        new TimeStampedAngularCoordinatesHermiteInterpolator(sample.size(), transitionFilter);
-
-                // interpolate between the two boundary attitudes
-                final TimeStampedAngularCoordinates interpolated = interpolator.interpolate(date, sample);
-
-                return new Attitude(frame, interpolated);
-
+                // Outside the transition window: delegate to the surrounding law.
+                if (date.compareTo(transitionStart) < 0) {
+                    return getPast().getAttitude(pvProv, date, frame);
+                }
+                if (date.compareTo(transitionEnd) > 0) {
+                    return getFuture().getAttitude(pvProv, date, frame);
+                }
+                // Inside the window: delegate to the live slew model.
+                return slew.getAttitude(pvProv, date, frame);
             }
 
             /** {@inheritDoc} */
             public <S extends CalculusFieldElement<S>> FieldAttitude<S> getAttitude(final FieldPVCoordinatesProvider<S> pvProv,
                                                                                     final FieldAbsoluteDate<S> date,
                                                                                     final Frame frame) {
+                // Outside the transition window: delegate to the surrounding law.
+                final AbsoluteDate dateAbs = date.toAbsoluteDate();
+                if (dateAbs.compareTo(transitionStart) < 0) {
+                    return getPast().getAttitude(pvProv, date, frame);
+                }
+                if (dateAbs.compareTo(transitionEnd) > 0) {
+                    return getFuture().getAttitude(pvProv, date, frame);
+                }
+                // Inside the window: delegate to the live slew model.
+                return slew.getAttitude(pvProv, date, frame);
+            }
 
-                // create sample
-                final TimeStampedFieldAngularCoordinates<S> start =
-                        new TimeStampedFieldAngularCoordinates<>(date.getField(),
-                                                                 transitionPreceding.withReferenceFrame(frame).getOrientation());
-                final TimeStampedFieldAngularCoordinates<S> end =
-                        getFuture().getAttitude(pvProv,
-                                           new FieldAbsoluteDate<>(date.getField(), transitionEnd),
-                                           frame).getOrientation();
-                final List<TimeStampedFieldAngularCoordinates<S>> sample = Arrays.asList(start, end);
+            /** {@inheritDoc} */
+            @Override
+            public AbsoluteDate getMinDate() {
+                return transitionStart;
+            }
 
-                // create interpolator
-                final FieldTimeInterpolator<TimeStampedFieldAngularCoordinates<S>, S> interpolator =
-                        new TimeStampedFieldAngularCoordinatesHermiteInterpolator<>(sample.size(), transitionFilter);
-
-                // interpolate between the two boundary attitudes
-                final TimeStampedFieldAngularCoordinates<S> interpolated = interpolator.interpolate(date, sample);
-
-                return new FieldAttitude<>(frame, interpolated);
+            /** {@inheritDoc} */
+            @Override
+            public AbsoluteDate getMaxDate() {
+                return transitionEnd;
             }
 
         }
 
+    }
+
+    /** Backward-compatibility wrapper: preserves original Orekit Hermite-interpolation behaviour
+     * for the deprecated {@code addSwitchingCondition(..., double, AngularDerivativesFilter, ...)} overload.
+     * <p>
+     * This model is used internally by the deprecated bridge only. New code should use
+     * {@link AttitudeHermiteFixedTimeSlew} or another {@link AttitudeTransitionModel} directly.
+     * </p>
+     */
+    private static final class LegacyHermiteTransitionModel implements AttitudeTransitionModel {
+
+        /** Duration of the transition (s). */
+        private final double transitionTime;
+
+        /** Hermite filter (controls which derivatives are matched at boundaries). */
+        private final AngularDerivativesFilter transitionFilter;
+
+        /** Template constructor.
+         * @param transitionTime  duration of the transition (s)
+         * @param transitionFilter Hermite filter
+         */
+        LegacyHermiteTransitionModel(final double transitionTime, final AngularDerivativesFilter transitionFilter) {
+            this.transitionTime   = transitionTime;
+            this.transitionFilter = transitionFilter;
+        }
+
+        /** {@inheritDoc} */
+        @Override
+        public AttitudeTransitionProvider withBoundaries(final AttitudeProvider past, final AttitudeProvider future,
+                                                         final SpacecraftState state, final boolean forward) {
+            return new BoundLegacyHermite(transitionTime, transitionFilter, past, future, state, forward);
+        }
+
+        /** Live product: a fixed-duration Hermite transition bound to its two boundary attitudes.
+         * <p>
+         * The duration is the constant {@code transitionTime}, so the boundaries are resolved eagerly:
+         * the anchor side comes from the spacecraft state and the opposite law is evaluated at
+         * {@code anchorDate ± transitionTime}. Per-date queries interpolate the two boundary
+         * orientations with a {@link TimeStampedAngularCoordinatesHermiteInterpolator}, preserving the
+         * original Orekit behaviour.
+         * </p>
+         */
+        private static final class BoundLegacyHermite implements AttitudeTransitionProvider {
+
+            /** Hermite filter (controls which derivatives are matched at boundaries). */
+            private final AngularDerivativesFilter transitionFilter;
+
+            /** Attitude at the start of the transition window (chronologically earliest). */
+            private final Attitude startAtt;
+
+            /** Attitude at the end of the transition window (chronologically latest). */
+            private final Attitude endAtt;
+
+            /** Bind the boundary attitudes from the surrounding laws and the spacecraft state.
+             * @param transitionTime   transition duration (s)
+             * @param transitionFilter Hermite filter
+             * @param past             attitude law applicable before the switch
+             * @param future           attitude law applicable after the switch
+             * @param state            spacecraft state at the switch event
+             * @param forward          {@code true} forward (anchor is the start), {@code false} backward
+             */
+            BoundLegacyHermite(final double transitionTime, final AngularDerivativesFilter transitionFilter,
+                               final AttitudeProvider past, final AttitudeProvider future,
+                               final SpacecraftState state, final boolean forward) {
+                this.transitionFilter = transitionFilter;
+                final Frame frame = state.getFrame();
+                if (forward) {
+                    this.startAtt = state.getAttitude();
+                    final PVCoordinatesProvider pv = state.isOrbitDefined() ? state.getOrbit() : state.getAbsPVA();
+                    this.endAtt   = future.getAttitude(pv, state.getDate().shiftedBy(transitionTime), frame);
+                } else {
+                    this.endAtt = state.getAttitude();
+                    final SpacecraftState shifted = state.shiftedBy(-transitionTime);
+                    final PVCoordinatesProvider pv = shifted.isOrbitDefined() ? shifted.getOrbit() : shifted.getAbsPVA();
+                    this.startAtt = past.getAttitude(pv, shifted.getDate(), frame);
+                }
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public Attitude getStartAtt() {
+                return startAtt;
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public Attitude getEndAtt() {
+                return endAtt;
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public AbsoluteDate getMinDate() {
+                return startAtt.getDate();
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public AbsoluteDate getMaxDate() {
+                return endAtt.getDate();
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public Attitude getAttitude(final PVCoordinatesProvider pvProv,
+                                        final AbsoluteDate date, final Frame frame) {
+                final TimeStampedAngularCoordinates start = startAtt.withReferenceFrame(frame).getOrientation();
+                final TimeStampedAngularCoordinates end   = endAtt.withReferenceFrame(frame).getOrientation();
+                final List<TimeStampedAngularCoordinates> sample = Arrays.asList(start, end);
+                final TimeInterpolator<TimeStampedAngularCoordinates> interpolator =
+                        new TimeStampedAngularCoordinatesHermiteInterpolator(sample.size(), transitionFilter);
+                final TimeStampedAngularCoordinates interpolated = interpolator.interpolate(date, sample);
+                return new Attitude(frame, interpolated);
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public <S extends CalculusFieldElement<S>> FieldAttitude<S> getAttitude(
+                    final FieldPVCoordinatesProvider<S> pvProv,
+                    final FieldAbsoluteDate<S> date, final Frame frame) {
+                final TimeStampedFieldAngularCoordinates<S> start =
+                        new TimeStampedFieldAngularCoordinates<>(date.getField(),
+                                startAtt.withReferenceFrame(frame).getOrientation());
+                final TimeStampedFieldAngularCoordinates<S> end =
+                        new TimeStampedFieldAngularCoordinates<>(date.getField(),
+                                endAtt.withReferenceFrame(frame).getOrientation());
+                final List<TimeStampedFieldAngularCoordinates<S>> sample = Arrays.asList(start, end);
+                final FieldTimeInterpolator<TimeStampedFieldAngularCoordinates<S>, S> interpolator =
+                        new TimeStampedFieldAngularCoordinatesHermiteInterpolator<>(sample.size(), transitionFilter);
+                final TimeStampedFieldAngularCoordinates<S> interpolated = interpolator.interpolate(date, sample);
+                return new FieldAttitude<>(frame, interpolated);
+            }
+        }
+
+        @Override
+        public boolean isFixedTime() {
+            return true;
+        }
+
+    }
+
+    /** Event-function modifier used by {@link Switch}.
+     * <p>
+     * Wraps the underlying detector's {@link EventFunction} and declares that it depends on
+     * secondary state variables, preventing the integrator from pre-empting event detection.
+     * </p>
+     * @since 14.0
+     */
+    private static class SwitchEventFunction implements EventFunctionModifier {
+
+        /** Wrapped event function. */
+        private final EventFunction function;
+
+        /** Constructor.
+         * @param function the event function to wrap
+         */
+        SwitchEventFunction(final EventFunction function) {
+            this.function = function;
+        }
+
+        @Override
+        public EventFunction getBaseFunction() {
+            return function;
+        }
+
+        @Override
+        public boolean dependsOnMainVariablesOnly() {
+            return false;
+        }
     }
 
 }
