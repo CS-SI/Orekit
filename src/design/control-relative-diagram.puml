@@ -27,31 +27,102 @@
 
   package org.orekit.control.relative #ECEBD8  {
 
-  interface RPO {
-  + computeForcedLinearWaypoints(...)
-  + computeForcedCircularMotionWaypoints(...)
-  + computeNaturalCircumnavigationInjectionCircular(...)
-  + computeForcedManeuvers(...)
-  + convertToImpulseManeuver(...)
+  interface RPOTheory {
+  + computeRendezVous(current, next, targetOrbit) : TwoImpulseTransfer
+  + getManeuver(trigger, deltaV) : RelativeManeuver
   }
 
-  enum RPOModel implements RPO {
-  + CW
-  + YA
-  + getRBarDirection()
-  + getVBarDirection()
-  + getOutOfPlaneDirection()
-  + computeTeardropWaypoints(...)
-  + computeForcedManeuvers(...)
-  + computeTeardropManeuvers(...)
+  class CWTheory {
+  - cwProvider : ClohessyWiltshireProvider
   }
 
-  class CoellipticOrbit {
-  + computeChaserOrbit(...)
+  class YATheory {
+  - yaProvider : YamanakaAnkersenProvider
   }
 
-  class TeardropCircularWaypointCalculator {
-  + computeTeardropWaypoints(...)
+  class ForcedMotion {
+  - rpoTheory : RPOTheory
+  - wayPointsBuilder : RPOType
+  + computeForcedManeuvers(initialVelocity, targetOrbit) : List<RelativeManeuver>
+  + {static} convertToImpulseManeuver(...) : List<ImpulseManeuver>
   }
+
+  interface NaturalCircumnavigation {
+  + getChaserOrbit() : Orbit
+  + getChaserRelativePVCoordinates(LOF) : TimeStampedPVCoordinates
+  }
+
+  abstract class AbstractNaturalCircumnavigation
+  class CWNaturalCircumnavigation
+  class CoEllipticNaturalCircumnavigation
+
+  class RPOFrame << record >> {
+  + rBar() : Vector3D
+  + vBar() : Vector3D
+  + outOfPlane() : Vector3D
+  + lof() : LOF
+  }
+
+  package waypoints #DDEBD8 {
+    interface RPOType {
+    + computeWayPoints() : List<TimeStampedPVCoordinates>
+    + computeTransfers(theory, targetOrbit) : List<TwoImpulseTransfer>
+    }
+
+    class LinearRPO {
+    - initialPVT : TimeStampedPVCoordinates
+    - finalPVT : TimeStampedPVCoordinates
+    + computeWayPoints()
+    }
+
+    class CircularRPO {
+    - rpoFrame : RPOFrame
+    + computeWayPoints()
+    }
+
+    class TearDropRPO {
+    - turnAroundDistance : double
+    - maneuverDistance : double
+    - solver : UnivariateDifferentiableSolver
+    + computeWayPoints()
+    + computeTransfers(theory, targetOrbit)
+    + computeRelativeOrbitalPeriod()
+    + withSolver(solver) : TearDropRPO
+    + withMinValue(minValue) : TearDropRPO
+    + withMaxValue(maxValue) : TearDropRPO
+    + withStartValue(startValue) : TearDropRPO
+    + withMaxEval(maxEval) : TearDropRPO
+    }
+
+    RPOType <|.. LinearRPO
+    RPOType <|.. CircularRPO
+    RPOType <|.. TearDropRPO
+  }
+
+  RPOTheory <|.. CWTheory
+  RPOTheory <|.. YATheory
+  ForcedMotion o--> RPOTheory
+  ForcedMotion o--> RPOType
+  CircularRPO o--> RPOFrame
+  NaturalMotion ..> RPOFrame : uses
+
+  note bottom of ForcedMotion
+    Walks RPOType.computeTransfers(RPOTheory, targetOrbit) and turns each
+    TwoImpulseTransfer into a relative maneuver. TearDropRPO overrides
+    computeTransfers to bypass the theory (its waypoints already embed
+    the post-maneuver velocities from a closed-form Clohessy-Wiltshire
+    solve), so the same loop also produces the teardrop bounce maneuvers.
+  end note
+
+  package "Field counterparts" as fieldNote #EEEEEE {
+    note as FieldNote
+      Every class above has a Field<T> counterpart, prefixed with "Field"
+      and mirroring the same relationships:
+      FieldRPOTheory, FieldCWTheory, FieldYATheory, FieldForcedMotion,
+      waypoints.FieldRPOType, FieldLinearWayPoints, FieldCircularWaypoints,
+      FieldTearDropRPO.
+    end note
+  }
+
   }
   @enduml

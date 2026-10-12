@@ -35,12 +35,18 @@ import org.orekit.propagation.relative.TwoImpulseTransfer;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 /**
- * <p>This class implements the solution to the Yamanaka-Ankersen equations for a two-impulse rendez-vous as presented
- * in the Ankersen thesis. Ref : "Guidance, Navigation, Control and Relative Dynamics for Spacecraft Proximity
- * Maneuvers",Ph .D Thesis, Finn Ankersen, 2010, see Chapter 4.6 Local Orbital Frame for use of Yamanaka-Ankersen
+ * <p>
+ * This class implements the solution to the Yamanaka-Ankersen equations for a
+ * two-impulse rendez-vous as presented
+ * in the Ankersen thesis. Ref : "Guidance, Navigation, Control and Relative
+ * Dynamics for Spacecraft Proximity
+ * Maneuvers",Ph .D Thesis, Finn Ankersen, 2010, see Chapter 4.6 Local Orbital
+ * Frame for use of Yamanaka-Ankersen
  * Equations is LVLH CCSDS.
- * <p>For more general rendez-vous transfer orbit computations, see
- * {@link org.orekit.estimation.iod.IodLambert IodLambert}.</p>
+ * <p>
+ * For more general rendez-vous transfer orbit computations, see
+ * {@link org.orekit.estimation.iod.IodLambert IodLambert}.
+ * </p>
  *
  * @author Romain Cuvillon
  * @since 14.0
@@ -54,33 +60,36 @@ public class YamanakaAnkersenRendezVous {
     }
 
     /**
-     * Computes a two-impulse transfer between an initial and final positions using the Yamanaka-Ankersen closed-form
+     * Computes a two-impulse transfer between an initial and final positions using
+     * the Yamanaka-Ankersen closed-form
      * solution.
      *
      * @param chaserPVTInitial Initial chaser PVT expressed in provided frame
-     * @param chaserPVTFinal   Final chaser PVT expressed in provided frame
-     * @param chaserPVFrame    Frame in which the initial and final chaser PVT are expressed
-     * @param targetOrbit      Target spacecraft's orbit
-     * @param propagator       Propagator used to compute the final state of the target to get the final True Anomaly
+     * @param chaserPVTFinal Final chaser PVT expressed in provided frame
+     * @param chaserPVFrame Frame in which the initial and final chaser PVT are
+     *        expressed
+     * @param targetOrbit Target spacecraft's orbit
+     * @param propagator Propagator used to compute the final state of the
+     *        target to get the final True Anomaly
      * @return TwoImpulseTransfer
      */
     public static TwoImpulseTransfer computeRendezVous(final TimeStampedPVCoordinates chaserPVTInitial,
-                                                       final TimeStampedPVCoordinates chaserPVTFinal,
-                                                       final Frame chaserPVFrame, final Orbit targetOrbit,
-                                                       final Propagator propagator) {
+        final TimeStampedPVCoordinates chaserPVTFinal, final Frame chaserPVFrame, final Orbit targetOrbit,
+        final Propagator propagator) {
         // create LVLH CCSDS local orbital frame of the target
         final LocalOrbitalFrame targetLof =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.LVLH_CCSDS,
-                                              new KeplerianExtendedPositionProvider(targetOrbit),
-                                              "LVLH CCSDS LOF target");
+            new LocalOrbitalFrame(
+                targetOrbit.getFrame(),
+                LOFType.LVLH_CCSDS,
+                new KeplerianExtendedPositionProvider(targetOrbit),
+                "LVLH CCSDS LOF target");
 
         // Transform input PVTs from the input frame to the target's LOF
         final TimeStampedPVCoordinates chaserPVTInitialLof =
-                        chaserPVFrame.getTransformTo(targetLof, chaserPVTInitial.getDate())
-                                     .transformPVCoordinates(chaserPVTInitial);
+            chaserPVFrame.getTransformTo(targetLof, chaserPVTInitial.getDate())
+                .transformPVCoordinates(chaserPVTInitial);
         final TimeStampedPVCoordinates chaserPVTFinalLof =
-                        chaserPVFrame.getTransformTo(targetLof, chaserPVTFinal.getDate())
-                                     .transformPVCoordinates(chaserPVTFinal);
+            chaserPVFrame.getTransformTo(targetLof, chaserPVTFinal.getDate()).transformPVCoordinates(chaserPVTFinal);
 
         // Compute duration of the transfer from the initial and final states dates
         final double deltaT = chaserPVTFinalLof.getDate().durationFrom(chaserPVTInitialLof.getDate());
@@ -88,17 +97,18 @@ public class YamanakaAnkersenRendezVous {
         final KeplerianOrbit initialTargetOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(targetOrbit);
         final double initialTrueAnomaly = initialTargetOrbit.getTrueAnomaly();
         final SpacecraftState propagated = propagator.propagate(chaserPVTFinal.getDate());
-        final KeplerianOrbit finalTargetOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(propagated.getOrbit());
+        final KeplerianOrbit finalTargetOrbit =
+            (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(propagated.getOrbit());
         final double finalTrueAnomaly = finalTargetOrbit.getTrueAnomaly();
         final double e = finalTargetOrbit.getE();
 
         // Compute the Yamanaka-Ankersen matrices for the desired final time t
         final YamanakaAnkersenMatrices yaMatrices =
-                        YamanakaAnkersenEquations.computeMatrices(deltaT, finalTargetOrbit.getA(), e,
-                                                                  initialTrueAnomaly, finalTrueAnomaly,
-                                                                  finalTargetOrbit.getMu());
+            YamanakaAnkersenEquations.computeMatrices(deltaT, finalTargetOrbit.getA(), e, initialTrueAnomaly,
+                finalTrueAnomaly, finalTargetOrbit.getMu());
 
-        // Compute out of plane and in plane transfer matrices from Time to True Anomaly coordinates
+        // Compute out of plane and in plane transfer matrices from Time to True Anomaly
+        // coordinates
         // ------
 
         // Intermediary quantities
@@ -120,45 +130,70 @@ public class YamanakaAnkersenRendezVous {
 
         // Compute outPlane transfer matrix for initialTrueAnomaly
         final double[][] outPlaneTransferMatrix = {
-                {rho0, 0.}, {-esinNu0, 1 / k2rho0}
+            {
+                rho0, 0.
+            }, {
+                -esinNu0, 1 / k2rho0
+            }
         };
 
         // Compute outPlane inverse transfer matrix for finalTrueAnomaly
         final double[][] outPlaneInvTransferMatrix = {
-                {1 / rho, 0}, {k2esinNu, k2rho}
+            {
+                1 / rho, 0
+            }, {
+                k2esinNu, k2rho
+            }
         };
 
         // Compute inPlane transfer matrix for initialTrueAnomaly
         final double[][] inPlaneTransferMatrix = {
-                {rho0, 0., 0., 0.}, {0., rho0, 0., 0.}, {-esinNu0, 0., 1 / k2rho0, 0.},
-                {0., -esinNu0, 0., 1 / k2rho0}
+            {
+                rho0, 0., 0., 0.
+            }, {
+                0., rho0, 0., 0.
+            }, {
+                -esinNu0, 0., 1 / k2rho0, 0.
+            }, {
+                0., -esinNu0, 0., 1 / k2rho0
+            }
         };
 
         // Compute inPlane inverse transfer matrix for finalTrueAnomaly
         final double[][] inPlaneInvTransferMatrix = {
-                {1 / rho, 0., 0., 0.}, {0., 1 / rho, 0., 0.}, {k2esinNu, 0., k2rho, 0.},
-                {0., k2esinNu, 0., k2rho}
+            {
+                1 / rho, 0., 0., 0.
+            }, {
+                0., 1 / rho, 0., 0.
+            }, {
+                k2esinNu, 0., k2rho, 0.
+            }, {
+                0., k2esinNu, 0., k2rho
+            }
         };
 
-        // Compute out of plane (y_axis) initial velocity required to reach desired final position at t = Δt.
-        final double vy0 = k2rho0 * (rho * chaserPVTFinalLof.getPosition().getY() -
-                                     (FastMath.cos(finalTrueAnomaly - initialTrueAnomaly) +
-                                      e * sinCosNu.cos()) * chaserPVTInitialLof.getPosition().getY()) /
-                           FastMath.sin(finalTrueAnomaly - initialTrueAnomaly);
+        // Compute out of plane (y_axis) initial velocity required to reach desired
+        // final position at t = Δt.
+        final double vy0 =
+            k2rho0 *
+                (rho * chaserPVTFinalLof.getPosition().getY() -
+                    (FastMath.cos(finalTrueAnomaly - initialTrueAnomaly) + e * sinCosNu.cos()) *
+                        chaserPVTInitialLof.getPosition().getY()) /
+                FastMath.sin(finalTrueAnomaly - initialTrueAnomaly);
 
         // Compute out of plane (y_axis) velocity at t = Δt on the transfer orbit.
-        final RealVector yCoordsPostMan =
-                        MatrixUtils.createRealVector(new double[] {chaserPVTInitialLof.getPosition().getY(), vy0});
+        final RealVector yCoordsPostMan = MatrixUtils.createRealVector(new double[] {
+            chaserPVTInitialLof.getPosition().getY(), vy0
+        });
         final double vyf =
-                        MatrixUtils.createRealMatrix(outPlaneInvTransferMatrix).multiply(yaMatrices.getOutPlaneMatrix())
-                                   .multiply(MatrixUtils.createRealMatrix(outPlaneTransferMatrix))
-                                   .operate(yCoordsPostMan).getEntry(1);
+            MatrixUtils.createRealMatrix(outPlaneInvTransferMatrix).multiply(yaMatrices.getOutPlaneMatrix())
+                .multiply(MatrixUtils.createRealMatrix(outPlaneTransferMatrix)).operate(yCoordsPostMan).getEntry(1);
 
-        // Compute in plane (x and z axis) initial velocities required to reach desired final position at t = Δt.
-        final RealMatrix transferMatrix = MatrixUtils.createRealMatrix(inPlaneInvTransferMatrix)
-                                                     .multiply(yaMatrices.getInPlaneMatrix()
-                                                                         .multiply(MatrixUtils.createRealMatrix(
-                                                                                         inPlaneTransferMatrix)));
+        // Compute in plane (x and z axis) initial velocities required to reach desired
+        // final position at t = Δt.
+        final RealMatrix transferMatrix =
+            MatrixUtils.createRealMatrix(inPlaneInvTransferMatrix)
+                .multiply(yaMatrices.getInPlaneMatrix().multiply(MatrixUtils.createRealMatrix(inPlaneTransferMatrix)));
         final double d11 = transferMatrix.getEntry(0, 0);
         final double d12 = transferMatrix.getEntry(0, 1);
         final double d13 = transferMatrix.getEntry(0, 2);
@@ -172,13 +207,17 @@ public class YamanakaAnkersenRendezVous {
         final double z0 = chaserPVTInitialLof.getPosition().getZ();
         final double xf = chaserPVTFinalLof.getPosition().getX();
         final double zf = chaserPVTFinalLof.getPosition().getZ();
-        final double vx0 = (d14 * zf + (d24 * d11 - d21 * d14) * x0 + (d24 * d12 - d22 * d14) * z0 - d24 * xf) /
-                           (d23 * d14 - d24 * d13);
-        final double vz0 = (d23 * xf - d13 * zf + (d13 * d21 - d11 * d23) * x0 + (d13 * d22 - d12 * d23) * z0) /
-                           (d23 * d14 - d24 * d13);
+        final double vx0 =
+            (d14 * zf + (d24 * d11 - d21 * d14) * x0 + (d24 * d12 - d22 * d14) * z0 - d24 * xf) /
+                (d23 * d14 - d24 * d13);
+        final double vz0 =
+            (d23 * xf - d13 * zf + (d13 * d21 - d11 * d23) * x0 + (d13 * d22 - d12 * d23) * z0) /
+                (d23 * d14 - d24 * d13);
 
         // Compute in plane (x and z axis) velocities at t = Δt on the transfer orbit.
-        final RealVector xzCoordsPostMan = MatrixUtils.createRealVector(new double[] {x0, z0, vx0, vz0});
+        final RealVector xzCoordsPostMan = MatrixUtils.createRealVector(new double[] {
+            x0, z0, vx0, vz0
+        });
         final double vxf = transferMatrix.operate(xzCoordsPostMan).getEntry(2);
         final double vzf = transferMatrix.operate(xzCoordsPostMan).getEntry(3);
 
@@ -187,13 +226,11 @@ public class YamanakaAnkersenRendezVous {
 
         // PVT of chaser after first maneuver
         final TimeStampedPVCoordinates chaserPVTInitialLOFPostMan =
-                        new TimeStampedPVCoordinates(chaserPVTInitialLof.getDate(), chaserPVTInitialLof.getPosition(),
-                                                     v0PostMan);
+            new TimeStampedPVCoordinates(chaserPVTInitialLof.getDate(), chaserPVTInitialLof.getPosition(), v0PostMan);
 
         // PVT of chaser before second maneuver
         final TimeStampedPVCoordinates chaserPVTFinalLofPreMan =
-                        new TimeStampedPVCoordinates(chaserPVTFinalLof.getDate(), chaserPVTFinalLof.getPosition(),
-                                                     vfPreMan);
+            new TimeStampedPVCoordinates(chaserPVTFinalLof.getDate(), chaserPVTFinalLof.getPosition(), vfPreMan);
         // Compute ΔV vectors of maneuvers
         final Vector3D deltaV1 = v0PostMan.subtract(chaserPVTInitialLof.getVelocity());
         final Vector3D deltaV2 = chaserPVTFinalLof.getVelocity().subtract(vfPreMan);
@@ -202,5 +239,3 @@ public class YamanakaAnkersenRendezVous {
         return new TwoImpulseTransfer(chaserPVTInitialLOFPostMan, chaserPVTFinalLofPreMan, deltaV1, deltaV2, targetLof);
     }
 }
-
-

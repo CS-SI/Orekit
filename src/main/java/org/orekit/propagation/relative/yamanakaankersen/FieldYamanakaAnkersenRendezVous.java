@@ -170,7 +170,7 @@ public class FieldYamanakaAnkersenRendezVous<T extends CalculusFieldElement<T>> 
         inPlaneInvTransferMatrix[2][2] = k2rho;
         inPlaneInvTransferMatrix[2][3] = zero;
         inPlaneInvTransferMatrix[3][0] = zero;
-        inPlaneInvTransferMatrix[3][1] = k2rho;
+        inPlaneInvTransferMatrix[3][1] = k2esinNu;
         inPlaneInvTransferMatrix[3][2] = zero;
         inPlaneInvTransferMatrix[3][3] = k2rho;
 
