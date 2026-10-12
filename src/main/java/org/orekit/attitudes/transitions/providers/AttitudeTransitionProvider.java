@@ -14,7 +14,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.orekit.attitudes;
+package org.orekit.attitudes.transitions.providers;
+
+import org.orekit.attitudes.Attitude;
+import org.orekit.attitudes.AttitudesSequence;
+import org.orekit.attitudes.BoundedAttitudeProvider;
+import org.orekit.attitudes.transitions.models.AttitudeTransitionModel;
 
 /** Attitude transition <em>provider</em>: a live, fully bounded slew produced from an
  * {@link AttitudeTransitionModel} by binding it to concrete boundary attitudes.
@@ -22,8 +27,13 @@ package org.orekit.attitudes;
  * Unlike the {@link AttitudeTransitionModel template} it is built from, a provider is a genuine
  * {@link BoundedAttitudeProvider}: it knows its transition window
  * ({@link #getMinDate()} / {@link #getMaxDate()}) and can be evaluated at any date inside it. It also
- * exposes the two boundary attitudes it was bound to, so {@link AttitudesSequence} can install the
- * surrounding time spans and notify switch handlers without recomputing them.
+ * exposes the two boundary attitudes resolved at event time; {@link AttitudesSequence} uses the start
+ * attitude to build the state notified to the switch handler in backward propagation.
+ * </p>
+ * <p>
+ * One boundary is the attitude of the spacecraft state at the switch event. The other one is the opposite
+ * law sampled at event time; models that sample it again at each query (the fixed-duration models without
+ * a configured position-velocity provider) return this event-time sample as an estimate.
  * </p>
  * @author Thomas Mounigan
  * @since 14.0
@@ -33,13 +43,13 @@ package org.orekit.attitudes;
 public interface AttitudeTransitionProvider extends BoundedAttitudeProvider {
 
     /** Get the attitude at the start (chronologically earliest point) of the transition window.
-     * @return attitude at the transition start
+     * @return attitude at the transition start, as resolved at event time
      */
-    Attitude getStartAtt();
+    Attitude getStartAttitude();
 
     /** Get the attitude at the end (chronologically latest point) of the transition window.
-     * @return attitude at the transition end
+     * @return attitude at the transition end, as resolved at event time
      */
-    Attitude getEndAtt();
+    Attitude getEndAttitude();
 
 }

@@ -15,25 +15,31 @@
  * limitations under the License.
  */
 
-package org.orekit.attitudes;
+package org.orekit.attitudes.transitions.models;
 
+import org.orekit.attitudes.AttitudeProvider;
+import org.orekit.attitudes.AttitudesSequence;
+import org.orekit.attitudes.BoundedAttitudeProvider;
+import org.orekit.attitudes.transitions.providers.AttitudeTransitionProvider;
 import org.orekit.propagation.SpacecraftState;
 
 /** Attitude transition <em>model</em>: the reusable, unbound recipe for a slew between two attitude laws.
  * <p>
- * An {@code AttitudeTransitionModel} carries only the kinematic parameters of a transition (e.g. fixed
- * duration, maximum spin, interpolation order). It holds no boundary attitudes and is therefore
- * <em>not</em> a {@link BoundedAttitudeProvider}: it is the template a user builds once and hands to
+ * An {@code AttitudeTransitionModel} carries only the parameters of a transition (e.g. fixed
+ * duration, maximum spin, interpolation order, and optionally the position-velocity provider used to
+ * sample the surrounding laws). It holds no boundary attitudes and is therefore <em>not</em> a
+ * {@link BoundedAttitudeProvider}: it is the template a user builds once and hands to
  * {@link AttitudesSequence}.
  * </p>
  * <p>
  * At event time the sequence promotes the model into a live, bounded {@link AttitudeTransitionProvider}
  * via {@link #withBoundaries(AttitudeProvider, AttitudeProvider, SpacecraftState, boolean)}. The model
- * evaluates the two surrounding laws against the spacecraft state, resolves the transition duration and
- * returns a fully bounded provider; the sequence retains ownership of time-span bookkeeping and event
- * handling.
+ * takes the attitude of the spacecraft state as one boundary, evaluates the opposite law for the other one,
+ * resolves the transition duration and returns a fully bounded provider; the sequence retains ownership of
+ * time-span bookkeeping and event handling.
  * </p>
  * @author Thomas Mounigan
+ * @author Jérôme Tabeaud
  * @since 14.0
  * @see AttitudeTransitionProvider
  * @see AttitudesSequence
@@ -47,12 +53,20 @@ public interface AttitudeTransitionModel {
      * propagation), evaluates the opposite law at the resolved transition date and returns a fully
      * bounded {@link AttitudeTransitionProvider} whose {@link BoundedAttitudeProvider#getMinDate() min}
      * and {@link BoundedAttitudeProvider#getMaxDate() max} dates delimit the transition window.
+     * Fixed-duration models may evaluate the opposite law again at each query of the returned provider
+     * (see {@link AbstractFixedDurationTransitionModel}).
      * </p>
      * <p>
-     * <strong>Performance contract.</strong> This method is invoked on every iteration of the event
-     * detector's root-finding loop, so implementations must keep it inexpensive — at most a few law
-     * evaluations and closed-form arithmetic — and defer any heavy computation (numerical solves,
-     * quadrature) to the returned provider, caching the result on first query.
+     * <strong>Performance.</strong> This method is called once per switch event occurrence, and also on
+     * every evaluation of the event function in backward propagation (which is restricted to
+     * {@link #isFixedDuration() fixed-duration} models). Implementations of fixed-duration models should therefore
+     * keep it inexpensive; variable-duration models may resolve the boundaries and the duration here.
+     * </p>
+     * <p>
+     * <strong>Duration.</strong> When used in an {@link AttitudesSequence}, the resolved transition
+     * duration must be strictly positive and not shorter than the detector threshold of the switch
+     * event, otherwise the sequence throws an exception: instantaneous switches are reserved for
+     * {@link org.orekit.attitudes.AttitudesSwitcher}.
      * </p>
      * @param past    attitude law applicable before the switch
      * @param future  attitude law applicable after the switch
@@ -67,10 +81,11 @@ public interface AttitudeTransitionModel {
 
     /** Whether this transition model has a fixed duration or not.
      * <p>
-     * A fixed-time slew has a predetermined duration independent of the boundary attitudes.
+     * A fixed-duration slew has a predetermined duration independent of the boundary attitudes.
+     * Only fixed-duration models can be used in backward propagation by an {@link AttitudesSequence}.
      * </p>
      * @return true if the transition model has a fixed duration, false otherwise
      */
-    boolean isFixedTime();
+    boolean isFixedDuration();
 
 }

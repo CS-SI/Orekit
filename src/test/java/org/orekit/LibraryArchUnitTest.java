@@ -42,7 +42,7 @@ class LibraryArchUnitTest {
     private static final String CONTROL_NAME = "..control..";
     private static final String FRAMES_NAME = "..frames..";
     private static final String ERRORS_NAME = "..errors..";
-    private static final String MODELS_NAME = "..models..";
+    private static final String MODELS_NAME = "org.orekit.models..";
     private static final String GNSS_NAME = "..gnss..";
     private static final String SIGNAL_NAME = "..signal..";
 

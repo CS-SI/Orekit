@@ -198,15 +198,4 @@ public class Attitude implements TimeStamped, TimeShiftable<Attitude> {
         return orientation.getRotationAcceleration();
     }
 
-    // To implement:
-    // /** Get the satellite rotation jerk.
-    //  * <p>The rotation jerk vector is defined in <strong>satellite</strong> frame.</p>
-    //  * @return rotation jerk
-    //  * @see #getOrientation()
-    //  * @see #getRotation()
-    //  */
-    // public Vector3D getRotationJerk() {
-    //     return orientation.getRotationJerk();
-    // }
-
 }

@@ -108,14 +108,41 @@ At this point, implemented laws of this kind are:
 
 ### Attitude sequence
 
-The `AttitudeSequence` class manages a sequence of different attitude laws activated
+The `AttitudesSequence` class manages a sequence of different attitude laws activated
 in rows according to switching events. Only one attitude law in the sequence is in
 an active state. When one of the switch events associated with the active law occurs,
 the active law becomes the one specified with the event.
 
 It is possible to have perpetually alternating laws, for example when eclipse entry
 triggers a switch from a day light attitude to a night attitude and eclipse exit
-triggers the reverse (possibly with intermediate transition modes).
+triggers the reverse.
+
+The switch from one law to the next is not instantaneous: `AttitudesSequence` inserts
+a transition (slew) between the two laws. The switch event defines the start of the
+transition, which must last at least the convergence threshold of the event detector.
+Instantaneous switches are the purpose of the `AttitudesSwitcher` class.
+
+The transition is described by an `AttitudeTransitionModel`, from the
+`org.orekit.attitudes.transitions.models` package, given to `addSwitchingCondition`.
+A model is a reusable template that carries only the parameters of the transition.
+When the switch event occurs, it is bound to the two laws and to the spacecraft state,
+and becomes an `AttitudeTransitionProvider`, from the
+`org.orekit.attitudes.transitions.providers` package, covering the transition window.
+One model is available:
+
+* TanyginTransitionModel, a fixed-duration transition interpolating rotation vectors
+  as in Sergei Tanygin's paper "Attitude Interpolation". Depending on the
+  `AngularDerivativesFilter`, it matches the rotation, the full rotation rate (`USE_RR`)
+  and the full rotation acceleration (`USE_RRA`) of the two laws. This is the legacy
+  behaviour of `AttitudesSequence`; the deprecated `addSwitchingCondition` overload
+  taking a transition duration and a filter uses this model.
+
+Fixed-duration models share the `AbstractFixedDurationTransitionModel` base class.
+They end exactly on the next law along the actual trajectory: the next law is sampled
+again at each attitude query, with the trajectory of the query, unless a definitive
+trajectory is set with `withPVCoordinatesProvider`.
+
+![attitude transitions class diagram](../images/design/attitude-transitions-class-diagram.png)
 
 ### Package organization
 
