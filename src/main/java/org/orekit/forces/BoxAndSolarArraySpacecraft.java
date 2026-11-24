@@ -197,7 +197,7 @@ public class BoxAndSolarArraySpacecraft implements RadiationSensitive, DragSensi
                 final double liftRatio = panel.getLiftRatio();
                 acceleration = new Vector3D(1,                                 acceleration,
                                             (1 - liftRatio) * FastMath.abs(f), vDir,
-                                            liftRatio * f * 2,                 normal);
+                                            liftRatio * f * 2 * FastMath.abs(dot), normal);
             }
         }
 
@@ -238,7 +238,7 @@ public class BoxAndSolarArraySpacecraft implements RadiationSensitive, DragSensi
                 final double liftRatio = panel.getLiftRatio();
                 acceleration = new FieldVector3D<>(field.getOne(),                         acceleration,
                                                   FastMath.abs(f).multiply(1 - liftRatio), vDir,
-                                                  f.multiply(2 * liftRatio),               normal);
+                                                  f.multiply(FastMath.abs(dot)).multiply(2 * liftRatio), normal);
             }
         }
 
