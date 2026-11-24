@@ -1073,7 +1073,7 @@ public class EcksteinHechlerPropagator extends AbstractAnalyticalPropagator {
                  2.5 * g5 * cosI1 * (4.0 - 14.0 * sinI2 + 10.5 * sinI4);
 
             lx1 = qq * (7.0 - 77.0 / 8.0 * sinI2);
-            ly1 = qq * (55.0 / 8.0 * sinI2 - 7.50);
+            ly1 = qq * (55.0 / 8.0 * sinI2 - 6.0);
             l2 = qq * (1.25 * sinI2 - 0.5);
             l3 = qq * (77.0 / 24.0 * sinI2 - 7.0 / 6.0);
             ll = g3 * (53.0 * sinI2 - 4.0 - 57.5 * sinI4) +
