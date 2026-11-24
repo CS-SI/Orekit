@@ -1887,6 +1887,16 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             // 3. / (4 * a * n)
             final double to4an = to2an / 2;
 
+            // the constant term of F - ⟨F⟩ in the true longitude L, for each element:
+            // ⟨F⟩ = C⁰/2 + Σ (Cʲ ρⱼ + Sʲ σⱼ), so C⁰/2 - ⟨F⟩ = -Σ (Cʲ ρⱼ + Sʲ σⱼ)
+            final double[] constantTerm = new double[6];
+            for (int i = 0; i < 6; i++) {
+                for (int j = 1; j <= jMax; j++) {
+                    constantTerm[i] -= fourierCjSj.getCij(i, j) * uijvij.currentRhoSigmaj[0][j] +
+                                       fourierCjSj.getSij(i, j) * uijvij.currentRhoSigmaj[1][j];
+                }
+            }
+
             // Compute the coefficients for each element
             final int size = jMax + 1;
             final double[] di1 = new double[6];
@@ -1896,13 +1906,13 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             for (int i = 0; i < 6; i++) {
 
                 // compute D<sub>i</sub>¹ and D<sub>i</sub>² (all others are 0)
-                di1[i] = -oon * fourierCjSj.getCij(i, 0);
+                di1[i] = -oon * constantTerm[i];
                 if (i == 5) {
                     di1[i] += to2an * uijvij.getU1(0, 0);
                 }
                 di2[i] = 0.;
                 if (i == 5) {
-                    di2[i] += -to4an * fourierCjSj.getCij(0, 0);
+                    di2[i] += -to4an * constantTerm[0];
                 }
 
                 // the C<sub>i</sub>⁰ is computed based on all others
@@ -1917,6 +1927,11 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     currentSij[j][i] = oon * uijvij.getV1(j, i);
                     if (i == 5) {
                         currentSij[j][i] += -to2an * uijvij.getV2(j);
+                        // periodic part of the mean longitude term driven by D₁¹ (L - λ):
+                        // ∫(L - λ) dλ = 2 Σ (ρⱼ cos jL + σⱼ sin jL) / j² - (L - λ)² / 2
+                        final double driven = 2 * to2an * constantTerm[0] / (j * j);
+                        currentCij[j][i] += driven * uijvij.currentRhoSigmaj[0][j];
+                        currentSij[j][i] += driven * uijvij.currentRhoSigmaj[1][j];
                     }
 
                     // add the computed coefficients to C<sub>i</sub>⁰
@@ -2160,6 +2175,18 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             // 3. / (4 * a * n)
             final T to4an = to2an.divide(2.);
 
+            // the constant term of F - ⟨F⟩ in the true longitude L, for each element:
+            // ⟨F⟩ = C⁰/2 + Σ (Cʲ ρⱼ + Sʲ σⱼ), so C⁰/2 - ⟨F⟩ = -Σ (Cʲ ρⱼ + Sʲ σⱼ)
+            final T[] constantTerm = MathArrays.buildArray(field, 6);
+            for (int i = 0; i < 6; i++) {
+                constantTerm[i] = zero;
+                for (int j = 1; j <= jMax; j++) {
+                    constantTerm[i] = constantTerm[i].
+                                      subtract(fourierCjSj.getCij(i, j).multiply(uijvij.currentRhoSigmaj[0][j]).
+                                               add(fourierCjSj.getSij(i, j).multiply(uijvij.currentRhoSigmaj[1][j])));
+                }
+            }
+
             // Compute the coefficients for each element
             final int size = jMax + 1;
             final T[] di1 = MathArrays.buildArray(field, 6);
@@ -2169,13 +2196,13 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             for (int i = 0; i < 6; i++) {
 
                 // compute D<sub>i</sub>¹ and D<sub>i</sub>² (all others are 0)
-                di1[i] = oon.negate().multiply(fourierCjSj.getCij(i, 0));
+                di1[i] = oon.negate().multiply(constantTerm[i]);
                 if (i == 5) {
                     di1[i] = di1[i].add(to2an.multiply(uijvij.getU1(0, 0)));
                 }
                 di2[i] = zero;
                 if (i == 5) {
-                    di2[i] = di2[i].add(to4an.negate().multiply(fourierCjSj.getCij(0, 0)));
+                    di2[i] = di2[i].add(to4an.negate().multiply(constantTerm[0]));
                 }
 
                 // the C<sub>i</sub>⁰ is computed based on all others
@@ -2190,6 +2217,11 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     currentSij[j][i] = oon.multiply(uijvij.getV1(j, i));
                     if (i == 5) {
                         currentSij[j][i] = currentSij[j][i].add(to2an.negate().multiply(uijvij.getV2(j)));
+                        // periodic part of the mean longitude term driven by D₁¹ (L - λ):
+                        // ∫(L - λ) dλ = 2 Σ (ρⱼ cos jL + σⱼ sin jL) / j² - (L - λ)² / 2
+                        final T driven = to2an.multiply(constantTerm[0]).multiply(2.0 / (j * j));
+                        currentCij[j][i] = currentCij[j][i].add(driven.multiply(uijvij.currentRhoSigmaj[0][j]));
+                        currentSij[j][i] = currentSij[j][i].add(driven.multiply(uijvij.currentRhoSigmaj[1][j]));
                     }
 
                     // add the computed coefficients to C<sub>i</sub>⁰
@@ -2488,7 +2520,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     for (int kIndex = 1; kIndex <= jMax; kIndex++) {
                         // C<sub>i</sub><sup>k</sup> * σ<sub>j+k</sub> -
                         // S<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub>
-                        u1ij[i][j] += -fourierCjSj.getCij(i, kIndex) * currentRhoSigmaj[1][j + kIndex] -
+                        u1ij[i][j] += fourierCjSj.getCij(i, kIndex) * currentRhoSigmaj[1][j + kIndex] -
                                 fourierCjSj.getSij(i, kIndex) * currentRhoSigmaj[0][j + kIndex];
 
                         // C<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub> +
@@ -2534,7 +2566,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                 for (int kIndex = 1; kIndex <= jMax; kIndex++) {
                     // C<sub>i</sub><sup>k</sup> * σ<sub>j+k</sub> -
                     // S<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub>
-                    u1ij[0][j] += -fourierCjSj.getCij(0, kIndex) * currentRhoSigmaj[1][j + kIndex] -
+                    u1ij[0][j] += fourierCjSj.getCij(0, kIndex) * currentRhoSigmaj[1][j + kIndex] -
                             fourierCjSj.getSij(0, kIndex) * currentRhoSigmaj[0][j + kIndex];
 
                     // C<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub> +
@@ -2589,7 +2621,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     // U₁<sup>l</sup> * ρ<sub>j+l</sub> +
                     // V₁<sup>j+l</sup> * σ<sub>l</sub> +
                     // V₁<sup>l</sup> * σ<sub>j+l</sub>
-                    u2ij[j] += u1ij[0][j + l] * currentRhoSigmaj[0][l] + u1ij[0][l] * currentRhoSigmaj[0][j + l] +
+                    v2ij[j] += u1ij[0][j + l] * currentRhoSigmaj[0][l] + u1ij[0][l] * currentRhoSigmaj[0][j + l] +
                             v1ij[0][j + l] * currentRhoSigmaj[1][l] + v1ij[0][l] * currentRhoSigmaj[1][j + l];
                 }
 
@@ -2801,7 +2833,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     for (int kIndex = 1; kIndex <= jMax; kIndex++) {
                         // C<sub>i</sub><sup>k</sup> * σ<sub>j+k</sub> -
                         // S<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub>
-                        u1ij[i][j] = u1ij[i][j].add(fourierCjSj.getCij(i, kIndex).negate()
+                        u1ij[i][j] = u1ij[i][j].add(fourierCjSj.getCij(i, kIndex)
                                 .multiply(currentRhoSigmaj[1][j + kIndex])
                                 .subtract(fourierCjSj.getSij(i, kIndex).multiply(currentRhoSigmaj[0][j + kIndex])));
 
@@ -2851,7 +2883,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     // C<sub>i</sub><sup>k</sup> * σ<sub>j+k</sub> -
                     // S<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub>
                     u1ij[0][j] = u1ij[0][j]
-                            .add(fourierCjSj.getCij(0, kIndex).negate().multiply(currentRhoSigmaj[1][j + kIndex])
+                            .add(fourierCjSj.getCij(0, kIndex).multiply(currentRhoSigmaj[1][j + kIndex])
                                     .subtract(fourierCjSj.getSij(0, kIndex).multiply(currentRhoSigmaj[0][j + kIndex])));
 
                     // C<sub>i</sub><sup>k</sup> * ρ<sub>j+k</sub> +
@@ -2910,7 +2942,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                     // U₁<sup>l</sup> * ρ<sub>j+l</sub> +
                     // V₁<sup>j+l</sup> * σ<sub>l</sub> +
                     // V₁<sup>l</sup> * σ<sub>j+l</sub>
-                    u2ij[j] = u2ij[j].add(u1ij[0][j + l].multiply(currentRhoSigmaj[0][l])
+                    v2ij[j] = v2ij[j].add(u1ij[0][j + l].multiply(currentRhoSigmaj[0][l])
                             .add(u1ij[0][l].multiply(currentRhoSigmaj[0][j + l]))
                             .add(v1ij[0][j + l].multiply(currentRhoSigmaj[1][l]))
                             .add(v1ij[0][l].multiply(currentRhoSigmaj[1][j + l])));
