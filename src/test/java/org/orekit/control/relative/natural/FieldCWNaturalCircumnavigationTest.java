@@ -43,9 +43,8 @@ class FieldCWNaturalCircumnavigationTest {
         Utils.setDataRoot("regular-data");
         final double n = 0.0011569;
         final double a = FastMath.cbrt(Constants.EIGEN5C_EARTH_MU / (n * n));
-        targetOrbit =
-            new KeplerianOrbit(a, 0., 0., 0., 0., 0., PositionAngleType.MEAN, FramesFactory.getGCRF(),
-                AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
+        targetOrbit = new KeplerianOrbit(a, 0., 0., 0., 0., 0., PositionAngleType.MEAN, FramesFactory.getGCRF(),
+                                         AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
     }
 
     /** Assess that the Field version matches the non-Field one, for inclined and in-plane relative orbits. */
@@ -54,17 +53,17 @@ class FieldCWNaturalCircumnavigationTest {
         final Binary64Field field = Binary64Field.getInstance();
         final FieldKeplerianOrbit<Binary64> fieldTarget = new FieldKeplerianOrbit<>(field, targetOrbit);
         final AbsoluteDate injectionDate = targetOrbit.getDate().shiftedBy(1000.);
-        for (final double inclination : new double[] { FastMath.toRadians(60.), 0. }) {
-            final CWNaturalCircumnavigation
-                expected =
-                new CWNaturalCircumnavigation(targetOrbit, injectionDate, 50., inclination);
-            final FieldCWNaturalCircumnavigation<Binary64>
-                actual =
-                new FieldCWNaturalCircumnavigation<>(fieldTarget, new FieldAbsoluteDate<>(field, injectionDate),
-                    new Binary64(50.), new Binary64(inclination));
+        for (final double inclination : new double[] {FastMath.toRadians(60.), 0.}) {
+            final CWNaturalCircumnavigation expected =
+                            new CWNaturalCircumnavigation(targetOrbit, injectionDate, 50., inclination);
+            final FieldCWNaturalCircumnavigation<Binary64> actual =
+                            new FieldCWNaturalCircumnavigation<>(fieldTarget,
+                                                                 new FieldAbsoluteDate<>(field, injectionDate),
+                                                                 new Binary64(50.), new Binary64(inclination));
             Assertions.assertEquals(0., expected.getChaserOrbit().getPVCoordinates().getPosition()
-                .distance(actual.getChaserOrbit().getPVCoordinates().toPVCoordinates().getPosition()), 1e-7);
-            for (final LOFType lof : new LOFType[] { LOFType.QSW, LOFType.LVLH_CCSDS }) {
+                                                .distance(actual.getChaserOrbit().getPVCoordinates().toPVCoordinates()
+                                                                .getPosition()), 1e-7);
+            for (final LOFType lof : new LOFType[] {LOFType.QSW, LOFType.LVLH_CCSDS}) {
                 final TimeStampedPVCoordinates pv = expected.getChaserRelativePVCoordinates(lof);
                 final TimeStampedFieldPVCoordinates<Binary64> fieldPV = actual.getChaserRelativePVCoordinates(lof);
                 Assertions.assertEquals(0., pv.getPosition().distance(fieldPV.getPosition().toVector3D()), 1e-7);

@@ -21,10 +21,17 @@
  *    S/C.
  *    Relative providers are implemented as {@link org.orekit.propagation.AdditionalDataProvider} and provide the chaser
  *    S/C state as an additional data to the main propagator, which is the target S/C.
- *    The chaser S/C state is provided in the Local Orbital Frame of the target.
+ *    The chaser S/C state is provided in the local orbital frame of the target specific to each provider
+ *    ({@link org.orekit.propagation.relative.RelativeProvider#getLOF()}). The models assume Keplerian motion of the
+ *    target.
+ * </p>
+ * <p>
+ *    Each model also solves the two-impulse rendezvous, returning the chaser's velocities at both ends of the
+ *    transfer as {@link org.orekit.control.heuristics.lambert.LambertBoundaryVelocities LambertBoundaryVelocities}.
  * </p>
  * <p>
  *    Two implementations of the relative provider interface are available:
+ * </p>
  *    <ol>
  *        <li>{@link org.orekit.propagation.relative.clohessywiltshire}: Hill-Clohessy-Wiltshire equations for target
  *        circular orbits, based on chapter 7 of book [1].</li>
@@ -32,9 +39,9 @@
  *        orbits, based on [2]</li>
  *    </ol>
  * <p>
- *    Package {@link org.orekit.propagation.relative.maneuver} provides relative maneuvers applied to the chase S/C.
+ *    Package {@link org.orekit.propagation.relative.maneuver} provides relative maneuvers applied to the chaser S/C.
  *    These are impulse maneuvers implemented as EventDetector added to the main propagator (i.e. the target S/C).
- *    They can be used for Relative Proximity Operations modeling (see package {@link org.orekit.control.relative})
+ *    They can be used for Rendezvous and Proximity Operations modeling (see package {@link org.orekit.control.relative})
  * </p>
  * <p>
  *    References:

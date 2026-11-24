@@ -26,17 +26,16 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * Base class for natural circumnavigation trajectories.
  * <p>
  * The chaser's orbit is defined in the target's frame, at the injection date, which is the date of the chaser's orbit.
- * The chaser's relative PVT is derived from the chaser's and target's orbits at that same date.
+ * The chaser's relative PVT is derived from the chaser's and target's orbits at that same date, the target orbit being
+ * shifted to that date with a Keplerian model.
  * </p>
  *
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public abstract class AbstractNaturalCircumnavigation
-    implements
-    NaturalCircumnavigation {
+public abstract class AbstractNaturalCircumnavigation implements NaturalCircumnavigation {
 
     /** Target's orbit. */
     private final Orbit targetOrbit;

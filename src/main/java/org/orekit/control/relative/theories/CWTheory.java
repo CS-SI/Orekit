@@ -17,12 +17,10 @@
 package org.orekit.control.relative.theories;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.frames.LOF;
-import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
 import org.orekit.orbits.Orbit;
 import org.orekit.propagation.events.EventDetector;
-import org.orekit.propagation.relative.TwoImpulseTransfer;
 import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireProvider;
 import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireRendezVous;
 import org.orekit.propagation.relative.maneuver.ClohessyWiltshireManeuver;
@@ -33,13 +31,11 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * {@link RPOTheory} implementation using Clohessy-Wiltshire relative dynamics, valid for circular target orbits.
  *
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class CWTheory
-    implements
-    RPOTheory {
+public class CWTheory implements RPOTheory {
 
     /** Clohessy-Wiltshire relative motion provider. */
     private final ClohessyWiltshireProvider cwProvider;
@@ -47,7 +43,8 @@ public class CWTheory
     /**
      * Simple constructor.
      *
-     * @param cwProvider Clohessy-Wiltshire relative motion provider.
+     * @param cwProvider Clohessy-Wiltshire provider of the chaser, used by the maneuvers built by this theory. The
+     *        transfers only depend on the target orbit given to {@link #rendezVous}.
      */
     public CWTheory(final ClohessyWiltshireProvider cwProvider) {
         this.cwProvider = cwProvider;
@@ -55,22 +52,23 @@ public class CWTheory
 
     /** {@inheritDoc} */
     @Override
-    public TwoImpulseTransfer rendezVous(final TimeStampedPVCoordinates currentWaypoint,
-        final TimeStampedPVCoordinates nextWaypoint, final Orbit targetOrbit) {
-        final LocalOrbitalFrame targetLof =
-            new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW, targetOrbit, LOFType.QSW.getName());
-        return ClohessyWiltshireRendezVous.computeRendezVous(currentWaypoint, nextWaypoint, targetLof, targetOrbit);
+    public LambertBoundaryVelocities rendezVous(final TimeStampedPVCoordinates currentWaypoint,
+                                                final TimeStampedPVCoordinates nextWaypoint,
+                                                final LOF waypointsLof,
+                                                final Orbit targetOrbit) {
+        return ClohessyWiltshireRendezVous.computeRendezVous(currentWaypoint, nextWaypoint, waypointsLof, targetOrbit);
     }
 
     /** {@inheritDoc} */
     @Override
-    public RelativeManeuver getManeuver(final EventDetector firstImpulseTrigger, final Vector3D deltaV) {
+    public RelativeManeuver getManeuver(final EventDetector firstImpulseTrigger,
+                                        final Vector3D deltaV) {
         return new ClohessyWiltshireManeuver(firstImpulseTrigger, deltaV, cwProvider);
     }
 
+    /** {@inheritDoc} */
     @Override
-    public LOF getLOFTheory() {
-        return LOFType.QSW;
+    public LOF getLOF() {
+        return ClohessyWiltshireProvider.LOF_TYPE;
     }
-
 }

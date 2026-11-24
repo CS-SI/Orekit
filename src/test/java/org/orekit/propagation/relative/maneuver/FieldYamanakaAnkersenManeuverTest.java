@@ -9,18 +9,17 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.control.heuristics.lambert.FieldLambertBoundaryVelocities;
 import org.orekit.frames.FramesFactory;
+import org.orekit.frames.LOF;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
 import org.orekit.orbits.FieldKeplerianOrbit;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.analytical.FieldKeplerianPropagator;
 import org.orekit.propagation.events.FieldDateDetector;
 import org.orekit.propagation.events.FieldEventDetector;
-import org.orekit.propagation.relative.FieldTwoImpulseTransfer;
 import org.orekit.propagation.relative.yamanakaankersen.FieldYamanakaAnkersenProvider;
 import org.orekit.propagation.relative.yamanakaankersen.FieldYamanakaAnkersenRendezVous;
 import org.orekit.time.AbsoluteDate;
@@ -57,32 +56,33 @@ class FieldYamanakaAnkersenManeuverTest {
 
         final FieldKeplerianOrbit<Binary64> fieldTargetOrbit = new FieldKeplerianOrbit<>(field, targetOrbit);
 
-        // Target's LVLH CCSDS LOF
-        final LocalOrbitalFrame targetLof = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.LVLH_CCSDS,
-                                                                  new KeplerianExtendedPositionProvider(targetOrbit),
-                                                                  "LVLH CCSDS LOF target");
-        // Target's LVLH QSW LOF
-        final LocalOrbitalFrame targetLofQSW =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "QSW LOF target");
-
         // Start and end conditions of the transfer, expressed in the target's  QSW LOF (data from Curtis book, example 7.2)
         TimeStampedPVCoordinates pvtChaserInitialQSW =
                         new TimeStampedPVCoordinates(epoch, new Vector3D(20.0e3, 20.0e3, 20.0e3),
                                                      new Vector3D(-0.02e3, 0.02e3, -0.005e3));
         TimeStampedPVCoordinates pvtChaserFinalQSW =
                         new TimeStampedPVCoordinates(rdvDate, Vector3D.ZERO, Vector3D.ZERO);
-        //Conversion of transfer conditions to LVLH CCSDS frame to use computeRendezVous Method of YamanakaAnkersenRendezVous class.
-        TimeStampedPVCoordinates pvtChaserInitial =
-                        targetLofQSW.getTransformTo(targetLof, pvtChaserInitialQSW.getDate())
-                                    .transformPVCoordinates(pvtChaserInitialQSW);
-        TimeStampedPVCoordinates pvtChaserFinal = targetLofQSW.getTransformTo(targetLof, pvtChaserFinalQSW.getDate())
-                                                              .transformPVCoordinates(pvtChaserFinalQSW);
+        TimeStampedFieldPVCoordinates<Binary64> pvtFieldChaserInitialQSW =
+                        new TimeStampedFieldPVCoordinates<>(field, pvtChaserInitialQSW);
+        TimeStampedFieldPVCoordinates<Binary64> pvtFieldChaserFinalQSW =
+                        new TimeStampedFieldPVCoordinates<>(field, pvtChaserFinalQSW);
 
+        // Conversion of transfer conditions to LVLH CCSDS frame, the frame of the provider and of the ΔV, with the same
+        // conversion as FieldYamanakaAnkersenRendezVous.
         TimeStampedFieldPVCoordinates<Binary64> pvtFieldChaserInitial =
-                        new TimeStampedFieldPVCoordinates<>(field, pvtChaserInitial);
+                        LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS,
+                                                       pvtFieldChaserInitialQSW.getDate(),
+                                                       fieldTargetOrbit.getPVCoordinates(
+                                                                       pvtFieldChaserInitialQSW.getDate(),
+                                                                       fieldTargetOrbit.getFrame()))
+                           .transformPVCoordinates(pvtFieldChaserInitialQSW);
         TimeStampedFieldPVCoordinates<Binary64> pvtFieldChaserFinal =
-                        new TimeStampedFieldPVCoordinates<>(field, pvtChaserFinal);
+                        LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS,
+                                                       pvtFieldChaserFinalQSW.getDate(),
+                                                       fieldTargetOrbit.getPVCoordinates(
+                                                                       pvtFieldChaserFinalQSW.getDate(),
+                                                                       fieldTargetOrbit.getFrame()))
+                           .transformPVCoordinates(pvtFieldChaserFinalQSW);
 
         final FieldYamanakaAnkersenProvider<Binary64> yaProvider =
                         new FieldYamanakaAnkersenProvider<>(fieldTargetOrbit, pvtFieldChaserInitial);
@@ -95,19 +95,20 @@ class FieldYamanakaAnkersenManeuverTest {
                                                                                                        58, 55.816,
                                                                                                        TimeScalesFactory.getUTC()));
 
-        final FieldTwoImpulseTransfer<Binary64> yaRdv =
-                        (new FieldYamanakaAnkersenRendezVous<Binary64>()).computeRendezVous(pvtFieldChaserInitial,
-                                                                                            pvtFieldChaserFinal,
-                                                                                            targetLof, fieldTargetOrbit,
-                                                                                            new FieldKeplerianPropagator<>(
-                                                                                                            fieldTargetOrbit));
+        final FieldLambertBoundaryVelocities<Binary64> yaRdv =
+                        (new FieldYamanakaAnkersenRendezVous<Binary64>()).computeRendezVous(pvtFieldChaserInitialQSW,
+                                                                                            pvtFieldChaserFinalQSW,
+                                                                                            LOFType.QSW,
+                                                                                            fieldTargetOrbit);
 
         final FieldEventDetector<Binary64> firstImpulseTrigger =
                         new FieldDateDetector<>(firstImpulseDate.shiftedBy(1e-12));
         final FieldEventDetector<Binary64> secondImpulseTrigger = new FieldDateDetector<>(secondImpulseDate);
 
-        final FieldVector3D<Binary64> deltaV1 = yaRdv.getDeltaV1();
-        final FieldVector3D<Binary64> deltaV2 = yaRdv.getDeltaV2();
+        final FieldVector3D<Binary64> deltaV1 =
+                        yaRdv.getInitialVelocity().subtract(pvtFieldChaserInitial.getVelocity());
+        final FieldVector3D<Binary64> deltaV2 =
+                        pvtFieldChaserFinal.getVelocity().subtract(yaRdv.getTerminalVelocity());
 
         final FieldYamanakaAnkersenManeuver<Binary64> maneuver1 =
                         new FieldYamanakaAnkersenManeuver<>(firstImpulseTrigger, deltaV1, yaProvider);

@@ -14,19 +14,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.orekit.control.relative.waypoints;
+package org.orekit.control.relative.forced;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.TestUtils;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
+import org.orekit.frames.LOFType;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 import java.util.List;
 
-class CircularRPOTest {
+class CircularMotionTest {
 
 	/**
 	 * Assess that a retrograde circle reverses the order of the prograde
@@ -36,13 +39,13 @@ class CircularRPOTest {
 	void testComputeWayPointsRetrograde() {
 		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
 		final List<TimeStampedPVCoordinates> prograde =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
 		final List<TimeStampedPVCoordinates> retrograde =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, true).waypoints();
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, true).waypoints();
 		for (int i = 0; i < prograde.size(); i++) {
 			Assertions.assertEquals(prograde.get(i).getDate().toDouble(), retrograde.get(i).getDate().toDouble(), 0);
 			TestUtils.validateVector3D(prograde.get(prograde.size() - (i + 1)).getPosition(),
-				retrograde.get(i).getPosition(), 0);
+			                           retrograde.get(i).getPosition(), 0);
 		}
 	}
 
@@ -52,15 +55,16 @@ class CircularRPOTest {
 	@Test
 	void testComputeWayPoints() {
 		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
-		final List<TimeStampedPVCoordinates> waypoints =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
+		final CircularMotion motion = new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, false);
+		final List<TimeStampedPVCoordinates> waypoints = motion.waypoints();
+		Assertions.assertEquals(LOFType.QSW, motion.getLOF());
 		for (int i = 0; i < waypoints.size(); i++) {
 			Assertions.assertEquals(epoch.shiftedBy(1000. / 10 * i).toDouble(), waypoints.get(i).getDate().toDouble(),
-				0);
+			                        0);
 			TestUtils.validateVector3D(new Vector3D(
-				100 * FastMath.sin(i * 2 * FastMath.PI / 10),
-				-100 * FastMath.cos(i * 2 * FastMath.PI / 10),
-				0), waypoints.get(i).getPosition(), 2.45e-14);
+							100 * FastMath.sin(i * 2 * FastMath.PI / 10),
+							-100 * FastMath.cos(i * 2 * FastMath.PI / 10),
+							0), waypoints.get(i).getPosition(), 2.45e-14);
 			TestUtils.validateVector3D(Vector3D.ZERO, waypoints.get(i).getVelocity(), 0);
 		}
 	}
@@ -72,10 +76,10 @@ class CircularRPOTest {
 	void testComputeWayPointsMultiRevolution() {
 		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
 		final List<TimeStampedPVCoordinates> waypoints =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 2, 0, false).waypoints();
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 2, 0, false).waypoints();
 		for (int i = 1; i < 11; i++) {
 			Assertions.assertEquals(waypoints.get(i).getDate().toDouble() + 1000,
-				waypoints.get(10 + i).getDate().toDouble(), 0);
+			                        waypoints.get(10 + i).getDate().toDouble(), 0);
 			TestUtils.validateVector3D(waypoints.get(i).getPosition(), waypoints.get(10 + i).getPosition(), 0);
 		}
 	}
@@ -87,12 +91,12 @@ class CircularRPOTest {
 	void testComputeWayPointsCenterOffset() {
 		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
 		final List<TimeStampedPVCoordinates> waypoints =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
 		final List<TimeStampedPVCoordinates> offsetWaypoints =
-			new CircularRPO(epoch, new Vector3D(0, 10, 0), 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
+						new CircularMotion(epoch, new Vector3D(0, 10, 0), 100, 0, 0, 1000, 10, 1, 0, false).waypoints();
 		for (int i = 0; i < waypoints.size(); i++) {
 			TestUtils.validateVector3D(waypoints.get(i).getPosition().add(new Vector3D(0, 10, 0)),
-				offsetWaypoints.get(i).getPosition(), 0);
+			                           offsetWaypoints.get(i).getPosition(), 0);
 		}
 	}
 
@@ -103,15 +107,30 @@ class CircularRPOTest {
 	void testComputeWayPointsStartAngle() {
 		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
 		final List<TimeStampedPVCoordinates> waypoints =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 4, 1, 0, false).waypoints();
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 4, 1, 0, false).waypoints();
 		final List<TimeStampedPVCoordinates> waypointsWithStartAngle =
-			new CircularRPO(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 4, 1, FastMath.PI / 2, false).waypoints();
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 4, 1, FastMath.PI / 2, false).waypoints();
 		for (int i = 0; i < waypoints.size() - 1; i++) {
 			Assertions.assertEquals(waypoints.get(i).getDate().toDouble(),
-				waypointsWithStartAngle.get(i).getDate().toDouble(), 0);
+			                        waypointsWithStartAngle.get(i).getDate().toDouble(), 0);
 			TestUtils.validateVector3D(waypoints.get(i + 1).getPosition(), waypointsWithStartAngle.get(i).getPosition(),
-				2.45e-14);
+			                           2.45e-14);
 		}
 	}
 
+	/** Radius, orbit duration, points per orbit and number of revolutions must be strictly positive. */
+	@Test
+	void testInvalidParameters() {
+		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
+		Assertions.assertThrows(OrekitException.class, () -> new CircularMotion(epoch, Vector3D.ZERO, 0, 0, 0, 1000, 10, 1, 0, false));
+		Assertions.assertThrows(OrekitException.class, () -> new CircularMotion(epoch, Vector3D.ZERO, -1, 0, 0, 1000, 10, 1, 0, false));
+		Assertions.assertThrows(OrekitException.class, () -> new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 0, 10, 1, 0, false));
+		Assertions.assertThrows(OrekitException.class, () -> new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, -1000, 10, 1, 0, false));
+		Assertions.assertThrows(OrekitException.class, () -> new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 0, 1, 0, false));
+		Assertions.assertThrows(OrekitException.class, () -> new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, 0, 0, false));
+		final OrekitException exception = Assertions.assertThrows(OrekitException.class, () ->
+						new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 10, -2, 0, false));
+		Assertions.assertEquals(OrekitMessages.NOT_STRICTLY_POSITIVE, exception.getSpecifier());
+		Assertions.assertDoesNotThrow(() -> new CircularMotion(epoch, Vector3D.ZERO, 100, 0, 0, 1000, 1, 1, 0, false));
+	}
 }

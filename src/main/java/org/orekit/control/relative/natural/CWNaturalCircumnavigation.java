@@ -31,13 +31,11 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * Natural circumnavigation around a target in a <b>circular</b> orbit, based on the Clohessy-Wiltshire theory.
  *
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class CWNaturalCircumnavigation
-    extends
-    AbstractNaturalCircumnavigation {
+public class CWNaturalCircumnavigation extends AbstractNaturalCircumnavigation {
 
     /**
      * Computes the injection PVT for a natural circumnavigation around a target in a <b>circular</b> orbit.
@@ -48,17 +46,20 @@ public class CWNaturalCircumnavigation
      * For i = ±60°, the circumnavigation orbit is circular. Otherwise, it is an ellipse.
      * </p>
      * <p>
-     * Internally, the method computes the relative injection PVT in QSW frame using the Clohessy-Wiltshire
-     * theory.
+     * The chaser is injected on the -vBar axis, at {@code distanceAlongVBar} from the target. The injection velocity is
+     * computed in QSW with the Clohessy-Wiltshire theory, from the Keplerian mean motion of {@code targetOrbit}, then
+     * converted to an absolute chaser orbit.
      * </p>
      *
      * @param targetOrbit Orbit of the target spacecraft.
-     * @param startDate Date of the injection into the natural circumnavigation orbit.
+     * @param startDate   Date of the injection into the natural circumnavigation orbit.
      * @param distanceAlongVBar Distance between the target and the point of the relative orbit lying on vBar.
-     * @param inclination Inclination of the relative orbit.
+     * @param inclination Inclination of the relative orbit (rotation about the vBar axis).
      */
-    public CWNaturalCircumnavigation(final Orbit targetOrbit, final AbsoluteDate startDate,
-        final double distanceAlongVBar, final double inclination) {
+    public CWNaturalCircumnavigation(final Orbit targetOrbit,
+                                     final AbsoluteDate startDate,
+                                     final double distanceAlongVBar,
+                                     final double inclination) {
         super(targetOrbit, computeChaserOrbit(targetOrbit, startDate, distanceAlongVBar, inclination));
     }
 
@@ -71,8 +72,10 @@ public class CWNaturalCircumnavigation
      * @param inclination inclination of the relative orbit
      * @return chaser's orbit, dated at the injection date
      */
-    private static Orbit computeChaserOrbit(final Orbit targetOrbit, final AbsoluteDate startDate,
-        final double distanceAlongVBar, final double inclination) {
+    private static Orbit computeChaserOrbit(final Orbit targetOrbit,
+                                            final AbsoluteDate startDate,
+                                            final double distanceAlongVBar,
+                                            final double inclination) {
         final Vector3D rBar = Vector3D.PLUS_I;
         final Vector3D vBar = Vector3D.PLUS_J;
         final TimeStampedPVCoordinates injectionPoint =

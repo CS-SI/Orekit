@@ -27,19 +27,18 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  * Base class for natural circumnavigation trajectories.
  * <p>
  * The chaser's orbit is defined in the target's frame, at the injection date, which is the date of the chaser's orbit.
- * The chaser's relative PVT is derived from the chaser's and target's orbits at that same date.
+ * The chaser's relative PVT is derived from the chaser's and target's orbits at that same date, the target orbit being
+ * shifted to that date with a Keplerian model.
  * </p>
  *
  * @param <T> type of the field elements
  * @see AbstractNaturalCircumnavigation
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public abstract class FieldAbstractNaturalCircumnavigation<T extends CalculusFieldElement<T>>
-    implements
-    FieldNaturalCircumnavigation<T> {
+public abstract class FieldAbstractNaturalCircumnavigation<T extends CalculusFieldElement<T>> implements FieldNaturalCircumnavigation<T> {
 
     /** Target's orbit. */
     private final FieldOrbit<T> targetOrbit;

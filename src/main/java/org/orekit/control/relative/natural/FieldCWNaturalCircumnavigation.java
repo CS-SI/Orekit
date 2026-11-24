@@ -34,13 +34,11 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  * @param <T> type of the field elements
  * @see CWNaturalCircumnavigation
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class FieldCWNaturalCircumnavigation<T extends CalculusFieldElement<T>>
-    extends
-    FieldAbstractNaturalCircumnavigation<T> {
+public class FieldCWNaturalCircumnavigation<T extends CalculusFieldElement<T>>extends FieldAbstractNaturalCircumnavigation<T> {
 
     /**
      * Computes the injection PVT for a natural circumnavigation around a target in a <b>circular</b> orbit.
@@ -51,17 +49,20 @@ public class FieldCWNaturalCircumnavigation<T extends CalculusFieldElement<T>>
      * For i = ±60°, the circumnavigation orbit is circular. Otherwise, it is an ellipse.
      * </p>
      * <p>
-     * Internally, the method computes the relative injection PVT in QSW frame using the Clohessy-Wiltshire
-     * theory.
+     * The chaser is injected on the -vBar axis, at {@code distanceAlongVBar} from the target. The injection velocity is
+     * computed in QSW with the Clohessy-Wiltshire theory, from the Keplerian mean motion of {@code targetOrbit}, then
+     * converted to an absolute chaser orbit.
      * </p>
      *
      * @param targetOrbit Orbit of the target spacecraft.
-     * @param startDate Date of the injection into the natural circumnavigation orbit.
+     * @param startDate   Date of the injection into the natural circumnavigation orbit.
      * @param distanceAlongVBar Distance between the target and the point of the relative orbit lying on vBar.
-     * @param inclination Inclination of the relative orbit.
+     * @param inclination Inclination of the relative orbit (rotation about the vBar axis).
      */
-    public FieldCWNaturalCircumnavigation(final FieldOrbit<T> targetOrbit, final FieldAbsoluteDate<T> startDate,
-        final T distanceAlongVBar, final T inclination) {
+    public FieldCWNaturalCircumnavigation(final FieldOrbit<T> targetOrbit,
+                                          final FieldAbsoluteDate<T> startDate,
+                                          final T distanceAlongVBar,
+                                          final T inclination) {
         super(targetOrbit, computeChaserOrbit(targetOrbit, startDate, distanceAlongVBar, inclination));
     }
 
@@ -69,14 +70,16 @@ public class FieldCWNaturalCircumnavigation<T extends CalculusFieldElement<T>>
      * Computes the chaser's orbit at injection, in the target's frame.
      *
      * @param targetOrbit orbit of the target spacecraft
-     * @param startDate date of the injection
+     * @param startDate   date of the injection
      * @param distanceAlongVBar distance between the target and the point of the relative orbit lying on vBar
      * @param inclination inclination of the relative orbit
      * @param <T> type of the field elements
      * @return chaser's orbit, dated at the injection date
      */
     private static <T extends CalculusFieldElement<T>> FieldOrbit<T> computeChaserOrbit(final FieldOrbit<T> targetOrbit,
-        final FieldAbsoluteDate<T> startDate, final T distanceAlongVBar, final T inclination) {
+                                                                                        final FieldAbsoluteDate<T> startDate,
+                                                                                        final T distanceAlongVBar,
+                                                                                        final T inclination) {
         final Field<T> field = startDate.getField();
         final FieldVector3D<T> rBar = FieldVector3D.getPlusI(field);
         final FieldVector3D<T> vBar = FieldVector3D.getPlusJ(field);
@@ -84,8 +87,7 @@ public class FieldCWNaturalCircumnavigation<T extends CalculusFieldElement<T>>
         final T deltaV = distanceAlongVBar.divide(2.).multiply(targetOrbit.getKeplerianMeanMotion());
 
         // Create the impulse vector along rBar to perform the NaturalCircumnavigation.
-        final FieldVector3D<T> delta = rBar.scalarMultiply(deltaV.negate());
-        FieldVector3D<T> velocityAfterMan = delta;
+        FieldVector3D<T> velocityAfterMan = rBar.scalarMultiply(deltaV.negate());
         if (inclination.getReal() != 0.0) {
             // Compute the rotation of the inclination around the vBar axis of the target's LOF
             // The scale factor 1/cos(i) ensures that the starting distance is the one specified when the object was

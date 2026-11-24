@@ -27,21 +27,21 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  * @param <T> type of the field elements
  * @see NaturalCircumnavigation
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
 public interface FieldNaturalCircumnavigation<T extends CalculusFieldElement<T>> {
 
     /**
-     * Returns the chaser's orbit in the target's frame.
+     * Returns the chaser's orbit, in the frame of the target orbit, at the injection date.
      *
-     * @return the chaser's orbit in the target's frame.
+     * @return the chaser's orbit at the injection date.
      */
     FieldOrbit<T> getChaserOrbit();
 
     /**
-     * Returns the chaser's PVT relative to the target in the specified LOF.
+     * Returns the chaser's PVT relative to the target in the specified LOF, at the injection date.
      *
      * @param outputLOF the LOF in which the chaser's PVT should be expressed.
      * @return the chaser's PVT relative to the target in the specified LOF.

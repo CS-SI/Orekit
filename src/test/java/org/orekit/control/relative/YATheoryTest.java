@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.TestUtils;
 import org.orekit.Utils;
+import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.control.relative.theories.YATheory;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOF;
@@ -31,28 +32,17 @@ import org.orekit.frames.Transform;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.events.DateDetector;
-import org.orekit.propagation.relative.TwoImpulseTransfer;
 import org.orekit.propagation.relative.maneuver.RelativeManeuver;
 import org.orekit.propagation.relative.maneuver.YamanakaAnkersenManeuver;
+import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenEquations;
 import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenProvider;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeOffset;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 class YATheoryTest {
-
-    /**
-     * Tolerance (m) on the final relative positions of the rendezvous.
-     * <p>
-     * It was loosened from values from 1e-11 after merging develop, where {@code YamanakaAnkersenRendezVous} started
-     * building the target's LOF from a {@code KeplerianExtendedPositionProvider} instead of a
-     * {@code KeplerianPropagator} (see {@code LocalOrbitalFrame}). This is mathematically equivalent but follows a
-     * different floating point path, which changes the results by about 1e-9 relative, i.e. up to ~1e-7 m on 100 m to
-     * 200 m trajectories.
-     * </p>
-     */
-    private static final double POSITION_TOLERANCE = 1e-6;
 
     @BeforeEach
     void setUp() {
@@ -68,36 +58,52 @@ class YATheoryTest {
         final double rTarget = FastMath.pow(Constants.EIGEN5C_EARTH_MU / (n * n), 1. / 3.);
         final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
         final KeplerianOrbit targetOrbit =
-            new KeplerianOrbit(
-                rTarget,
-                0.1,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                PositionAngleType.MEAN,
-                FramesFactory.getGCRF(),
-                epoch,
-                Constants.EIGEN5C_EARTH_MU);
+                        new KeplerianOrbit(
+                                        rTarget,
+                                        0.1,
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                        PositionAngleType.MEAN,
+                                        FramesFactory.getGCRF(),
+                                        epoch,
+                                        Constants.EIGEN5C_EARTH_MU);
 
         final TimeStampedPVCoordinates current =
-            new TimeStampedPVCoordinates(epoch, new Vector3D(-1000, 0, 0), Vector3D.ZERO);
+                        new TimeStampedPVCoordinates(epoch, new Vector3D(-1000, 0, 0), Vector3D.ZERO);
         final TimeStampedPVCoordinates next =
-            new TimeStampedPVCoordinates(epoch.shiftedBy(1000), new Vector3D(200, 0, 0), Vector3D.ZERO);
+                        new TimeStampedPVCoordinates(epoch.shiftedBy(1000), new Vector3D(200, 0, 0), Vector3D.ZERO);
 
         final YATheory theory = new YATheory(new YamanakaAnkersenProvider(targetOrbit));
-        final TwoImpulseTransfer transfer = theory.rendezVous(current, next, targetOrbit);
+        final LambertBoundaryVelocities transfer = theory.rendezVous(current, next, LOFType.QSW, targetOrbit);
 
         // current/next are expressed in QSW, whereas the transfer uses the genuine LVLH_CCSDS frame
-        final PVCoordinates targetPV = targetOrbit.getPVCoordinates();
-        final Transform qswToLvlhCcsds =
-            LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS, epoch, targetPV);
+        final TimeOffset duration = next.getDate().accurateDurationFrom(current.getDate());
+        final KeplerianOrbit finalOrbit = targetOrbit.shiftedBy(duration);
+        final Transform initialQswToLvlhCcsds =
+                        LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS, epoch,
+                                                       targetOrbit.getPVCoordinates());
+        final Transform finalQswToLvlhCcsds =
+                        LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS, finalOrbit.getDate(),
+                                                       finalOrbit.getPVCoordinates());
 
-        TestUtils.validateVector3D(qswToLvlhCcsds.transformPosition(current.getPosition()),
-            transfer.getPvt1().getPosition(), POSITION_TOLERANCE);
-        TestUtils.validateVector3D(qswToLvlhCcsds.transformPosition(next.getPosition()),
-            transfer.getPvt2().getPosition(), POSITION_TOLERANCE);
-        Assertions.assertEquals(next.getDate().durationFrom(current.getDate()), transfer.getDuration(), 1e-9);
+        // Propagating from the current waypoint with the velocity after the departure maneuver under YA dynamics for
+        // the transfer's duration must land on the next waypoint's position, with the terminal velocity.
+        final PVCoordinates arrival =
+                        YamanakaAnkersenEquations.computeMatrices(duration.toDouble(), finalOrbit.getA(),
+                                                                  finalOrbit.getE(),
+                                                                  targetOrbit.getTrueAnomaly(),
+                                                                  finalOrbit.getTrueAnomaly(), finalOrbit.getMu())
+                                                 .transform(new PVCoordinates(initialQswToLvlhCcsds.transformPosition(
+                                                                            current.getPosition()),
+                                                                              transfer.getInitialVelocity()),
+                                                            targetOrbit.getTrueAnomaly(), finalOrbit.getTrueAnomaly(),
+                                                            finalOrbit.getE(), finalOrbit.getA(),
+                                                            finalOrbit.getMu());
+        TestUtils.validateVector3D(finalQswToLvlhCcsds.transformPosition(next.getPosition()),
+                                   arrival.getPosition(), 1e-11);
+        TestUtils.validateVector3D(transfer.getTerminalVelocity(), arrival.getVelocity(), 1e-9);
     }
 
     /**
@@ -106,17 +112,17 @@ class YATheoryTest {
     @Test
     void testGetManeuver() {
         final KeplerianOrbit targetOrbit =
-            new KeplerianOrbit(
-                7000e3,
-                0.1,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                PositionAngleType.MEAN,
-                FramesFactory.getGCRF(),
-                AbsoluteDate.J2000_EPOCH,
-                Constants.EIGEN5C_EARTH_MU);
+                        new KeplerianOrbit(
+                                        7000e3,
+                                        0.1,
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                        PositionAngleType.MEAN,
+                                        FramesFactory.getGCRF(),
+                                        AbsoluteDate.J2000_EPOCH,
+                                        Constants.EIGEN5C_EARTH_MU);
         final YamanakaAnkersenProvider yaProvider = new YamanakaAnkersenProvider(targetOrbit);
         final YATheory theory = new YATheory(yaProvider);
 
@@ -128,5 +134,4 @@ class YATheoryTest {
         Assertions.assertSame(trigger, maneuver.getDetector());
         TestUtils.validateVector3D(deltaV, maneuver.getDeltaV(), 0);
     }
-
 }

@@ -19,6 +19,7 @@
  * This package implements relative impulse maneuver of a chaser spacecraft in regard to a target by extending
  * EventDetector interface.
  * <p>Relative maneuvers are added to the target S/C propagator, but applied to the chaser S/C whose trajectory is
- * modeled via a {@link org.orekit.propagation.relative.RelativeProvider RelativeProvider}.</p>
+ * modeled via a {@link org.orekit.propagation.relative.RelativeProvider RelativeProvider}. The provider must be added to
+ * the same propagator; at each impulse, its initial chaser state is reset to the post-maneuver state.</p>
  */
 package org.orekit.propagation.relative.maneuver;

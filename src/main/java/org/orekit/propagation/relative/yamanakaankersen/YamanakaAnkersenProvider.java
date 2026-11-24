@@ -34,10 +34,13 @@ import org.orekit.utils.TimeStampedPVCoordinates;
 /**
  * <p>This additional state provider implements the Yamanaka-Ankersen equations of relative motion to propagate the
  * relative orbit of a chaser spacecraft around the target spacecraft whose orbit is being propagated.</p>
- * <p>Note 1: the Yamanaka-Ankersen equations are derived in LVLH CCSDS Frame whereas Clohessy-Wiltshire equations are
- * derived in local QSW Frame.</p>
+ * <p>Note 1: the Yamanaka-Ankersen equations are derived in the LVLH_CCSDS frame whereas the Clohessy-Wiltshire
+ * equations are derived in the QSW frame. The target is assumed on a Keplerian elliptic orbit.</p>
  * <p>Note 2: the additional state returned is a PV of the chaser at the given time <em>expressed in the target's LVLH
  * CCSDS local orbital frame.</em></p>
+ * <p>Note 3: the true anomaly of the target at the date of the initial chaser PVT is taken from the provider's target
+ * orbit ({@link #getTargetOrbit()}), which must therefore correspond to that date. The current true anomaly,
+ * semi-major axis and eccentricity are taken from the propagated target state.</p>
  * <p>The actual orbit of a chaser around the target will be different when considering a greater eccentricity, or
  * other perturbations. It is however a good and analytical (very fast) way to approximate the relative motion of two
  * spacecraft with the target in eccentric orbit.</p>
@@ -63,7 +66,11 @@ public class YamanakaAnkersenProvider extends AbstractRelativeProvider {
     public static final LOF LOF_TYPE = LOFType.LVLH_CCSDS;
 
     /**
-     * Builds a YamanakaAnkersenProvider from the target orbit and an all-zero PVT for the chaser.
+     * Builds a YamanakaAnkersenProvider from the target orbit and an all-zero PVT for the chaser, dated
+     * {@link AbsoluteDate#J2000_EPOCH}.
+     * <p>
+     * The actual initial chaser PVT must be set with {@link #setInitialChaserPVTLof} before propagation.
+     * </p>
      *
      * @param targetOrbit orbit of the target
      */
@@ -73,7 +80,7 @@ public class YamanakaAnkersenProvider extends AbstractRelativeProvider {
     }
 
     /**
-     * Builds a new YamanakaAnkersenProvider object from the target orbit and an all-zero PVT for the chaser.
+     * Builds a new YamanakaAnkersenProvider object from the target orbit and an initial PVT of the chaser.
      *
      * @param targetOrbit         orbit of the target
      * @param initialChaserPVTLof Chaser PVT in the target's LVLH_CCSDS local orbital frame
@@ -97,8 +104,12 @@ public class YamanakaAnkersenProvider extends AbstractRelativeProvider {
     /**
      * Builds a new YamanakaAnkersenProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to LVLH_CCSDS is performed at the date of {@code initialChaserPVT}, the target being
+     * propagated to that date from {@code targetOrbit} with a Keplerian model.
+     * </p>
      *
-     * @param targetOrbit      Target orbit. Should be circular for better results
+     * @param targetOrbit      Target orbit
      * @param initialChaserPVT Chaser PVT in given frame
      * @param inputPVTFrame    Input frame for the initial chaser PVT
      */
@@ -110,8 +121,12 @@ public class YamanakaAnkersenProvider extends AbstractRelativeProvider {
     /**
      * Builds a new YamanakaAnkersenProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to LVLH_CCSDS is performed at the date of {@code initialChaserPVT}, the target being
+     * propagated to that date from {@code targetOrbit} with a Keplerian model.
+     * </p>
      *
-     * @param targetOrbit             Target orbit. Should be circular for better results
+     * @param targetOrbit             Target orbit
      * @param initialChaserPVT        Chaser PVT in given Frame
      * @param inputPVTFrame           Input frame for the initial chaser PVT
      * @param additionalEquationsName Additional equations name
@@ -122,8 +137,11 @@ public class YamanakaAnkersenProvider extends AbstractRelativeProvider {
     }
 
     /**
-     * {@inheritDoc}.
-     * <p>Return the same orbit but at a different true anomaly.</p>
+     * {@inheritDoc}
+     * <p>
+     * The provider's target orbit is replaced by the same Keplerian orbit at the given true anomaly; its date is left
+     * unchanged since only its true anomaly is used.
+     * </p>
      */
     @Override
     public void setTargetTrueAnomaly(final double trueAnomaly) {
@@ -135,7 +153,9 @@ public class YamanakaAnkersenProvider extends AbstractRelativeProvider {
 
     /**
      * {@inheritDoc}.
-     * <p>Get the chaser state relative to a target, in target's LVLH LOF.</p>
+     * <p>
+     * The chaser state is expressed in the target's LVLH_CCSDS LOF.
+     * </p>
      */
     @Override
     public TimeStampedPVCoordinates extractChaserPVT(final SpacecraftState targetState) {

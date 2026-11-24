@@ -23,7 +23,8 @@ import org.hipparchus.util.SinCos;
 
 /**
  * This class implements the state transition matrices of the Clohessy-Wiltshire equations of relative motion between
- * two spacecraft. Source : Orbital Mechanics for Engineering Students, Curtis, chapter 7
+ * two spacecraft, in the target's QSW local orbital frame.
+ * Source : Orbital Mechanics for Engineering Students, Curtis, chapter 7
  *
  * @author Jérôme Tabeaud
  * @author Romain Cuvillon
@@ -40,8 +41,8 @@ public class ClohessyWiltshireEquations {
     /**
      * Computes the state transition matrices at the given time since epoch.
      *
-     * @param timeSinceEpoch Time since epoch, given in seconds
-     * @param meanMotion     Mean motion of the target's CIRCULAR orbit
+     * @param timeSinceEpoch Time since the initial state, in seconds
+     * @param meanMotion     Mean motion of the target's circular orbit, in rad/s
      * @return 4 3x3 state transition matrices
      */
     public static ClohessyWiltshireMatrices computeMatrices(final double timeSinceEpoch, final double meanMotion) {

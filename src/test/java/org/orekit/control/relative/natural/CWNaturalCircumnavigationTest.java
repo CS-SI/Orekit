@@ -41,18 +41,16 @@ class CWNaturalCircumnavigationTest {
     void setUp() {
         Utils.setDataRoot("regular-data");
         final double a = FastMath.cbrt(Constants.EIGEN5C_EARTH_MU / (MEAN_MOTION * MEAN_MOTION));
-        targetOrbit =
-            new KeplerianOrbit(a, 0., 0., 0., 0., 0., PositionAngleType.MEAN, FramesFactory.getGCRF(),
-                AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
+        targetOrbit = new KeplerianOrbit(a, 0., 0., 0., 0., 0., PositionAngleType.MEAN, FramesFactory.getGCRF(),
+                                         AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
     }
 
     /** Assess the injection PVT for both Clohessy-Wiltshire (QSW) and Yamanaka-Ankersen (LVLH_CCSDS) axes. */
     @Test
     void testInjectionInclined() {
         final AbsoluteDate injectionDate = targetOrbit.getDate().shiftedBy(1000.);
-        final CWNaturalCircumnavigation
-            circumnavigation =
-            new CWNaturalCircumnavigation(targetOrbit, injectionDate, 50., FastMath.toRadians(60.));
+        final CWNaturalCircumnavigation circumnavigation =
+                        new CWNaturalCircumnavigation(targetOrbit, injectionDate, 50., FastMath.toRadians(60.));
 
         Assertions.assertEquals(0., injectionDate.durationFrom(circumnavigation.getChaserOrbit().getDate()), 0.);
 
@@ -70,10 +68,10 @@ class CWNaturalCircumnavigationTest {
     @Test
     void testInjectionInPlane() {
         final AbsoluteDate injectionDate = targetOrbit.getDate().shiftedBy(1000.);
-        final TimeStampedPVCoordinates
-            pv =
-            new CWNaturalCircumnavigation(targetOrbit, injectionDate, 50., 0.).getChaserRelativePVCoordinates(
-                LOFType.QSW);
+        final TimeStampedPVCoordinates pv =
+                        new CWNaturalCircumnavigation(targetOrbit, injectionDate, 50.,
+                                                      0.).getChaserRelativePVCoordinates(
+                                        LOFType.QSW);
         TestUtils.validateVector3D(new Vector3D(0, -50, 0), pv.getPosition(), 1e-8);
         TestUtils.validateVector3D(new Vector3D(-0.0289225, 0, 0), pv.getVelocity(), 1e-9);
     }

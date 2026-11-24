@@ -23,17 +23,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.TestUtils;
 import org.orekit.Utils;
+import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.control.relative.theories.CWTheory;
 import org.orekit.frames.FramesFactory;
+import org.orekit.frames.LOFType;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.events.DateDetector;
-import org.orekit.propagation.relative.TwoImpulseTransfer;
+import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireEquations;
 import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireProvider;
 import org.orekit.propagation.relative.maneuver.ClohessyWiltshireManeuver;
 import org.orekit.propagation.relative.maneuver.RelativeManeuver;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
+import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 class CWTheoryTest {
@@ -51,28 +54,52 @@ class CWTheoryTest {
         final double n = 0.0011569;
         final double rTarget = FastMath.pow(Constants.EIGEN5C_EARTH_MU / (n * n), 1. / 3.);
         final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
-        final KeplerianOrbit
-            targetOrbit =
-            new KeplerianOrbit(rTarget, 0.0, 0.0, 0.0, 0.0, 0.0, PositionAngleType.MEAN, FramesFactory.getGCRF(), epoch,
-                Constants.EIGEN5C_EARTH_MU);
+        final KeplerianOrbit targetOrbit = new KeplerianOrbit(rTarget, 0.0, 0.0, 0.0, 0.0, 0.0, PositionAngleType.MEAN,
+                                                              FramesFactory.getGCRF(), epoch,
+                                                              Constants.EIGEN5C_EARTH_MU);
 
-        final TimeStampedPVCoordinates
-            current =
-            new TimeStampedPVCoordinates(epoch, new Vector3D(0, -1000, 0), Vector3D.ZERO);
-        final TimeStampedPVCoordinates
-            next =
-            new TimeStampedPVCoordinates(epoch.shiftedBy(1000), new Vector3D(200, 0, 0), Vector3D.ZERO);
+        final TimeStampedPVCoordinates current =
+                        new TimeStampedPVCoordinates(epoch, new Vector3D(0, -1000, 0), Vector3D.ZERO);
+        final TimeStampedPVCoordinates next =
+                        new TimeStampedPVCoordinates(epoch.shiftedBy(1000), new Vector3D(200, 0, 0), Vector3D.ZERO);
 
         final CWTheory theory = new CWTheory(new ClohessyWiltshireProvider(targetOrbit));
-        final TwoImpulseTransfer transfer = theory.rendezVous(current, next, targetOrbit);
+        final LambertBoundaryVelocities transfer = theory.rendezVous(current, next, LOFType.QSW, targetOrbit);
 
-        // Propagating from pvt1 (position + velocity after the departure
-        // maneuver) under CW dynamics for the
-        // transfer's duration must land exactly on the next waypoint's
-        // position.
-        TestUtils.validateVector3D(current.getPosition(), transfer.getPvt1().getPosition(), 0);
-        TestUtils.validateVector3D(next.getPosition(), transfer.getPvt2().getPosition(), 0);
-        Assertions.assertEquals(next.getDate().durationFrom(current.getDate()), transfer.getDuration(), 1e-9);
+        // Propagating from the current waypoint with the velocity after the departure maneuver under CW dynamics for
+        // the transfer's duration must land on the next waypoint's position, with the terminal velocity.
+        final PVCoordinates arrival =
+                        ClohessyWiltshireEquations.computeMatrices(next.getDate().durationFrom(current.getDate()), n)
+                                                  .transform(new PVCoordinates(current.getPosition(),
+                                                                               transfer.getInitialVelocity()));
+        TestUtils.validateVector3D(next.getPosition(), arrival.getPosition(), 1e-9);
+        TestUtils.validateVector3D(transfer.getTerminalVelocity(), arrival.getVelocity(), 1e-12);
+    }
+
+    /**
+     * Assess that waypoints expressed in another local orbital frame (LVLH_CCSDS) are converted to QSW, giving the same
+     * transfer as the equivalent QSW waypoints.
+     */
+    @Test
+    void testComputeRendezVousFromOtherLof() {
+        final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
+        final KeplerianOrbit targetOrbit = new KeplerianOrbit(7000e3, 0.0, 0.0, 0.0, 0.0, 0.0, PositionAngleType.MEAN,
+                                                              FramesFactory.getGCRF(), epoch,
+                                                              Constants.EIGEN5C_EARTH_MU);
+        final CWTheory theory = new CWTheory(new ClohessyWiltshireProvider(targetOrbit));
+
+        // Same waypoints, in QSW (q, s, w) and in LVLH_CCSDS (s, -w, -q)
+        final LambertBoundaryVelocities expected =
+                        theory.rendezVous(new TimeStampedPVCoordinates(epoch, new Vector3D(0, -1000, 0), Vector3D.ZERO),
+                                          new TimeStampedPVCoordinates(epoch.shiftedBy(1000), new Vector3D(200, 0, 0),
+                                                                       Vector3D.ZERO), LOFType.QSW, targetOrbit);
+        final LambertBoundaryVelocities transfer =
+                        theory.rendezVous(new TimeStampedPVCoordinates(epoch, new Vector3D(-1000, 0, 0), Vector3D.ZERO),
+                                          new TimeStampedPVCoordinates(epoch.shiftedBy(1000), new Vector3D(0, 0, -200),
+                                                                       Vector3D.ZERO), LOFType.LVLH_CCSDS, targetOrbit);
+
+        TestUtils.validateVector3D(expected.getInitialVelocity(), transfer.getInitialVelocity(), 1e-12);
+        TestUtils.validateVector3D(expected.getTerminalVelocity(), transfer.getTerminalVelocity(), 1e-12);
     }
 
     /**
@@ -80,10 +107,9 @@ class CWTheoryTest {
      */
     @Test
     void testGetManeuver() {
-        final KeplerianOrbit
-            targetOrbit =
-            new KeplerianOrbit(7000e3, 0.0, 0.0, 0.0, 0.0, 0.0, PositionAngleType.MEAN, FramesFactory.getGCRF(),
-                AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
+        final KeplerianOrbit targetOrbit = new KeplerianOrbit(7000e3, 0.0, 0.0, 0.0, 0.0, 0.0, PositionAngleType.MEAN,
+                                                              FramesFactory.getGCRF(), AbsoluteDate.J2000_EPOCH,
+                                                              Constants.EIGEN5C_EARTH_MU);
         final ClohessyWiltshireProvider cwProvider = new ClohessyWiltshireProvider(targetOrbit);
         final CWTheory theory = new CWTheory(cwProvider);
 
@@ -95,5 +121,4 @@ class CWTheoryTest {
         Assertions.assertSame(trigger, maneuver.getDetector());
         TestUtils.validateVector3D(deltaV, maneuver.getDeltaV(), 0);
     }
-
 }

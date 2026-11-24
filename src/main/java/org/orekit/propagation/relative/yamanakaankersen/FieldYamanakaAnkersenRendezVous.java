@@ -18,6 +18,8 @@
 package org.orekit.propagation.relative.yamanakaankersen;
 
 import org.hipparchus.CalculusFieldElement;
+import org.hipparchus.exception.LocalizedCoreFormats;
+import org.hipparchus.exception.MathIllegalArgumentException;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.linear.FieldMatrix;
 import org.hipparchus.linear.FieldVector;
@@ -25,26 +27,26 @@ import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.util.FastMath;
 import org.hipparchus.util.FieldSinCos;
 import org.hipparchus.util.MathArrays;
-import org.orekit.frames.Frame;
-import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
+import org.orekit.control.heuristics.lambert.FieldLambertBoundaryVelocities;
+import org.orekit.frames.LOF;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.OrbitParamsType;
-import org.orekit.propagation.FieldPropagator;
-import org.orekit.propagation.FieldSpacecraftState;
-import org.orekit.propagation.relative.FieldTwoImpulseTransfer;
-import org.orekit.utils.FieldPVCoordinates;
+import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeOffset;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
 /**
- * <p>This class implements the solution to the Yamanaka-Ankersen equations for a two-impulse rendez-vous as presented
- * in the Ankersen thesis.
- * Ref : "Guidance, Navigation, Control and Relative Dynamics for Spacecraft Proximity Maneuvers",Ph .D Thesis, Finn
- * Ankersen, 2010, see Chapter 4.6 Local Orbital Frame for use of Yamanaka-Ankersen Equations is LVLH CCSDS.
- * <p>For more general rendez-vous transfer orbit computations, see
- * {@link org.orekit.estimation.iod.IodLambert IodLambert}.</p>
+ * <p>
+ * This class implements the solution to the Yamanaka-Ankersen equations for a two-impulse rendez-vous as presented
+ * in Ankersen thesis: "Guidance, Navigation, Control and Relative Dynamics for Spacecraft Proximity Maneuvers",
+ * Ph.D Thesis, Finn Ankersen, 2010, chapter 4.6. The local orbital frame of the Yamanaka-Ankersen equations is
+ * LVLH_CCSDS.
+ * </p>
+ * <p>
+ * For more general rendez-vous transfer orbit computations, see
+ * {@link org.orekit.control.heuristics.lambert.LambertSolver LambertSolver}.
+ * </p>
  *
  * @param <T> Any scalar field.
  * @author Romain Cuvillon
@@ -57,42 +59,56 @@ public class FieldYamanakaAnkersenRendezVous<T extends CalculusFieldElement<T>> 
     }
 
     /**
-     * Computes a two-impulse transfer between an initial and final positions using the Yamanaka-Ankersen closed-form
+     * Computes the boundary velocities of a two-impulse transfer between an initial and final positions using the Yamanaka-Ankersen closed-form
      * solution.
+     * <p>
+     * The target is assumed on a Keplerian elliptic orbit, given by {@code targetOrbit}, which may be dated at any
+     * epoch. Everything the computation needs from the target at the date of each PVT comes from one Keplerian shift
+     * of {@code targetOrbit} to that date (the same shift as {@link FieldOrbit#getPVCoordinates(FieldAbsoluteDate,
+     * org.orekit.frames.Frame)}, so derivatives with respect to the target orbit and to the dates are kept): its
+     * position-velocity, used to convert the PVT from {@code waypointsLof} to the target's LVLH_CCSDS local orbital
+     * frame (identity if {@code waypointsLof} is LVLH_CCSDS), and its true anomaly. The semi-major axis, eccentricity
+     * and gravitational parameter are taken from the orbit shifted to the final date. The target's true anomaly change
+     * over the transfer must not be a multiple of π (the out-of-plane system is then singular), which excludes in
+     * particular a zero duration, and the in-plane system must be invertible.
+     * </p>
+     * <p>
+     * Only the dates and positions of both PVTs define the transfer; their velocities are ignored. The ΔV of the
+     * maneuvers are the differences between the returned velocities and the chaser's velocities before the first and
+     * after the second maneuver.
+     * </p>
      *
-     * @param chaserPVTInitial Initial chaser PVT expressed in provided frame.
-     * @param chaserPVTFinal   Final chaser PVT expressed in provided frame.
-     * @param chaserPVFrame    Frame in which the initial and final chaser PVT are expressed.
+     * @param chaserPVTInitial Initial chaser PVT, expressed in {@code waypointsLof}.
+     * @param chaserPVTFinal   Final chaser PVT, expressed in {@code waypointsLof}.
+     * @param waypointsLof     Local orbital frame of the target in which both PVTs are expressed.
      * @param targetOrbit      Target spacecraft's orbit.
-     * @param propagator       Propagator used to compute the final state of the target to get the final True Anomaly.
-     * @return TwoImpulseTransfer
+     * @return velocities of the chaser just after the first maneuver and just before the second one, expressed in
+     *         the target's LVLH_CCSDS local orbital frame
+     * @throws MathIllegalArgumentException if the out-of-plane or in-plane system is exactly singular (a nearly
+     *         singular one gives very large velocities)
      */
-    public FieldTwoImpulseTransfer<T> computeRendezVous(final TimeStampedFieldPVCoordinates<T> chaserPVTInitial,
-                                                        final TimeStampedFieldPVCoordinates<T> chaserPVTFinal,
-                                                        final Frame chaserPVFrame, final FieldOrbit<T> targetOrbit,
-                                                        final FieldPropagator<T> propagator) {
-        // create LVLH CCSDS local orbital frame of the target
-        final LocalOrbitalFrame targetLof = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.LVLH_CCSDS,
-                                                                  new KeplerianExtendedPositionProvider(targetOrbit.toOrbit()),
-                                                                  "LVLH CCSDS LOF");
+    public FieldLambertBoundaryVelocities<T> computeRendezVous(final TimeStampedFieldPVCoordinates<T> chaserPVTInitial,
+                                                               final TimeStampedFieldPVCoordinates<T> chaserPVTFinal,
+                                                               final LOF waypointsLof,
+                                                               final FieldOrbit<T> targetOrbit) {
+        // Shift the target orbit to the dates of both PVTs
+        final FieldOrbit<T> initialTarget = shiftedTarget(targetOrbit, chaserPVTInitial.getDate());
+        final FieldOrbit<T> finalTarget   = shiftedTarget(targetOrbit, chaserPVTFinal.getDate());
 
-        // Transform input PVTs from the input frame to the target's LOF
+        // Convert input PVTs from the waypoints' LOF to the target's LVLH CCSDS LOF
         final TimeStampedFieldPVCoordinates<T> chaserPVTInitialLof =
-                        chaserPVFrame.getTransformTo(targetLof, chaserPVTInitial.getDate())
-                                     .transformPVCoordinates(chaserPVTInitial);
+                        toTargetLof(chaserPVTInitial, waypointsLof, initialTarget);
         final TimeStampedFieldPVCoordinates<T> chaserPVTFinalLof =
-                        chaserPVFrame.getTransformTo(targetLof, chaserPVTFinal.getDate())
-                                     .transformPVCoordinates(chaserPVTFinal);
+                        toTargetLof(chaserPVTFinal, waypointsLof, finalTarget);
 
         // Compute duration of the transfer from the initial and final states dates
         final T deltaT = chaserPVTFinalLof.getDate().durationFrom(chaserPVTInitialLof.getDate());
 
         final FieldKeplerianOrbit<T> initialTargetOrbit =
-                        (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(targetOrbit);
+                        (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(initialTarget);
         final T initialTrueAnomaly = initialTargetOrbit.getTrueAnomaly();
-        final FieldSpacecraftState<T> propagated = propagator.propagate(chaserPVTFinal.getDate());
         final FieldKeplerianOrbit<T> finalTargetOrbit =
-                        (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(propagated.getOrbit());
+                        (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(finalTarget);
         final T finalTrueAnomaly = finalTargetOrbit.getTrueAnomaly();
 
         final T e = finalTargetOrbit.getE();
@@ -175,12 +191,13 @@ public class FieldYamanakaAnkersenRendezVous<T extends CalculusFieldElement<T>> 
         inPlaneInvTransferMatrix[3][3] = k2rho;
 
         // Compute out of plane (y_axis) initial velocity required to reach desired final position at t = Δt.
+        final T sinDeltaNu = finalTrueAnomaly.subtract(initialTrueAnomaly).sin();
         final T vy0 = k2rho0.multiply(rho.multiply(chaserPVTFinalLof.getPosition().getY())
                                          .subtract(finalTrueAnomaly.subtract(initialTrueAnomaly).cos()
                                                                    .add(e.multiply(sinCosNu.cos()))
                                                                    .multiply(chaserPVTInitialLof.getPosition()
                                                                                                 .getY())))
-                            .divide(finalTrueAnomaly.subtract(initialTrueAnomaly).sin());
+                            .divide(sinDeltaNu);
 
         // Compute out of plane (y_axis) velocity at t = Δt on the transfer orbit.
         final T[] yCoordsPostManArray = MathArrays.buildArray(e.getField(), 2);
@@ -209,14 +226,20 @@ public class FieldYamanakaAnkersenRendezVous<T extends CalculusFieldElement<T>> 
         final T z0 = chaserPVTInitialLof.getPosition().getZ();
         final T xf = chaserPVTFinalLof.getPosition().getX();
         final T zf = chaserPVTFinalLof.getPosition().getZ();
+        final T inPlaneDeterminant = d23.multiply(d14).subtract(d24.multiply(d13));
+
+        // Check that the out-of-plane and in-plane systems are not singular
+        if (sinDeltaNu.getReal() == 0. || inPlaneDeterminant.getReal() == 0.) {
+            throw new MathIllegalArgumentException(LocalizedCoreFormats.SINGULAR_MATRIX);
+        }
         final T vx0 = d14.multiply(zf).add(d24.multiply(d11).subtract(d21.multiply(d14)).multiply(x0)
                                               .add(d24.multiply(d12).subtract(d22.multiply(d14)).multiply(z0))
                                               .subtract(d24.multiply(xf)))
-                         .divide(d23.multiply(d14).subtract(d24.multiply(d13)));
+                         .divide(inPlaneDeterminant);
         final T vz0 = d23.multiply(xf).subtract(d13.multiply(zf))
                          .add(d13.multiply(d21).subtract(d11.multiply(d23)).multiply(x0))
                          .add(d13.multiply(d22).subtract(d12.multiply(d23)).multiply(z0))
-                         .divide(d23.multiply(d14).subtract(d24.multiply(d13)));
+                         .divide(inPlaneDeterminant);
 
         // Compute in plane (x and z axis) velocities at t = Δt on the transfer orbit.
         final T[] xzCoordsPostManArray = MathArrays.buildArray(e.getField(), 4);
@@ -228,26 +251,47 @@ public class FieldYamanakaAnkersenRendezVous<T extends CalculusFieldElement<T>> 
         final T vxf = transferMatrix.operate(xzCoordsPostMan).getEntry(2);
         final T vzf = transferMatrix.operate(xzCoordsPostMan).getEntry(3);
 
-        final FieldVector3D<T> v0PostMan = new FieldVector3D<>(vx0, vy0, vz0);
-        final FieldVector3D<T> vfPreMan = new FieldVector3D<>(vxf, vyf, vzf);
-
-        // PVT of chaser after first maneuver
-        final TimeStampedFieldPVCoordinates<T> chaserPVTInitialLofPostMan =
-                        new TimeStampedFieldPVCoordinates<>(chaserPVTInitialLof.getDate(),
-                                                            new FieldPVCoordinates<>(chaserPVTInitialLof.getPosition(),
-                                                                                     v0PostMan));
-
-        // PVT of chaser before second maneuver
-        final TimeStampedFieldPVCoordinates<T> chaserPVTFinalLofPreMan =
-                        new TimeStampedFieldPVCoordinates<>(chaserPVTFinalLof.getDate(),
-                                                            new FieldPVCoordinates<>(chaserPVTFinalLof.getPosition(),
-                                                                                     vfPreMan));
-        // Compute ΔV vectors of maneuvers
-        final FieldVector3D<T> deltaV1 = v0PostMan.subtract(chaserPVTInitialLof.getVelocity());
-        final FieldVector3D<T> deltaV2 = chaserPVTFinalLof.getVelocity().subtract(vfPreMan);
-
-        // Return transfer characteristics in target's LVLH CCSDS
-        return new FieldTwoImpulseTransfer<>(chaserPVTInitialLofPostMan, chaserPVTFinalLofPreMan, deltaV1, deltaV2,
-                                             targetLof);
+        // Return boundary velocities of the transfer in target's LVLH CCSDS
+        return new FieldLambertBoundaryVelocities<>(new FieldVector3D<>(vx0, vy0, vz0),
+                                                    new FieldVector3D<>(vxf, vyf, vzf));
     }
+
+    /**
+     * Shifts the target orbit to a date, as {@link FieldOrbit#getPVCoordinates(FieldAbsoluteDate,
+     * org.orekit.frames.Frame)} does.
+     *
+     * @param targetOrbit target orbit
+     * @param date        date to shift to
+     * @return target orbit at {@code date}
+     */
+    private FieldOrbit<T> shiftedTarget(final FieldOrbit<T> targetOrbit, final FieldAbsoluteDate<T> date) {
+        final TimeOffset timeOffset =
+                        date.toAbsoluteDate().accurateDurationFrom(targetOrbit.getDate().toAbsoluteDate());
+        final T fieldShift = date.durationFrom(targetOrbit.getDate()).subtract(timeOffset.toDouble());
+        return targetOrbit.shiftedBy(timeOffset).shiftedBy(fieldShift);
+    }
+
+    /**
+     * Converts a PVT from a local orbital frame of the target to the target's LVLH_CCSDS local orbital frame.
+     * <p>
+     * Both frames are centered on the target, so the conversion is the identity if they are the same and a pure
+     * rotation if they are both (or both not) quasi-inertial (see {@link LOF#transformFromLOF(LOF, FieldAbsoluteDate,
+     * org.orekit.utils.FieldPVCoordinates)}).
+     * </p>
+     *
+     * @param pvt           PVT expressed in {@code waypointsLof}
+     * @param waypointsLof  local orbital frame in which {@code pvt} is expressed
+     * @param shiftedTarget target orbit at the date of {@code pvt}
+     * @return PVT expressed in the target's LVLH_CCSDS local orbital frame
+     */
+    private TimeStampedFieldPVCoordinates<T> toTargetLof(final TimeStampedFieldPVCoordinates<T> pvt,
+                                                         final LOF waypointsLof, final FieldOrbit<T> shiftedTarget) {
+        if (waypointsLof.equals(YamanakaAnkersenProvider.LOF_TYPE)) {
+            return pvt;
+        }
+        return LOF.transformFromLOFInToLOFOut(waypointsLof, YamanakaAnkersenProvider.LOF_TYPE, pvt.getDate(),
+                                              shiftedTarget.getPVCoordinates())
+                  .transformPVCoordinates(pvt);
+    }
+
 }

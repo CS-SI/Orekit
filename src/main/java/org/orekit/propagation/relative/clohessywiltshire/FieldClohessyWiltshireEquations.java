@@ -25,7 +25,8 @@ import org.hipparchus.util.MathArrays;
 
 /**
  * This class implements the state transition matrices of the Clohessy-Wiltshire equations of relative motion between
- * two spacecraft. Source : Orbital Mechanics for Engineering Students, Curtis
+ * two spacecraft, in the target's QSW local orbital frame.
+ * Source : Orbital Mechanics for Engineering Students, Curtis, chapter 7
  *
  * @param <T> Any scalar field.
  * @author Romain Cuvillon
@@ -41,12 +42,9 @@ public class FieldClohessyWiltshireEquations<T extends CalculusFieldElement<T>> 
 
     /**
      * Computes the state transition matrices at the given time since epoch.
-     * <p>
-     *     Cannot be static as in the non-field class because of genericity of field T.
-     * </p>
      *
-     * @param timeSinceEpoch Time since epoch, given in seconds
-     * @param meanMotion     Mean motion of the target's CIRCULAR orbit
+     * @param timeSinceEpoch Time since the initial state, in seconds
+     * @param meanMotion     Mean motion of the target's circular orbit, in rad/s
      * @return 4 3x3 state transition matrices
      */
     public FieldClohessyWiltshireMatrices<T> computeMatrices(final T timeSinceEpoch, final T meanMotion) {

@@ -37,7 +37,7 @@ class CoEllipticNaturalCircumnavigationTest {
 
     private static KeplerianOrbit target(final double periapsisArgument) {
         return new KeplerianOrbit(7000, 0.1, 0.2, periapsisArgument, 0.3, 0, PositionAngleType.TRUE,
-            FramesFactory.getGCRF(), AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
+                                  FramesFactory.getGCRF(), AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
     }
 
     /** Assess the chaser orbit in each of the four quadrants of theta, and the consistency of the relative PVT. */
@@ -50,9 +50,9 @@ class CoEllipticNaturalCircumnavigationTest {
         Assertions.assertEquals(0.10714285714285715, chaserOrbit.getE(), 0);
         Assertions.assertEquals(0.20125483918262432, chaserOrbit.getI(), 0);
         Assertions.assertEquals(0.3034262039009563, ((KeplerianOrbit) chaserOrbit).getRightAscensionOfAscendingNode(),
-            0);
+                                0);
         Assertions.assertEquals(targetOrbit.getPeriapsisArgument(),
-            ((KeplerianOrbit) chaserOrbit).getPeriapsisArgument(), 0);
+                                ((KeplerianOrbit) chaserOrbit).getPeriapsisArgument(), 0);
         Assertions.assertEquals(-0.0019293365036251503, ((KeplerianOrbit) chaserOrbit).getTrueAnomaly(), 0);
         Assertions.assertEquals(targetOrbit.getMu(), chaserOrbit.getMu(), 0);
         Assertions.assertEquals(0., targetOrbit.getDate().durationFrom(chaserOrbit.getDate()), 0);
@@ -62,7 +62,7 @@ class CoEllipticNaturalCircumnavigationTest {
         chaserOrbit = new CoEllipticNaturalCircumnavigation(targetOrbit, 50, 10, 10, 50, 1.2).getChaserOrbit();
         Assertions.assertEquals(0.19982089120131044, chaserOrbit.getI(), 1e-13);
         Assertions.assertEquals(0.30713712790199454, ((KeplerianOrbit) chaserOrbit).getRightAscensionOfAscendingNode(),
-            1e-14);
+                                1e-14);
         Assertions.assertEquals(-0.005566289089951616, ((KeplerianOrbit) chaserOrbit).getTrueAnomaly(), 1e-15);
 
         // 180 < theta < 270
@@ -70,22 +70,22 @@ class CoEllipticNaturalCircumnavigationTest {
         chaserOrbit = new CoEllipticNaturalCircumnavigation(targetOrbit, 50, 10, 10, 50, 2.5).getChaserOrbit();
         Assertions.assertEquals(0.19906912003085314, chaserOrbit.getI(), 1e-15);
         Assertions.assertEquals(0.2945329274085395, ((KeplerianOrbit) chaserOrbit).getRightAscensionOfAscendingNode(),
-            1e-15);
+                                1e-15);
         Assertions.assertEquals(0.006786666554093778, ((KeplerianOrbit) chaserOrbit).getTrueAnomaly(), 1e-15);
 
         // 270 < theta < 360
         targetOrbit = target(2.3);
-        final CoEllipticNaturalCircumnavigation
-            circumnavigation =
-            new CoEllipticNaturalCircumnavigation(targetOrbit, 50, 10, 10, 50, 3.5);
+        final CoEllipticNaturalCircumnavigation circumnavigation =
+                        new CoEllipticNaturalCircumnavigation(targetOrbit, 50, 10, 10, 50, 3.5);
         chaserOrbit = circumnavigation.getChaserOrbit();
         Assertions.assertEquals(0.20126610762652408, chaserOrbit.getI(), 1e-15);
         Assertions.assertEquals(0.29667991467832944, ((KeplerianOrbit) chaserOrbit).getRightAscensionOfAscendingNode(),
-            1e-15);
+                                1e-15);
         Assertions.assertEquals(0.004682476087922024, ((KeplerianOrbit) chaserOrbit).getTrueAnomaly(), 1e-15);
 
         // The relative PVT must be consistent with the two orbits at the injection date
         Assertions.assertEquals(chaserOrbit.getPosition().distance(targetOrbit.getPosition()),
-            circumnavigation.getChaserRelativePVCoordinates(LOFType.QSW).getPosition().getNorm(), 1e-9);
+                                circumnavigation.getChaserRelativePVCoordinates(LOFType.QSW).getPosition().getNorm(),
+                                1e-9);
     }
 }

@@ -32,6 +32,11 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * regard to a target S/C as an AdditionalData. The target S/C is propagated with the "main" propagator where the
  * additional data is added.
  * </p>
+ * <p>
+ * The chaser state is propagated analytically from {@link #getInitialChaserPVTLof()}, expressed in the local orbital
+ * frame {@link #getLOF()} of the target. Relative maneuvers
+ * ({@link org.orekit.propagation.relative.maneuver.RelativeManeuver}) reset this initial state at each impulse.
+ * </p>
  *
  * @author Romain Cuvillon
  * @since 14.0
@@ -39,10 +44,10 @@ import org.orekit.utils.TimeStampedPVCoordinates;
 public interface RelativeProvider extends AdditionalDataProvider<double[]> {
 
     /**
-     * Returns the LOF used by the provider.
+     * Returns the local orbital frame of the target in which the chaser state is expressed.
      * @return the LOF used by the provider
      */
-    LOF getLof();
+    LOF getLOF();
 
     /**
      * Get the initial TimeStampedPVCoordinates of the chaser in the Local Orbital Frame of the target.
@@ -59,7 +64,7 @@ public interface RelativeProvider extends AdditionalDataProvider<double[]> {
     void setInitialChaserPVTLof(TimeStampedPVCoordinates initialChaserPVTLof);
 
     /**
-     * Extracts the chaser's PVT in the target LOF from the given target {@link SpacecraftState}.
+     * Extracts the chaser's PVT in the target LOF at the date of the given target {@link SpacecraftState}.
      *
      * @param targetState target SpacecraftState
      * @return chaser's TimeStampedPVCoordinates in target's LOF
@@ -69,6 +74,9 @@ public interface RelativeProvider extends AdditionalDataProvider<double[]> {
     /**
      * Extracts the chaser's PVT from the given target {@link SpacecraftState} and converts it to the desired output
      * frame.
+     * <p>
+     * The target's LOF is built from the PV of {@code targetState}, in the frame of {@code targetState}.
+     * </p>
      *
      * @param targetState target SpacecraftState
      * @param outputFrame desired frame in which to extract chaser's TimeStampedPVCoordinates
@@ -81,7 +89,7 @@ public interface RelativeProvider extends AdditionalDataProvider<double[]> {
 
         // Transform PVT from target's LOF to reference inertial frame
         final Transform lofToInertial =
-                        getLof().transformFromInertial(targetState.getDate(),
+                        getLOF().transformFromInertial(targetState.getDate(),
                                                        targetState.getPVCoordinates()).getInverse();
         final TimeStampedPVCoordinates pvInertial = lofToInertial.transformPVCoordinates(chaserPVTLOF);
 
@@ -92,10 +100,10 @@ public interface RelativeProvider extends AdditionalDataProvider<double[]> {
     }
 
     /**
-     * Get the chaser state relative to a target, in target's LVLH LOF.
+     * Get the chaser state relative to the target, in the target's LOF {@link #getLOF()}.
      *
-     * @param spacecraftState spacecraft state to which additional data should correspond
-     * @return chaser Cartesian state in target's LVLH Local Orbital Frame.
+     * @param spacecraftState target state to which additional data should correspond
+     * @return chaser Cartesian state {x, y, z, vx, vy, vz} in the target's LOF
      */
     @Override
     default double[] getAdditionalData(final SpacecraftState spacecraftState) {
@@ -125,7 +133,11 @@ public interface RelativeProvider extends AdditionalDataProvider<double[]> {
     void setTargetOrbit(Orbit targetOrbit);
 
     /**
-     * CW doesn't use true anomaly, so default is a no-op Set the true anomaly of the target.
+     * Set the true anomaly of the target at the date of {@link #getInitialChaserPVTLof()}.
+     * <p>
+     * The default implementation does nothing, for models not depending on the target's anomaly (e.g.
+     * Clohessy-Wiltshire).
+     * </p>
      *
      * @param trueAnomaly true anomaly of the target
      */

@@ -27,14 +27,16 @@ import org.orekit.propagation.relative.RelativeProvider;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
-import org.orekit.utils.DataDictionary;
-import org.orekit.utils.DoubleArrayDictionary;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.util.Objects;
 
 /**
  * Abstract class for implementing an impulse maneuver for a chaser spacecraft.
+ * <p>
+ * The maneuver is applied when the trigger's own handler returns {@link Action#STOP}: the ΔV, expressed in the
+ * provider's local orbital frame, is added to the chaser velocity (subtracted in backward propagation), and the
+ * provider's initial chaser state is reset to this post-maneuver state. The provider must therefore be registered in
+ * the propagator, and its initial state must be reset before reusing it for another propagation.
+ * </p>
  *
  * @param <P> type of the relative motion provider
  * @author Romain Cuvillon
@@ -45,7 +47,7 @@ public abstract class AbstractRelativeManeuver<P extends RelativeProvider> imple
     /** Trigger event. */
     private final EventDetector trigger;
 
-    /** ΔV vector in the target's LOF. */
+    /** ΔV vector in the provider's local orbital frame. */
     private final Vector3D deltaV;
 
     /** True if the propagation is forward in time. */
@@ -178,26 +180,8 @@ public abstract class AbstractRelativeManeuver<P extends RelativeProvider> imple
             // Reset the TrueAnomaly of the spacecraft to the current true anomaly if YA is used / do nothing if CW.
             maneuver.resetTrueAnomalyAtManeuver(oldState.getOrbit());
 
-            // Pack everything in a new state
-            SpacecraftState newState = new SpacecraftState(oldState.getOrbit(), oldState.getAttitude()).withMass(
-                            oldState.getMass());
-
-            // Add additional equations
-            for (final DataDictionary.Entry entry : oldState.getAdditionalDataValues().getData()) {
-                if (!Objects.equals(entry.getKey(), maneuver.getRelativeProvider().getName())) {
-                    newState = newState.addAdditionalData(entry.getKey(), entry.getValue());
-                } else {
-                    // Use modified chaser PV if the additional state is the currently used YA provider
-                    newState = newState.addAdditionalData(maneuver.getRelativeProvider().getName(), chaserPV);
-                }
-            }
-
-            // Add additional equations' derivatives
-            for (final DoubleArrayDictionary.Entry entry : oldState.getAdditionalStatesDerivatives().getData()) {
-                newState = newState.addAdditionalStateDerivative(entry.getKey(), entry.getValue());
-            }
-
-            return newState;
+            // Use modified chaser PV in the new state
+            return oldState.addAdditionalData(maneuver.getRelativeProvider().getName(), chaserPV);
         }
     }
 }

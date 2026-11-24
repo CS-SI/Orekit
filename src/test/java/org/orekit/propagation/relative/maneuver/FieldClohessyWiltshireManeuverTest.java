@@ -9,18 +9,16 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.control.heuristics.lambert.FieldLambertBoundaryVelocities;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
 import org.orekit.orbits.FieldKeplerianOrbit;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.analytical.FieldKeplerianPropagator;
 import org.orekit.propagation.events.FieldDateDetector;
 import org.orekit.propagation.events.FieldEventDetector;
-import org.orekit.propagation.relative.FieldTwoImpulseTransfer;
 import org.orekit.propagation.relative.clohessywiltshire.FieldClohessyWiltshireProvider;
 import org.orekit.propagation.relative.clohessywiltshire.FieldClohessyWiltshireRendezVous;
 import org.orekit.time.AbsoluteDate;
@@ -58,11 +56,6 @@ class FieldClohessyWiltshireManeuverTest {
 
         final FieldKeplerianOrbit<Binary64> fieldTargetOrbit = new FieldKeplerianOrbit<>(field, targetOrbit);
 
-        // Target's QSW LOF
-        final LocalOrbitalFrame targetLOF = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                                                                  new KeplerianExtendedPositionProvider(fieldTargetOrbit.toOrbit()),
-                                                                  "QSW LOF");
-
         // Start and end conditions of the transfer, expressed in the target's QSW LOF (data from Curtis book, example 7.2)
         TimeStampedPVCoordinates pvtChaserInitial =
                         new TimeStampedPVCoordinates(epoch, new Vector3D(20.0e3, 20.0e3, 20.0e3),
@@ -84,17 +77,19 @@ class FieldClohessyWiltshireManeuverTest {
                                                                                                        58, 55.816,
                                                                                                        TimeScalesFactory.getUTC()));
 
-        final FieldTwoImpulseTransfer<Binary64> cwRdv =
+        final FieldLambertBoundaryVelocities<Binary64> cwRdv =
                         (new FieldClohessyWiltshireRendezVous<Binary64>()).computeRendezVous(pvtFieldChaserInitial,
                                                                                              pvtFieldChaserFinal,
-                                                                                             targetLOF,
+                                                                                             LOFType.QSW,
                                                                                              fieldTargetOrbit);
 
         final FieldEventDetector<Binary64> firstImpulseTrigger = new FieldDateDetector<>(firstImpulseDate);
         final FieldEventDetector<Binary64> secondImpulseTrigger = new FieldDateDetector<>(secondImpulseDate);
 
-        final FieldVector3D<Binary64> deltaV1 = cwRdv.getDeltaV1();
-        final FieldVector3D<Binary64> deltaV2 = cwRdv.getDeltaV2();
+        final FieldVector3D<Binary64> deltaV1 =
+                        cwRdv.getInitialVelocity().subtract(pvtFieldChaserInitial.getVelocity());
+        final FieldVector3D<Binary64> deltaV2 =
+                        pvtFieldChaserFinal.getVelocity().subtract(cwRdv.getTerminalVelocity());
 
         final FieldClohessyWiltshireManeuver<Binary64> maneuver1 =
                         new FieldClohessyWiltshireManeuver<>(firstImpulseTrigger, deltaV1, cwProvider);
@@ -111,7 +106,7 @@ class FieldClohessyWiltshireManeuverTest {
                         propagator.propagate(new FieldAbsoluteDate<>(field, rdvDate).shiftedBy(1.));
         final Binary64[] finalChaser = cwProvider.getAdditionalData(finalTarget);
 
-        Assertions.assertEquals(0, finalChaser[0].getReal(), 8.00e-10);
+        Assertions.assertEquals(0, finalChaser[0].getReal(), 8.01e-10);
         Assertions.assertEquals(0, finalChaser[1].getReal(), 1.254e-12);
         Assertions.assertEquals(0, finalChaser[2].getReal(), 9.095e-13);
         Assertions.assertEquals(0., maneuver2.getRelativeProvider().getAdditionalData(finalTarget)[3].getReal(),

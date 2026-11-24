@@ -16,47 +16,45 @@
  */
 
 /**
- * Package relative provides classes to compute typical maneuvers of relative proximity operations (RPO).
+ * Package relative provides classes to compute typical maneuvers of rendezvous and proximity operations (RPO).
  * <p>
  * In this package:
  * </p>
  * <ul>
- * <li>{@link org.orekit.control.relative.waypoints.RPOType RPOType} Builds the
+ * <li>{@link org.orekit.control.relative.forced.ForcedMotion ForcedMotion} Builds the
  * waypoints of a relative trajectory
- * ({@link org.orekit.control.relative.waypoints.LinearRPO LinearRPO},
- * {@link org.orekit.control.relative.waypoints.CircularRPO CircularRPO},
- * {@link org.orekit.control.relative.waypoints.TearDropRPO TearDropRPO}), and
- * the two-impulse transfers connecting them.</li>
+ * ({@link org.orekit.control.relative.forced.LinearMotion LinearMotion},
+ * {@link org.orekit.control.relative.forced.CircularMotion CircularMotion},
+ * {@link org.orekit.control.relative.forced.TearDropMotion TearDropMotion},
+ * {@link org.orekit.control.relative.forced.CustomMotion CustomMotion}).</li>
  * <li>{@link org.orekit.control.relative.theories.RPOTheory RPOTheory} Relative motion
  * theory ({@link org.orekit.control.relative.theories.CWTheory CWTheory},
  * {@link org.orekit.control.relative.theories.YATheory YATheory}) used to solve the
  * two-impulse transfer between two waypoints, and to build the corresponding
  * relative maneuver.</li>
- * <li>{@link org.orekit.control.relative.ForcedMotion ForcedMotion} Computes
- * the relative maneuvers realizing a forced trajectory defined by an
- * {@link org.orekit.control.relative.waypoints.RPOType RPOType} and an
+ * <li>{@link org.orekit.control.relative.RelativeManeuverComputer RelativeManeuverComputer} Computes
+ * the relative maneuvers realizing a forced trajectory defined by a
+ * {@link org.orekit.control.relative.forced.ForcedMotion ForcedMotion} and an
  * {@link org.orekit.control.relative.theories.RPOTheory RPOTheory}.</li>
  * <li>{@link org.orekit.control.relative.natural.NaturalCircumnavigation NaturalCircumnavigation} Chaser orbit and
  * injection conditions of a natural circumnavigation around a target
  * ({@link org.orekit.control.relative.natural.CWNaturalCircumnavigation CWNaturalCircumnavigation},
- * {@link org.orekit.control.relative.natural.CoEllipticNaturalCircumnavigation CoEllipticNaturalCircumnavigation}).</li>
+ * {@link org.orekit.control.relative.natural.CoEllipticNaturalCircumnavigation
+ * CoEllipticNaturalCircumnavigation}).</li>
  * </ul>
  * <p>
- * Waypoint builders ({@link org.orekit.control.relative.waypoints.CircularRPO
- * CircularRPO}) and {@link org.orekit.control.relative.NaturalMotion
- * NaturalMotion} always express positions and velocities with the standard
- * rBar/vBar/outOfPlane convention (i.e. the
- * {@link org.orekit.frames.LOFType#QSW QSW} convention). A theory using a
- * different local orbital frame convention (e.g.
- * {@link org.orekit.control.relative.theories.YATheory YATheory}, which works
- * in {@link org.orekit.frames.LOFType#LVLH_CCSDS LVLH_CCSDS}) is responsible
- * for adapting them to its own convention.
+ * Relative positions and velocities are always associated with a local orbital frame of the target. Each forced
+ * motion declares the one of its waypoints ({@link org.orekit.control.relative.forced.ForcedMotion#getLOF()}) and can
+ * return them in any other one; each theory solves the transfers in its own
+ * ({@link org.orekit.control.relative.theories.RPOTheory#getLOF()}), in which the computed maneuvers are expressed.
+ * Natural circumnavigations return the chaser's relative state in the requested local orbital frame. The target is
+ * assumed on a Keplerian orbit.
  * </p>
  * <p>
  * Each of these classes has a field counterpart (e.g.
- * {@link org.orekit.control.relative.waypoints.FieldRPOType FieldRPOType},
+ * {@link org.orekit.control.relative.forced.FieldForcedMotion FieldForcedMotion},
  * {@link org.orekit.control.relative.theories.FieldRPOTheory FieldRPOTheory},
- * {@link org.orekit.control.relative.FieldForcedMotion FieldForcedMotion}),
+ * {@link org.orekit.control.relative.FieldRelativeManeuverComputer FieldRelativeManeuverComputer}),
  * prefixed with {@code Field}.
  * </p>
  */

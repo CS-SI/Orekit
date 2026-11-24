@@ -20,6 +20,7 @@ package org.orekit.propagation.relative.clohessywiltshire;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.orekit.annotation.DefaultDataContext;
 import org.orekit.frames.Frame;
+import org.orekit.frames.LOF;
 import org.orekit.frames.LOFType;
 import org.orekit.orbits.Orbit;
 import org.orekit.propagation.SpacecraftState;
@@ -35,10 +36,12 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * potential.</p>
  * <p>Note 2: the additional state returned is a PV of the chaser at the given time <em>expressed in the target's QSW
  * local orbital frame.</em></p>
+ * <p>Note 3: the target's mean motion is computed from the provider's target orbit (at construction and on each
+ * {@link #setTargetOrbit} call). Only the date of the target state is used during propagation.</p>
  * <p>The actual orbit of a chaser around the target will be different when considering a small eccentricity, or other
  * perturbations.
  * It is however a good and analytical (very fast) way to approximate the relative motion of two spacecraft.</p>
- * <p>The class {@link ClohessyWiltshireRendezVous} allows the analytical computation of 2-maneuver rendez-vous
+ * <p>The class {@link ClohessyWiltshireRendezVous} allows the analytical computation of 2-maneuvers rendez-vous
  * transfers.</p>
  *
  * @author Jérôme Tabeaud
@@ -56,17 +59,21 @@ public class ClohessyWiltshireProvider extends AbstractRelativeProvider {
      * Local Orbital Frame. Clohessy-Wiltshire equations are defined in the QSW local orbital frame of the target, so
      * this provider is hardcoded to use this LOF.
      */
-    public static final LOFType LOF_TYPE = LOFType.QSW;
+    public static final LOF LOF_TYPE = LOFType.QSW;
 
     /**
      * Target's orbit mean motion. Cached value to avoid recomputing it at every iteration.
      */
-    private final double meanMotion;
+    private double meanMotion;
 
     /**
-     * Builds a new ClohessyWiltshireProvider object from the target orbit and an all-zero PVT for the chaser.
+     * Builds a new ClohessyWiltshireProvider object from the target orbit and an all-zero PVT for the chaser, dated
+     * {@link AbsoluteDate#J2000_EPOCH}.
+     * <p>
+     * The actual initial chaser PVT must be set with {@link #setInitialChaserPVTLof} before propagation.
+     * </p>
      *
-     * @param targetOrbit Target orbit. Should be circular for better results
+     * @param targetOrbit Target orbit. Should be circular
      */
     @DefaultDataContext
     public ClohessyWiltshireProvider(final Orbit targetOrbit) {
@@ -78,7 +85,7 @@ public class ClohessyWiltshireProvider extends AbstractRelativeProvider {
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser.
      *
-     * @param targetOrbit         Target orbit. Should be circular for better results
+     * @param targetOrbit         Target orbit. Should be circular
      * @param initialChaserPVTLof Chaser PVT in the target's QSW local orbital frame
      */
     public ClohessyWiltshireProvider(final Orbit targetOrbit, final TimeStampedPVCoordinates initialChaserPVTLof) {
@@ -88,7 +95,7 @@ public class ClohessyWiltshireProvider extends AbstractRelativeProvider {
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser.
      *
-     * @param targetOrbit             Target orbit. Should be circular for better results
+     * @param targetOrbit             Target orbit. Should be circular
      * @param initialChaserPVTLof     Chaser PVT in the target's QSW local orbital frame
      * @param additionalEquationsName Additional equations name
      */
@@ -102,8 +109,12 @@ public class ClohessyWiltshireProvider extends AbstractRelativeProvider {
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to QSW is performed at the date of {@code initialChaserPVT}, the target being
+     * propagated to that date from {@code targetOrbit} with a Keplerian model.
+     * </p>
      *
-     * @param targetOrbit      Target orbit. Should be circular for better results
+     * @param targetOrbit      Target orbit. Should be circular
      * @param initialChaserPVT Chaser PVT in the input frame
      * @param inputPVTFrame    Input frame for the initial chaser PVT
      */
@@ -116,8 +127,12 @@ public class ClohessyWiltshireProvider extends AbstractRelativeProvider {
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to QSW is performed at the date of {@code initialChaserPVT}, the target being
+     * propagated to that date from {@code targetOrbit} with a Keplerian model.
+     * </p>
      *
-     * @param targetOrbit             Target orbit. Should be circular for better results
+     * @param targetOrbit             Target orbit. Should be circular
      * @param initialChaserPVT        Chaser PVT in the input Frame
      * @param inputPVTFrame           Input frame for the initial chaser PVT
      * @param additionalEquationsName Additional equations name
@@ -131,9 +146,21 @@ public class ClohessyWiltshireProvider extends AbstractRelativeProvider {
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * The cached mean motion is updated from the new target orbit.
+     * </p>
+     */
+    @Override
+    public void setTargetOrbit(final Orbit targetOrbit) {
+        super.setTargetOrbit(targetOrbit);
+        this.meanMotion = targetOrbit.getKeplerianMeanMotion();
+    }
+
+    /**
      * {@inheritDoc}.
      * <p>
-     *   Get the chaser state relative to a target, in target's QSW LOF.
+     * The chaser state is expressed in the target's QSW LOF.
      * </p>
      */
     @Override

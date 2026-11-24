@@ -130,6 +130,9 @@
           <action dev="serrof" type="update" issue="1987">
               Rename getPerigeeArgument into getPeriapsisArgument.
           </action>
+          <action dev="Nicolas Kaikati, Jerome Tabeaud" type="update" issue="1984, 1985">
+              Improve architecture of control.relative package.
+          </action>
           <action dev="serrof" type="add" issue="1981">
               Add native RMS convergence checker.
           </action>

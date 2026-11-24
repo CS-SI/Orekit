@@ -17,15 +17,10 @@
 package org.orekit.control.relative.theories;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.frames.LOF;
-import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
-import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitParamsType;
-import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.propagation.events.EventDetector;
-import org.orekit.propagation.relative.TwoImpulseTransfer;
 import org.orekit.propagation.relative.maneuver.RelativeManeuver;
 import org.orekit.propagation.relative.maneuver.YamanakaAnkersenManeuver;
 import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenProvider;
@@ -33,16 +28,14 @@ import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenRendezVo
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 /**
- * {@link RPOTheory} implementation using Yamanaka-Ankersen relative dynamics,
- * valid for eccentric target orbits.
+ * {@link RPOTheory} implementation using Yamanaka-Ankersen relative dynamics, valid for elliptic target orbits.
  *
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class YATheory
-        implements RPOTheory {
+public class YATheory implements RPOTheory {
 
     /** Yamanaka-Ankersen relative motion provider. */
     private final YamanakaAnkersenProvider yaProvider;
@@ -50,53 +43,39 @@ public class YATheory
     /**
      * Simple constructor.
      *
-     * @param yaProvider Yamanaka-Ankersen relative motion provider.
+     * @param yaProvider Yamanaka-Ankersen provider of the chaser, used by the maneuvers built by this theory. Its
+     *        target orbit is set by {@link #rendezVous}.
      */
     public YATheory(final YamanakaAnkersenProvider yaProvider) {
         this.yaProvider = yaProvider;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The provider's target orbit is set to {@code targetOrbit}, which must therefore be dated at the date of the
+     * provider's initial chaser PVT (see {@link YamanakaAnkersenProvider}).
+     * </p>
+     */
     @Override
-    public TwoImpulseTransfer rendezVous(final TimeStampedPVCoordinates currentWaypoint,
-            final TimeStampedPVCoordinates nextWaypoint, final Orbit targetOrbit) {
+    public LambertBoundaryVelocities rendezVous(final TimeStampedPVCoordinates currentWaypoint,
+                                                final TimeStampedPVCoordinates nextWaypoint,
+                                                final LOF waypointsLof,
+                                                final Orbit targetOrbit) {
         yaProvider.setTargetOrbit(targetOrbit);
-
-        // Analytically propagate the Keplerian target orbit to the current waypoint's
-        // date, since the
-        // Yamanaka-Ankersen equations need the true anomaly at that very date (unlike
-        // Clohessy-Wiltshire,
-        // whose mean motion does not depend on the epoch).
-        final KeplerianPropagator propagator = new KeplerianPropagator(targetOrbit);
-        final KeplerianOrbit orbitAtCurrentWaypoint = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(
-                propagator.propagate(currentWaypoint.getDate()).getOrbit());
-
-        // currentWaypoint/nextWaypoint are expressed with the standard (rBar,
-        // vBar, outOfPlane) convention used
-        // throughout the waypoints package, i.e. in QSW ; the Yamanaka-Ankersen
-        // equations themselves still need the
-        // genuine LVLH_CCSDS convention, so the chaser's input frame is
-        // declared as QSW here and Orekit's own
-        // LOF-to-LOF transform (triggered internally by computeRendezVous)
-        // performs the adaptation.
-        final LocalOrbitalFrame chaserFrame = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                orbitAtCurrentWaypoint,
-                LOFType.QSW.getName());
-
-        return YamanakaAnkersenRendezVous
-                .computeRendezVous(currentWaypoint, nextWaypoint, chaserFrame,
-                        orbitAtCurrentWaypoint, propagator);
+        return YamanakaAnkersenRendezVous.computeRendezVous(currentWaypoint, nextWaypoint, waypointsLof, targetOrbit);
     }
 
     /** {@inheritDoc} */
     @Override
-    public RelativeManeuver getManeuver(final EventDetector firstImpulseTrigger, final Vector3D deltaV) {
+    public RelativeManeuver getManeuver(final EventDetector firstImpulseTrigger,
+                                        final Vector3D deltaV) {
         return new YamanakaAnkersenManeuver(firstImpulseTrigger, deltaV, yaProvider);
     }
 
+    /** {@inheritDoc} */
     @Override
-    public LOF getLOFTheory() {
-        return LOFType.LVLH_CCSDS;
+    public LOF getLOF() {
+        return YamanakaAnkersenProvider.LOF_TYPE;
     }
-
 }

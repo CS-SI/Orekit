@@ -18,33 +18,27 @@ package org.orekit.control.relative.theories;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
+import org.orekit.control.heuristics.lambert.FieldLambertBoundaryVelocities;
 import org.orekit.frames.LOF;
-import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
-import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitParamsType;
-import org.orekit.propagation.analytical.FieldKeplerianPropagator;
 import org.orekit.propagation.events.FieldEventDetector;
-import org.orekit.propagation.relative.FieldTwoImpulseTransfer;
 import org.orekit.propagation.relative.maneuver.FieldRelativeManeuver;
 import org.orekit.propagation.relative.maneuver.FieldYamanakaAnkersenManeuver;
 import org.orekit.propagation.relative.yamanakaankersen.FieldYamanakaAnkersenProvider;
 import org.orekit.propagation.relative.yamanakaankersen.FieldYamanakaAnkersenRendezVous;
+import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenProvider;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
 /**
- * {@link FieldRPOTheory} implementation using Yamanaka-Ankersen relative
- * dynamics, valid for eccentric target orbits.
+ * {@link FieldRPOTheory} implementation using Yamanaka-Ankersen relative dynamics, valid for elliptic target orbits.
  *
  * @param <T> field type.
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class FieldYATheory<T extends CalculusFieldElement<T>>
-        implements FieldRPOTheory<T> {
+public class FieldYATheory<T extends CalculusFieldElement<T>> implements FieldRPOTheory<T> {
 
     /** Yamanaka-Ankersen relative motion provider. */
     private final FieldYamanakaAnkersenProvider<T> yaProvider;
@@ -52,55 +46,40 @@ public class FieldYATheory<T extends CalculusFieldElement<T>>
     /**
      * Simple constructor.
      *
-     * @param yaProvider Yamanaka-Ankersen relative motion provider.
+     * @param yaProvider Yamanaka-Ankersen provider of the chaser, used by the maneuvers built by this theory. Its
+     *        target orbit is set by {@link #rendezVous}.
      */
     public FieldYATheory(final FieldYamanakaAnkersenProvider<T> yaProvider) {
         this.yaProvider = yaProvider;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The provider's target orbit is set to {@code targetOrbit}, which must therefore be dated at the date of the
+     * provider's initial chaser PVT (see {@link FieldYamanakaAnkersenProvider}).
+     * </p>
+     */
     @Override
-    public FieldTwoImpulseTransfer<T> rendezVous(final TimeStampedFieldPVCoordinates<T> currentWaypoint,
-            final TimeStampedFieldPVCoordinates<T> nextWaypoint, final FieldOrbit<T> targetOrbit) {
+    public FieldLambertBoundaryVelocities<T> rendezVous(final TimeStampedFieldPVCoordinates<T> currentWaypoint,
+                                                        final TimeStampedFieldPVCoordinates<T> nextWaypoint,
+                                                        final LOF waypointsLof,
+                                                        final FieldOrbit<T> targetOrbit) {
         yaProvider.setTargetOrbit(targetOrbit);
-
-        // Analytically propagate the Keplerian target orbit to the current
-        // waypoint's date, since the
-        // Yamanaka-Ankersen equations need the true anomaly at that very date
-        // (unlike Clohessy-Wiltshire,
-        // whose mean motion does not depend on the epoch).
-        final FieldKeplerianPropagator<T> propagator = new FieldKeplerianPropagator<>(targetOrbit);
-        final FieldKeplerianOrbit<T> orbitAtCurrentWaypoint = (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN
-                .convertType(
-                        propagator.propagate(currentWaypoint.getDate()).getOrbit());
-
-        // currentWaypoint/nextWaypoint are expressed with the standard (rBar,
-        // vBar, outOfPlane) convention used
-        // throughout the waypoints package, i.e. in QSW ; the Yamanaka-Ankersen
-        // equations themselves still need the
-        // genuine LVLH_CCSDS convention, so the chaser's input frame is
-        // declared as QSW here and Orekit's own
-        // LOF-to-LOF transform (triggered internally by computeRendezVous)
-        // performs the adaptation.
-        final LocalOrbitalFrame chaserFrame = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                orbitAtCurrentWaypoint.toOrbit(),
-                LOFType.QSW.getName());
-
-        return new FieldYamanakaAnkersenRendezVous<T>()
-                .computeRendezVous(currentWaypoint, nextWaypoint, chaserFrame,
-                        orbitAtCurrentWaypoint, propagator);
+        return new FieldYamanakaAnkersenRendezVous<T>().computeRendezVous(currentWaypoint, nextWaypoint,
+                                                                          waypointsLof, targetOrbit);
     }
 
     /** {@inheritDoc} */
     @Override
     public FieldRelativeManeuver<T> getManeuver(final FieldEventDetector<T> firstImpulseTrigger,
-            final FieldVector3D<T> deltaV) {
+                                                final FieldVector3D<T> deltaV) {
         return new FieldYamanakaAnkersenManeuver<>(firstImpulseTrigger, deltaV, yaProvider);
     }
 
+    /** {@inheritDoc} */
     @Override
-    public LOF getLOFTheory() {
-        return LOFType.LVLH_CCSDS;
+    public LOF getLOF() {
+        return YamanakaAnkersenProvider.LOF_TYPE;
     }
-
 }

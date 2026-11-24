@@ -42,31 +42,32 @@ class FieldCoEllipticNaturalCircumnavigationTest {
     @Test
     void testMatchesNonField() {
         final Binary64Field field = Binary64Field.getInstance();
-        final double[] periapsisArguments = { 0., 0.5, 1.5, 2.3 };
-        final double[] phases = { 0.5, 1.2, 2.5, 3.5 };
+        final double[] periapsisArguments = {0., 0.5, 1.5, 2.3};
+        final double[] phases = {0.5, 1.2, 2.5, 3.5};
         for (int k = 0; k < phases.length; k++) {
-            final KeplerianOrbit
-                targetOrbit =
-                new KeplerianOrbit(7000, 0.1, 0.2, periapsisArguments[k], 0.3, 0, PositionAngleType.TRUE,
-                    FramesFactory.getGCRF(), AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU);
-            final CoEllipticNaturalCircumnavigation
-                expected =
-                new CoEllipticNaturalCircumnavigation(targetOrbit, 50, 10, 10, 50, phases[k]);
-            final FieldCoEllipticNaturalCircumnavigation<Binary64>
-                actual =
-                new FieldCoEllipticNaturalCircumnavigation<>(new FieldKeplerianOrbit<>(field, targetOrbit),
-                    new Binary64(50), new Binary64(10), new Binary64(10), new Binary64(50), new Binary64(phases[k]));
+            final KeplerianOrbit targetOrbit =
+                            new KeplerianOrbit(7000, 0.1, 0.2, periapsisArguments[k], 0.3, 0, PositionAngleType.TRUE,
+                                               FramesFactory.getGCRF(), AbsoluteDate.J2000_EPOCH,
+                                               Constants.EIGEN5C_EARTH_MU);
+            final CoEllipticNaturalCircumnavigation expected =
+                            new CoEllipticNaturalCircumnavigation(targetOrbit, 50, 10, 10, 50, phases[k]);
+            final FieldCoEllipticNaturalCircumnavigation<Binary64> actual =
+                            new FieldCoEllipticNaturalCircumnavigation<>(new FieldKeplerianOrbit<>(field, targetOrbit),
+                                                                         new Binary64(50), new Binary64(10),
+                                                                         new Binary64(10), new Binary64(50),
+                                                                         new Binary64(phases[k]));
             final Orbit expectedOrbit = expected.getChaserOrbit();
             final FieldKeplerianOrbit<Binary64> actualOrbit = (FieldKeplerianOrbit<Binary64>) actual.getChaserOrbit();
             Assertions.assertEquals(expectedOrbit.getA(), actualOrbit.getA().getReal(), 0);
             Assertions.assertEquals(expectedOrbit.getE(), actualOrbit.getE().getReal(), 0);
             Assertions.assertEquals(expectedOrbit.getI(), actualOrbit.getI().getReal(), 1e-15);
             Assertions.assertEquals(((KeplerianOrbit) expectedOrbit).getRightAscensionOfAscendingNode(),
-                actualOrbit.getRightAscensionOfAscendingNode().getReal(), 1e-15);
+                                    actualOrbit.getRightAscensionOfAscendingNode().getReal(), 1e-15);
             Assertions.assertEquals(((KeplerianOrbit) expectedOrbit).getTrueAnomaly(),
-                actualOrbit.getTrueAnomaly().getReal(), 1e-15);
+                                    actualOrbit.getTrueAnomaly().getReal(), 1e-15);
             Assertions.assertEquals(0., expected.getChaserRelativePVCoordinates(LOFType.QSW).getPosition()
-                .distance(actual.getChaserRelativePVCoordinates(LOFType.QSW).getPosition().toVector3D()), 1e-9);
+                                                .distance(actual.getChaserRelativePVCoordinates(LOFType.QSW)
+                                                                .getPosition().toVector3D()), 1e-9);
         }
     }
 }

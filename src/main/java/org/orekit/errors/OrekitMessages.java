@@ -222,6 +222,12 @@ public enum OrekitMessages implements Localizable {
     /** TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL. */
     TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL("too large eccentricity for propagation model: e = {0}"),
 
+    /** INVALID_TEARDROP_TURN_AROUND_DISTANCE. */
+    INVALID_TEARDROP_TURN_AROUND_DISTANCE("turn-around distance {0} must be lower than maneuver distance {1} when of the same sign, and is unbounded when of the opposite sign"),
+
+    /** NULL_TEARDROP_MANEUVER_DISTANCE. */
+    NULL_TEARDROP_MANEUVER_DISTANCE("teardrop maneuver distance cannot be zero"),
+
     /** NO_SOLAR_ACTIVITY_AT_DATE. */
     NO_SOLAR_ACTIVITY_AT_DATE("no solar activity available at {0}, data available only in range [{1}, {2}]"),
 

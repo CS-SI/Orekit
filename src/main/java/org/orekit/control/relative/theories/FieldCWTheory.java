@@ -18,12 +18,11 @@ package org.orekit.control.relative.theories;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
+import org.orekit.control.heuristics.lambert.FieldLambertBoundaryVelocities;
 import org.orekit.frames.LOF;
-import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.propagation.events.FieldEventDetector;
-import org.orekit.propagation.relative.FieldTwoImpulseTransfer;
+import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireProvider;
 import org.orekit.propagation.relative.clohessywiltshire.FieldClohessyWiltshireProvider;
 import org.orekit.propagation.relative.clohessywiltshire.FieldClohessyWiltshireRendezVous;
 import org.orekit.propagation.relative.maneuver.FieldClohessyWiltshireManeuver;
@@ -35,13 +34,11 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  *
  * @param <T> field type.
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class FieldCWTheory<T extends CalculusFieldElement<T>>
-    implements
-    FieldRPOTheory<T> {
+public class FieldCWTheory<T extends CalculusFieldElement<T>> implements FieldRPOTheory<T> {
 
     /** Clohessy-Wiltshire relative motion provider. */
     private final FieldClohessyWiltshireProvider<T> cwProvider;
@@ -49,7 +46,8 @@ public class FieldCWTheory<T extends CalculusFieldElement<T>>
     /**
      * Simple constructor.
      *
-     * @param cwProvider Clohessy-Wiltshire relative motion provider.
+     * @param cwProvider Clohessy-Wiltshire provider of the chaser, used by the maneuvers built by this theory. The
+     *        transfers only depend on the target orbit given to {@link #rendezVous}.
      */
     public FieldCWTheory(final FieldClohessyWiltshireProvider<T> cwProvider) {
         this.cwProvider = cwProvider;
@@ -57,24 +55,24 @@ public class FieldCWTheory<T extends CalculusFieldElement<T>>
 
     /** {@inheritDoc} */
     @Override
-    public FieldTwoImpulseTransfer<T> rendezVous(final TimeStampedFieldPVCoordinates<T> currentWaypoint,
-        final TimeStampedFieldPVCoordinates<T> nextWaypoint, final FieldOrbit<T> targetOrbit) {
-        final LocalOrbitalFrame targetLof =
-            new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW, targetOrbit.toOrbit(), LOFType.QSW.getName());
-        return new FieldClohessyWiltshireRendezVous<T>().computeRendezVous(currentWaypoint, nextWaypoint, targetLof,
-            targetOrbit);
+    public FieldLambertBoundaryVelocities<T> rendezVous(final TimeStampedFieldPVCoordinates<T> currentWaypoint,
+                                                        final TimeStampedFieldPVCoordinates<T> nextWaypoint,
+                                                        final LOF waypointsLof,
+                                                        final FieldOrbit<T> targetOrbit) {
+        return new FieldClohessyWiltshireRendezVous<T>().computeRendezVous(currentWaypoint, nextWaypoint,
+                                                                           waypointsLof, targetOrbit);
     }
 
     /** {@inheritDoc} */
     @Override
     public FieldRelativeManeuver<T> getManeuver(final FieldEventDetector<T> firstImpulseTrigger,
-        final FieldVector3D<T> deltaV) {
+                                                final FieldVector3D<T> deltaV) {
         return new FieldClohessyWiltshireManeuver<>(firstImpulseTrigger, deltaV, cwProvider);
     }
 
+    /** {@inheritDoc} */
     @Override
-    public LOF getLOFTheory() {
-        return LOFType.QSW;
+    public LOF getLOF() {
+        return ClohessyWiltshireProvider.LOF_TYPE;
     }
-
 }

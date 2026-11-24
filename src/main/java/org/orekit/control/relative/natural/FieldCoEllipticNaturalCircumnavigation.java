@@ -26,38 +26,62 @@ import org.orekit.orbits.PositionAngleType;
 
 /**
  * Natural circumnavigation around a target in an elliptic orbit, with a co-elliptic chaser orbit.
+ * <p>
+ * The chaser's Keplerian orbit is built at the date and in the frame of the target orbit, with the same argument of
+ * periapsis, from first-order relations assuming relative distances small compared with the target's semi-major axis
+ * (Donald Tong, Generating Orbital Elements for Natural Motion Circumnavigation Guidance, April 2024).
+ * </p>
  *
  * @param <T> type of the field elements
  * @see CoEllipticNaturalCircumnavigation
  * @author Romain Cuvillon
- * @author Jérôme Tabaud
+ * @author Jérôme Tabeaud
  * @author Nicolas Kaikati
  * @since 14.0
  */
-public class FieldCoEllipticNaturalCircumnavigation<T extends CalculusFieldElement<T>>
-    extends
-    FieldAbstractNaturalCircumnavigation<T> {
+public class FieldCoEllipticNaturalCircumnavigation<T extends CalculusFieldElement<T>> extends FieldAbstractNaturalCircumnavigation<T> {
 
     /**
      * Constructor.
      *
-     * @param targetOrbit orbit of the target
-     * @param semiMinorAxis semi-minor axis of the relative circumnavigation orbit
-     * @param xPlaneOffset cross plane extent due to tilting the relative orbit (expressed in meters)
-     * @param vBarOffset desired chaser ellipse offset from the target v-bar location (expressed in meters)
-     * @param driftPerOrbit corkscrew v-bar motion, drift in meters per orbit
+     * @param targetOrbit   orbit of the target, whose date is the injection date
+     * @param semiMinorAxis semi-minor axis of the relative circumnavigation orbit, i.e. its radial extent (expressed in
+     *        meters)
+     * @param xPlaneOffset  cross plane extent due to tilting the relative orbit (expressed in meters)
+     * @param vBarOffset    desired chaser ellipse offset from the target v-bar location (expressed in meters)
+     * @param driftPerOrbit corkscrew v-bar motion, drift in meters per target orbit (positive along +vBar)
      * @param xPlaneIVectorPhase clockwise angle measured from the velocity vector in the radial-velocity plane, defines
      *        the tilt-axis of the cross plane
      */
-    public FieldCoEllipticNaturalCircumnavigation(final FieldKeplerianOrbit<T> targetOrbit, final T semiMinorAxis,
-        final T xPlaneOffset, final T vBarOffset, final T driftPerOrbit, final T xPlaneIVectorPhase) {
+    public FieldCoEllipticNaturalCircumnavigation(final FieldKeplerianOrbit<T> targetOrbit,
+                                                  final T semiMinorAxis,
+                                                  final T xPlaneOffset,
+                                                  final T vBarOffset,
+                                                  final T driftPerOrbit,
+                                                  final T xPlaneIVectorPhase) {
         super(targetOrbit, computeChaserOrbit(targetOrbit, semiMinorAxis, xPlaneOffset, vBarOffset, driftPerOrbit,
             xPlaneIVectorPhase));
     }
 
+    /**
+     * Computes the chaser's orbit at injection, in the frame of the target orbit.
+     *
+     * @param targetOrbit orbit of the target
+     * @param semiMinorAxis semi-minor axis of the relative circumnavigation orbit
+     * @param xPlaneOffset cross plane extent due to tilting the relative orbit
+     * @param vBarOffset chaser ellipse offset from the target v-bar location
+     * @param driftPerOrbit drift along v-bar per target orbit
+     * @param xPlaneIVectorPhase tilt-axis angle of the cross plane
+     * @param <T> type of the field elements
+     * @return chaser's orbit, dated at the date of the target orbit
+     */
     private static <T extends CalculusFieldElement<T>> FieldOrbit<T> computeChaserOrbit(
-        final FieldKeplerianOrbit<T> targetOrbit, final T semiMinorAxis, final T xPlaneOffset, final T vBarOffset,
-        final T driftPerOrbit, final T xPlaneIVectorPhase) {
+                    final FieldKeplerianOrbit<T> targetOrbit,
+                    final T semiMinorAxis,
+                    final T xPlaneOffset,
+                    final T vBarOffset,
+                    final T driftPerOrbit,
+                    final T xPlaneIVectorPhase) {
         final Field<T> field = targetOrbit.getA().getField();
         final T deltaA = driftPerOrbit.negate().divide(3 * FastMath.PI);
         final T chaserA = targetOrbit.getA().add(deltaA);
@@ -71,7 +95,7 @@ public class FieldCoEllipticNaturalCircumnavigation<T extends CalculusFieldEleme
         T chaserI = field.getZero();
         final T pi = field.getOne().multiply(FastMath.PI);
 
-        // Make sure theta is in [0, 2π]
+        // Normalize theta in [0, 2π] to select the quadrant
         final double thetaSwitch = MathUtils.normalizeAngle(theta.getReal(), FastMath.PI);
 
         // Parameters B, C, gamma and alpha as in Generating Orbital Elements
@@ -115,9 +139,9 @@ public class FieldCoEllipticNaturalCircumnavigation<T extends CalculusFieldEleme
 
         final T chaserPeriapsisArgument = targetOrbit.getPeriapsisArgument();
 
-        final T fxPlaneCenter =
-            targetOrbit.getTrueAnomaly().subtract(
-                chaserRaan.subtract(targetOrbit.getRightAscensionOfAscendingNode()).multiply(targetOrbit.getI().cos()));
+        final T fxPlaneCenter = targetOrbit.getTrueAnomaly().subtract(
+                        chaserRaan.subtract(targetOrbit.getRightAscensionOfAscendingNode())
+                                  .multiply(targetOrbit.getI().cos()));
         final T deltaFinPlaneCenter = deltaE.multiply(2).multiply(targetOrbit.getTrueAnomaly().sin());
         final T deltaFVBarOffset = vBarOffset.divide(targetOrbit.getA());
 

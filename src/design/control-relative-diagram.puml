@@ -25,104 +25,144 @@
   skinparam PackageFontSize       12
   skinparam linetype              ortho
 
-  package org.orekit.control.relative #ECEBD8  {
-
-  interface RPOTheory {
-  + computeRendezVous(current, next, targetOrbit) : TwoImpulseTransfer
-  + getManeuver(trigger, deltaV) : RelativeManeuver
+  package org.orekit.propagation.relative #DDEBD8 {
+    interface RelativeProvider {
+      + getLOF() : LOF
+    }
+    class ClohessyWiltshireProvider {
+      + {static} LOF_TYPE : LOF = LOFType.QSW
+    }
+    class YamanakaAnkersenProvider {
+      + {static} LOF_TYPE : LOF = LOFType.LVLH_CCSDS
+    }
+    interface RelativeManeuver {
+      + getDetector() : EventDetector
+      + getDeltaV() : Vector3D
+      + getRelativeProvider() : RelativeProvider
+    }
+    RelativeProvider <|.. ClohessyWiltshireProvider
+    RelativeProvider <|.. YamanakaAnkersenProvider
   }
 
-  class CWTheory {
-  - cwProvider : ClohessyWiltshireProvider
-  }
+  package org.orekit.control.relative #ECEBD8 {
 
-  class YATheory {
-  - yaProvider : YamanakaAnkersenProvider
-  }
-
-  class ForcedMotion {
-  - rpoTheory : RPOTheory
-  - wayPointsBuilder : RPOType
-  + computeForcedManeuvers(initialVelocity, targetOrbit) : List<RelativeManeuver>
-  + {static} convertToImpulseManeuver(...) : List<ImpulseManeuver>
-  }
-
-  interface NaturalCircumnavigation {
-  + getChaserOrbit() : Orbit
-  + getChaserRelativePVCoordinates(LOF) : TimeStampedPVCoordinates
-  }
-
-  abstract class AbstractNaturalCircumnavigation
-  class CWNaturalCircumnavigation
-  class CoEllipticNaturalCircumnavigation
-
-  class RPOFrame << record >> {
-  + rBar() : Vector3D
-  + vBar() : Vector3D
-  + outOfPlane() : Vector3D
-  + lof() : LOF
-  }
-
-  package waypoints #DDEBD8 {
-    interface RPOType {
-    + computeWayPoints() : List<TimeStampedPVCoordinates>
-    + computeTransfers(theory, targetOrbit) : List<TwoImpulseTransfer>
+    class RelativeManeuverComputer << utility >> {
+      + {static} forcedManeuvers(initialVelocity, lofIn, targetOrbit, rpoTheory, forcedMotion) : List<RelativeManeuver>
+      + {static} convertToImpulseManeuver(maneuvers, inertialFrame, isp) : List<ImpulseManeuver>
     }
 
-    class LinearRPO {
-    - initialPVT : TimeStampedPVCoordinates
-    - finalPVT : TimeStampedPVCoordinates
-    + computeWayPoints()
+    package theories #DDEBD8 {
+      interface RPOTheory {
+        + rendezVous(currentWaypoint, nextWaypoint, waypointsLof, targetOrbit) : LambertBoundaryVelocities
+        + getManeuver(firstImpulseTrigger, deltaV) : RelativeManeuver
+        + getLOF() : LOF
+      }
+      class CWTheory {
+        - cwProvider : ClohessyWiltshireProvider
+      }
+      class YATheory {
+        - yaProvider : YamanakaAnkersenProvider
+      }
+      RPOTheory <|.. CWTheory
+      RPOTheory <|.. YATheory
     }
 
-    class CircularRPO {
-    - rpoFrame : RPOFrame
-    + computeWayPoints()
+    package forced #DDEBD8 {
+      interface ForcedMotion {
+        + getLOF() : LOF
+        + waypoints() : List<TimeStampedPVCoordinates>
+        + waypoints(outputLof, targetOrbit) : List<TimeStampedPVCoordinates>
+      }
+      abstract class AbstractForcedMotion {
+        - lof : LOF
+        + getLOF() : LOF
+        + waypoints(outputLof, targetOrbit) : List<TimeStampedPVCoordinates>
+      }
+      class LinearMotion {
+        - initialPVT : TimeStampedPVCoordinates
+        - finalPVT : TimeStampedPVCoordinates
+        - numberOfPoints : int
+      }
+      class CircularMotion {
+        - centerOffset : Vector3D
+        - radius : double
+        - inclination : double
+        - raan : double
+        - orbitDuration : double
+        - pointsOnOrbit : int
+        - numberOfRevolutions : int
+        - startAngle : double
+        - retrograde : boolean
+      }
+      class TearDropMotion {
+        - turnAroundDistance : double
+        - maneuverDistance : double
+        - targetMeanMotion : double
+        - numberOfOrbits : int
+        + computeRelativeOrbitalPeriod() : double
+        + withTolerance(newTolerance) : TearDropMotion
+        + withMaxIterations(newMaxIterations) : TearDropMotion
+      }
+      class CustomMotion {
+        - pvCoordinates : List<TimeStampedPVCoordinates>
+      }
+      ForcedMotion <|.. AbstractForcedMotion
+      AbstractForcedMotion <|-- LinearMotion
+      AbstractForcedMotion <|-- CircularMotion
+      AbstractForcedMotion <|-- TearDropMotion
+      AbstractForcedMotion <|-- CustomMotion
     }
 
-    class TearDropRPO {
-    - turnAroundDistance : double
-    - maneuverDistance : double
-    - solver : UnivariateDifferentiableSolver
-    + computeWayPoints()
-    + computeTransfers(theory, targetOrbit)
-    + computeRelativeOrbitalPeriod()
-    + withSolver(solver) : TearDropRPO
-    + withMinValue(minValue) : TearDropRPO
-    + withMaxValue(maxValue) : TearDropRPO
-    + withStartValue(startValue) : TearDropRPO
-    + withMaxEval(maxEval) : TearDropRPO
+    package natural #DDEBD8 {
+      interface NaturalCircumnavigation {
+        + getChaserOrbit() : Orbit
+        + getChaserRelativePVCoordinates(outputLOF) : TimeStampedPVCoordinates
+      }
+      abstract class AbstractNaturalCircumnavigation {
+        - targetOrbit : Orbit
+        - chaserOrbit : Orbit
+        - relativeChaserPVT : TimeStampedPVCoordinates
+      }
+      class CWNaturalCircumnavigation
+      class CoEllipticNaturalCircumnavigation
+      NaturalCircumnavigation <|.. AbstractNaturalCircumnavigation
+      AbstractNaturalCircumnavigation <|-- CWNaturalCircumnavigation
+      AbstractNaturalCircumnavigation <|-- CoEllipticNaturalCircumnavigation
     }
 
-    RPOType <|.. LinearRPO
-    RPOType <|.. CircularRPO
-    RPOType <|.. TearDropRPO
+    RelativeManeuverComputer ..> ForcedMotion : waypoints
+    RelativeManeuverComputer ..> RPOTheory   : transfers
+
   }
 
-  RPOTheory <|.. CWTheory
-  RPOTheory <|.. YATheory
-  ForcedMotion o--> RPOTheory
-  ForcedMotion o--> RPOType
-  CircularRPO o--> RPOFrame
-  NaturalMotion ..> RPOFrame : uses
+  CWTheory o--> ClohessyWiltshireProvider
+  YATheory o--> YamanakaAnkersenProvider
+  RPOTheory ..> RelativeManeuver : creates
+  NaturalCircumnavigation ..> RelativeProvider : "injection state\nfor propagation"
 
-  note bottom of ForcedMotion
-    Walks RPOType.computeTransfers(RPOTheory, targetOrbit) and turns each
-    TwoImpulseTransfer into a relative maneuver. TearDropRPO overrides
-    computeTransfers to bypass the theory (its waypoints already embed
-    the post-maneuver velocities from a closed-form Clohessy-Wiltshire
-    solve), so the same loop also produces the teardrop bounce maneuvers.
+  note top of RelativeManeuverComputer
+    Geometry and theory are orthogonal: a ForcedMotion only produces
+    waypoints in its own local orbital frame, an RPOTheory only solves
+    a two-point transfer in its own local orbital frame, and the computer
+    converts between the two frames (ForcedMotion.waypoints(outputLof,
+    targetOrbit)) before chaining one relative maneuver per waypoint but
+    the last. convertToImpulseManeuver then wraps each of them into an
+    ImpulseManeuver whose attitude override is a LofOffset on the theory
+    local orbital frame.
   end note
 
-  package "Field counterparts" as fieldNote #EEEEEE {
-    note as FieldNote
-      Every class above has a Field<T> counterpart, prefixed with "Field"
-      and mirroring the same relationships:
-      FieldRPOTheory, FieldCWTheory, FieldYATheory, FieldForcedMotion,
-      waypoints.FieldRPOType, FieldLinearWayPoints, FieldCircularWaypoints,
-      FieldTearDropRPO.
-    end note
-  }
+  note top of NaturalCircumnavigation
+    Maneuver-free circumnavigation: these classes do not produce waypoints
+    nor maneuvers, they only build the chaser injection orbit (and its
+    relative state) whose natural Keplerian drift draws the pattern.
+  end note
 
-  }
+  note as FieldNote
+    Every type above has a Field<T> counterpart, prefixed with "Field"
+    and mirroring the same relationships:
+    FieldRelativeManeuverComputer, theories.FieldRPOTheory /
+    FieldCWTheory / FieldYATheory, forced.FieldForcedMotion /
+    FieldAbstractForcedMotion / FieldLinearMotion / FieldCircularMotion /
+    FieldTearDropMotion / FieldCustomMotion, natural.*.
+  end note
   @enduml
