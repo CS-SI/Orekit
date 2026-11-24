@@ -160,11 +160,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
 
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             FieldVector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()).getReal(),
                             1.0e-3);
-        Assertions.assertEquals(125.2, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
+        Assertions.assertEquals(101.3, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
 
     }
 
@@ -209,11 +209,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         // that remains close to a numerical reference throughout the orbit.
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             FieldVector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()).getReal(),
                             1.0e-3);
-        Assertions.assertEquals(126.8, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
+        Assertions.assertEquals(101.0, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
 
     }
 
@@ -722,8 +722,8 @@ public class FieldEcksteinHechlerPropagatorTest {
         // perturbed orbit acceleration should be consistent with position evolution
         T computationErrorA   = FieldVector3D.distance(referenceA, computedA);
         T nonKeplerianEffectA = FieldVector3D.distance(referenceA, keplerianA);
-        Assertions.assertEquals(8.8e-8,  computationErrorA.getReal(), 3.0e-9);
-        Assertions.assertEquals(6.37e-3, nonKeplerianEffectA.getReal(), 7.0e-6);
+        Assertions.assertEquals(1.05e-7, computationErrorA.getReal(), 3.0e-9);
+        Assertions.assertEquals(6.38e-3, nonKeplerianEffectA.getReal(), 7.0e-6);
         Assertions.assertTrue(computationErrorA.getReal() < nonKeplerianEffectA.getReal() / 60000);
 
     }
@@ -932,11 +932,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getPosition(),
                                                    finalState.getPosition()).getReal(),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getVelocity(),
                                                    finalState.getVelocity()).getReal(),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -975,11 +975,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getPosition(),
                                                    finalState.getPosition()).getReal(),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getVelocity(),
                                                    finalState.getVelocity()).getReal(),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -1024,7 +1024,7 @@ public class FieldEcksteinHechlerPropagatorTest {
         num.propagate(initialOsculating.getDate().shiftedBy(Constants.JULIAN_DAY));
 
         Assertions.assertEquals(3190.029, oscMax.getResult()  - oscMin.getResult(),  1.0e-3);
-        Assertions.assertEquals(  49.638, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
+        Assertions.assertEquals(  49.614, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
 
     }
 

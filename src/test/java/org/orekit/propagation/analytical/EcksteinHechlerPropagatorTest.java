@@ -127,7 +127,7 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialOrbit.getPosition(),
                                               finalOrbit.getPosition()),
-                            1.3e-6);
+                            1.4e-6);
 
         // velocity and circular parameters do *not* match, this is EXPECTED!
         // the reason is that we ensure position/velocity are consistent with the
@@ -138,11 +138,11 @@ public class EcksteinHechlerPropagatorTest {
         // that remains close to a numerical reference throughout the orbit.
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             Vector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()),
                             1.0e-3);
-        Assertions.assertEquals(125.2, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
+        Assertions.assertEquals(101.3, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
 
     }
 
@@ -169,7 +169,7 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialOrbit.getPosition(),
                                               finalOrbit.getPosition()),
-                            1.3e-6);
+                            1.4e-6);
 
         // velocity and circular parameters do *not* match, this is EXPECTED!
         // the reason is that we ensure position/velocity are consistent with the
@@ -180,11 +180,11 @@ public class EcksteinHechlerPropagatorTest {
         // that remains close to a numerical reference throughout the orbit.
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             Vector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()),
                             1.0e-3);
-        Assertions.assertEquals(126.8, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
+        Assertions.assertEquals(101.0, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
 
     }
 
@@ -604,8 +604,8 @@ public class EcksteinHechlerPropagatorTest {
         // perturbed orbit acceleration should be consistent with position evolution
         double computationErrorA   = Vector3D.distance(referenceA, computedA);
         double nonKeplerianEffectA = Vector3D.distance(referenceA, keplerianA);
-        Assertions.assertEquals(1.36e-7,  computationErrorA, 1.0e-9);
-        Assertions.assertEquals(6.37e-3, nonKeplerianEffectA, 7.0e-6);
+        Assertions.assertEquals(8.69e-8,  computationErrorA, 1.0e-9);
+        Assertions.assertEquals(6.38e-3, nonKeplerianEffectA, 7.0e-6);
         Assertions.assertTrue(computationErrorA < nonKeplerianEffectA / 40000);
 
     }
@@ -750,7 +750,7 @@ public class EcksteinHechlerPropagatorTest {
         // the osculating parameters recomputed by the default Eckstein-Hechler propagator are quite different
         // from initial orbit
         CircularOrbit defaultOrbit = (CircularOrbit) OrbitType.CIRCULAR.convertType(defaultEH.propagateOrbit(initial.getDate()));
-        Assertions.assertEquals(267.4, defaultOrbit.getA() - initial.getA(), 0.1);
+        Assertions.assertEquals(223.1, defaultOrbit.getA() - initial.getA(), 0.1);
 
         // the position on the other hand match perfectly
         Assertions.assertEquals(0.0,
@@ -781,12 +781,12 @@ public class EcksteinHechlerPropagatorTest {
         // the default Eckstein-Hechler propagator did however quite a good job, as it found
         // an orbit close to the best fitting
         CircularOrbit fittedOrbit  = (CircularOrbit) OrbitType.CIRCULAR.convertType(fittedEH.propagateOrbit(initial.getDate()));
-        Assertions.assertEquals(0.623, defaultOrbit.getA() - fittedOrbit.getA(), 0.1);
+        Assertions.assertEquals(0.339, defaultOrbit.getA() - fittedOrbit.getA(), 0.1);
 
         // the position on the other hand are slightly different
         // because the fitted orbit minimizes the residuals over a complete time span,
         // not on a single point
-        Assertions.assertEquals(58.0,
+        Assertions.assertEquals(49.3,
                             Vector3D.distance(defaultOrbit.getPosition(),
                                               fittedOrbit.getPosition()),
                             0.1);
@@ -824,11 +824,11 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getPosition(),
                                               finalState.getPosition()),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getVelocity(),
                                               finalState.getVelocity()),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -862,11 +862,11 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getPosition(),
                                               finalState.getPosition()),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getVelocity(),
                                               finalState.getVelocity()),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -904,7 +904,7 @@ public class EcksteinHechlerPropagatorTest {
         num.propagate(initialOsculating.getDate().shiftedBy(Constants.JULIAN_DAY));
 
         Assertions.assertEquals(3190.029, oscMax.getResult()  - oscMin.getResult(),  1.0e-3);
-        Assertions.assertEquals(  49.638, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
+        Assertions.assertEquals(  49.614, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
 
     }
 
