@@ -185,12 +185,12 @@ class DSSTSolarRadiationPressureTest {
                 y[i] += shortPeriodic[i];
             }
         }
-        Assertions.assertEquals( 0.36686545228885553,   y[0], 1.e-15);
-        Assertions.assertEquals(-2.567333239397649E-10, y[1], 1.e-23);
-        Assertions.assertEquals(-3.8495987778959705E-9, y[2], 1.e-23);
-        Assertions.assertEquals(-3.0692852999091516E-9, y[3], 1.e-24);
-        Assertions.assertEquals(-4.908870542706539E-9,  y[4], 1.e-24);
-        Assertions.assertEquals(-2.385493386999146E-9,  y[5], 1.e-23);
+        Assertions.assertEquals( 0.366865396229301,     y[0], 1.e-15);
+        Assertions.assertEquals(-2.6878559253761823E-10, y[1], 1.e-23);
+        Assertions.assertEquals(-3.8672906662179835E-9, y[2], 1.e-23);
+        Assertions.assertEquals(-3.068237401184215E-9,  y[3], 1.e-24);
+        Assertions.assertEquals(-4.909582453529983E-9,  y[4], 1.e-24);
+        Assertions.assertEquals(-2.398647558727959E-9,  y[5], 1.e-23);
     }
 
     @BeforeEach

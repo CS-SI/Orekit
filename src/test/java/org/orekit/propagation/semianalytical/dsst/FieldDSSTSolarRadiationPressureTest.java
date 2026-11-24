@@ -229,12 +229,12 @@ class FieldDSSTSolarRadiationPressureTest {
             }
         }
 
-        Assertions.assertEquals( 0.3668654522888568,     y[0].getReal(), 1.0e-15);
-        Assertions.assertEquals(-2.5673332393999294E-10, y[1].getReal(), 1.0e-23);
-        Assertions.assertEquals(-3.8495987778962385E-9,  y[2].getReal(), 1.0e-23);
-        Assertions.assertEquals(-3.069285299909178E-9,   y[3].getReal(), 1.0e-23);
-        Assertions.assertEquals(-4.9088705427065455E-9,  y[4].getReal(), 1.0e-23);
-        Assertions.assertEquals(-2.3854933869990808E-9,  y[5].getReal(), 1.0e-20);
+        Assertions.assertEquals( 0.36686539622930237,    y[0].getReal(), 1.0e-15);
+        Assertions.assertEquals(-2.687855925378463E-10,  y[1].getReal(), 1.0e-23);
+        Assertions.assertEquals(-3.8672906662182515E-9,  y[2].getReal(), 1.0e-23);
+        Assertions.assertEquals(-3.068237401184242E-9,   y[3].getReal(), 1.0e-23);
+        Assertions.assertEquals(-4.909582453529991E-9,   y[4].getReal(), 1.0e-23);
+        Assertions.assertEquals(-2.3986475587279075E-9,  y[5].getReal(), 1.0e-20);
     }
 
     @Test

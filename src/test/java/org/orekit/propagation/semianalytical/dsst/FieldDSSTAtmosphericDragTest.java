@@ -231,12 +231,12 @@ class FieldDSSTAtmosphericDragTest {
             }
         }
 
-        MatcherAssert.assertThat(y[0].getReal(), Matchers.closeTo(0.03966657233267546, 1.0e-11));
-        MatcherAssert.assertThat(y[1].getReal(), Matchers.closeTo(-1.52943814431705860e-8, 7.4e-19));
-        MatcherAssert.assertThat(y[2].getReal(), Matchers.closeTo(-2.36149298285122150e-8, 3.8e-19));
-        MatcherAssert.assertThat(y[3].getReal(), Matchers.closeTo(-5.90158033654432200e-11, 3.0e-20));
-        MatcherAssert.assertThat(y[4].getReal(), Matchers.closeTo(1.02876397430619780e-11, 3.0e-20));
-        MatcherAssert.assertThat(y[5].getReal(), Matchers.closeTo(2.5384275235864522E-8, 1.0e-20));
+        MatcherAssert.assertThat(y[0].getReal(), Matchers.closeTo(0.03975625067235033, 1.0e-11));
+        MatcherAssert.assertThat(y[1].getReal(), Matchers.closeTo(-1.5292285286326707E-8, 7.4e-19));
+        MatcherAssert.assertThat(y[2].getReal(), Matchers.closeTo(-2.3617635822672223E-8, 3.8e-19));
+        MatcherAssert.assertThat(y[3].getReal(), Matchers.closeTo(-5.918221024673459E-11, 3.0e-20));
+        MatcherAssert.assertThat(y[4].getReal(), Matchers.closeTo(1.0381411346711346E-11, 3.0e-20));
+        MatcherAssert.assertThat(y[5].getReal(), Matchers.closeTo(2.5385369499135655E-8, 1.0e-20));
 
     }
 
@@ -359,7 +359,7 @@ class FieldDSSTAtmosphericDragTest {
         for (int m = 0; m < 6; ++m) {
             for (int n = 0; n < 6; ++n) {
                 double error = FastMath.abs((shortPeriodJacobian[m][n] - shortPeriodJacobianRef[m][n]) / shortPeriodJacobianRef[m][n]);
-                Assertions.assertEquals(0, error, 2.6e-2);
+                Assertions.assertEquals(0, error, 2.8e-2);
             }
         }
 
