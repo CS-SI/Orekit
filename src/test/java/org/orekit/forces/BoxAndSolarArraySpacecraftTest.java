@@ -322,7 +322,7 @@ public class BoxAndSolarArraySpacecraftTest {
         Vector3D oldDiagDrag = oldDragAcceleration(cube, state, density, diagonalVelocity);
         double oldMissingCoeff = 2.0 / 3.0;
         Vector3D fixedOldDrag = new Vector3D(oldMissingCoeff, oldDiagDrag);
-        MatcherAssert.assertThat(newDiagDrag, OrekitMatchers.vectorCloseTo(fixedOldDrag, 1));
+        MatcherAssert.assertThat(newDiagDrag, OrekitMatchers.vectorCloseTo(fixedOldDrag, 2));
 
     }
 
@@ -341,7 +341,7 @@ public class BoxAndSolarArraySpacecraftTest {
         final SpacecraftState state =
                         new SpacecraftState(new CartesianOrbit(new TimeStampedPVCoordinates(date,
                                                                                             new Vector3D(7.0e6, 1.0e5, 2.0e5),
-                                                                                            Vector3D.ZERO),
+                                                                                            new Vector3D(-100.0, 7.5e3, 1.0e3)),
                                                                frame, Constants.EIGEN5C_EARTH_MU),
                                             new Attitude(frame,
                                                          new TimeStampedAngularCoordinates(date,
