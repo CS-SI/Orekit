@@ -47,6 +47,7 @@ import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.errors.OrekitException;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
+import org.orekit.forces.gravity.J2OnlyPerturbation;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.TideSystem;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
@@ -912,6 +913,40 @@ public class EcksteinHechlerPropagatorTest {
         return (ey * FastMath.cos(Lv) - ex * FastMath.sin(Lv))
         / (1 + ex * FastMath.cos(Lv) + ey * FastMath.sin(Lv) + FastMath.sqrt(1 - ex * ex
                                                                  - ey * ey));
+    }
+
+    @Test
+    public void testShortPeriodsExactToFirstOrderInEccentricity() {
+        // with J2 scaled down by 100, the J2² terms are out of reach: the residual against
+        // the J2 equations of motion is then O(J2 e²), and doubling e multiplies it by 4
+        final double mu = provider.getMu();
+        final double ae = provider.getAe();
+        final double j2 = 1.08263e-5;
+        final Frame  frame = FramesFactory.getEME2000();
+        final double[] residual = new double[3];
+        for (int k = 0; k < residual.length; ++k) {
+            final KeplerianOrbit osculating =
+                    new KeplerianOrbit(7.2e6, 0.002 * (1 << k), FastMath.toRadians(50.0), FastMath.toRadians(40.0),
+                                       FastMath.toRadians(30.0), FastMath.toRadians(50.0), PositionAngleType.MEAN,
+                                       frame, AbsoluteDate.J2000_EPOCH, mu);
+            final EcksteinHechlerPropagator eh =
+                    new EcksteinHechlerPropagator(osculating, ae, mu, -j2, 0.0, 0.0, 0.0, 0.0);
+            final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.0e-6).
+                                   getTolerances(osculating, OrbitType.CARTESIAN);
+            final NumericalPropagator num =
+                    new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 300, tol[0], tol[1]));
+            num.setOrbitType(OrbitType.CARTESIAN);
+            num.addForceModel(new J2OnlyPerturbation(mu, ae, j2, frame));
+            num.setInitialState(new SpacecraftState(osculating));
+            final int index = k;
+            num.getMultiplexer().add(60.0, state ->
+                residual[index] = FastMath.max(residual[index],
+                                               Vector3D.distance(state.getPosition(),
+                                                                 eh.propagate(state.getDate()).getPosition())));
+            num.propagate(osculating.getDate().shiftedBy(3 * osculating.getKeplerianPeriod()));
+        }
+        Assertions.assertEquals(4.0, residual[1] / residual[0], 0.2);
+        Assertions.assertEquals(4.0, residual[2] / residual[1], 0.2);
     }
 
     @BeforeEach
