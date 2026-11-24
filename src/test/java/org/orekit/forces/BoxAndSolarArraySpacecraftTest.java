@@ -315,14 +315,61 @@ public class BoxAndSolarArraySpacecraftTest {
         // it applied a single cos(θ) coefficient (projected surface reduction) instead
         // of using cos²(θ) (projected surface reduction *and* normal component projection)
         // and since molecule is reflected backward with the same velocity, this implies a
-        // factor 2 in linear momentum differences
+        // factor 2 in linear momentum differences; along the diagonal each facet then contributes
+        // 2 cos³(θ) where the old implementation gave cos(θ), with cos(θ) = 1/√3
         Vector3D diagonalVelocity = new Vector3D(2000, 2000, 2000);
         Vector3D newDiagDrag= cube.dragAcceleration(state, density, diagonalVelocity, getDragParameters(cube));
         Vector3D oldDiagDrag = oldDragAcceleration(cube, state, density, diagonalVelocity);
-        double oldMissingCoeff = 2.0 / FastMath.sqrt(3.0);
+        double oldMissingCoeff = 2.0 / 3.0;
         Vector3D fixedOldDrag = new Vector3D(oldMissingCoeff, oldDiagDrag);
-        MatcherAssert.assertThat(newDiagDrag, OrekitMatchers.vectorCloseTo(fixedOldDrag, 1));
+        MatcherAssert.assertThat(newDiagDrag, OrekitMatchers.vectorCloseTo(fixedOldDrag, 2));
 
+    }
+
+    @Test
+    void testObliqueLiftIsSpecularMomentum() {
+        // one panel of normal +X, flow arriving at angle θ from -X: the absorbed part transfers the
+        // momentum of the flux along the flow, ρV²A cos(θ) per unit time, the specularly reflected part
+        // transfers twice the normal momentum of the flux, 2ρV²A cos²(θ), along -X
+        final double area      = 3.0;
+        final double dragCoeff = 2.0;
+        final double mass      = 1000.0;
+        final double density   = 0.001;
+        final double speed     = 2000.0;
+        final AbsoluteDate date  = AbsoluteDate.J2000_EPOCH;
+        final Frame        frame = FramesFactory.getEME2000();
+        final SpacecraftState state =
+                        new SpacecraftState(new CartesianOrbit(new TimeStampedPVCoordinates(date,
+                                                                                            new Vector3D(7.0e6, 1.0e5, 2.0e5),
+                                                                                            new Vector3D(-100.0, 7.5e3, 1.0e3)),
+                                                               frame, Constants.EIGEN5C_EARTH_MU),
+                                            new Attitude(frame,
+                                                         new TimeStampedAngularCoordinates(date,
+                                                                                           Rotation.IDENTITY,
+                                                                                           Vector3D.ZERO,
+                                                                                           Vector3D.ZERO))).withMass(mass);
+        final FieldSpacecraftState<Binary64> fieldState = new FieldSpacecraftState<>(Binary64Field.getInstance(), state);
+        for (final double liftRatio : new double[] { 1.0, 0.25 }) {
+            final BoxAndSolarArraySpacecraft panel =
+                            new BoxAndSolarArraySpacecraft(Collections.singletonList(new FixedPanel(Vector3D.PLUS_I, area, false,
+                                                                                                    dragCoeff, liftRatio,
+                                                                                                    1.0, 0.0)));
+            for (final double theta : new double[] { 0.0, FastMath.toRadians(30.0), FastMath.toRadians(60.0) }) {
+                final double   cos      = FastMath.cos(theta);
+                final Vector3D flowDir  = new Vector3D(-cos, -FastMath.sin(theta), 0.0);
+                final double   coeff    = density * dragCoeff * speed * speed * area / (2.0 * mass);
+                final Vector3D expected = new Vector3D((1 - liftRatio) * coeff * cos,           flowDir,
+                                                       -2 * liftRatio * coeff * cos * cos, Vector3D.PLUS_I);
+                final Vector3D velocity = flowDir.scalarMultiply(speed);
+                final Vector3D computed = panel.dragAcceleration(state, density, velocity, getDragParameters(panel));
+                Assertions.assertEquals(0.0, Vector3D.distance(expected, computed), 1.0e-15 * expected.getNorm());
+                final FieldVector3D<Binary64> fieldComputed =
+                                panel.dragAcceleration(fieldState, new Binary64(density),
+                                                       new FieldVector3D<>(Binary64Field.getInstance(), velocity),
+                                                       getDragParameters(panel, Binary64Field.getInstance()));
+                Assertions.assertEquals(0.0, Vector3D.distance(expected, fieldComputed.toVector3D()), 1.0e-15 * expected.getNorm());
+            }
+        }
     }
 
     // this is a slightly adapted version of the pre-9.0 implementation
