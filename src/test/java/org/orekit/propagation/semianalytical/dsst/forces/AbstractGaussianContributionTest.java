@@ -131,7 +131,7 @@ class AbstractGaussianContributionTest {
         for (int iz = 0; iz < zs.length; ++iz) {
             final double z = zs[iz];
             final EquinoctialOrbit orbit = circularOrbit();
-            final FullTurnContribution contribution = new FullTurnContribution(tangentialRate(amplitude, z));
+            final DragThresholdContribution contribution = new DragThresholdContribution(tangentialRate(amplitude, z));
             contribution.registerAttitudeProvider(new FrameAlignedProvider(orbit.getFrame()));
             final double[] parameters = new double[] { orbit.getMu() };
             final AuxiliaryElements aux = new AuxiliaryElements(orbit, 1);
@@ -157,7 +157,7 @@ class AbstractGaussianContributionTest {
         for (int iz = 0; iz < zs.length; ++iz) {
             final double z = zs[iz];
             final FieldEquinoctialOrbit<Binary64> orbit = new FieldEquinoctialOrbit<>(field, circularOrbit());
-            final FullTurnContribution contribution = new FullTurnContribution(tangentialRate(amplitude, z));
+            final DragThresholdContribution contribution = new DragThresholdContribution(tangentialRate(amplitude, z));
             contribution.registerAttitudeProvider(new FrameAlignedProvider(orbit.getFrame()));
             final Binary64[] parameters = MathArrays.buildArray(field, 1);
             parameters[0] = orbit.getMu();
@@ -224,9 +224,9 @@ class AbstractGaussianContributionTest {
     }
 
     /** Contribution integrated over a full turn of true longitude, with the threshold of the drag contribution. */
-    private static class FullTurnContribution extends AbstractGaussianContribution {
+    private static class DragThresholdContribution extends AbstractGaussianContribution {
 
-        FullTurnContribution(final ForceModel contribution) {
+        DragThresholdContribution(final ForceModel contribution) {
             super("full-turn-", 6.0e-10, contribution, Constants.EIGEN5C_EARTH_MU);
         }
 
