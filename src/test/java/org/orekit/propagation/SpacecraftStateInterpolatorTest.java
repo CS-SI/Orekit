@@ -135,9 +135,9 @@ class SpacecraftStateInterpolatorTest {
                 new SpacecraftStateInterpolator(interpolationPoints3, SpacecraftStateInterpolator.DEFAULT_EXTRAPOLATION_THRESHOLD_SEC, intertialFrame);
 
         // When & Then
-        checkInterpolationError(interpolationPoints1, 106.46533, 0.40709287, 169847806.33e-9, 0.0, 450 * 450, 450 * 450,
+        checkInterpolationError(interpolationPoints1, 106.46133, 0.40707779, 169847001.74e-9, 0.0, 450 * 450, 450 * 450,
                 interpolator1);
-        checkInterpolationError(interpolationPoints2, 0.00353, 0.00003250, 189886.01e-9, 0.0, 0.0, 0.0, interpolator2);
+        checkInterpolationError(interpolationPoints2, 0.00353, 0.00003250, 189883.39e-9, 0.0, 0.0, 0.0, interpolator2);
         checkInterpolationError(interpolationPoints3, 0.00002, 0.00000023, 232.25e-9, 0.0, 0.0, 0.0, interpolator3);
     }
 

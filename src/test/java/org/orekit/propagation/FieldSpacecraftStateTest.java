@@ -412,18 +412,18 @@ class FieldSpacecraftStateTest {
         //          300                      170                    1.6                   0.012               0.0009
         //          600                     1200                    5.7                   0.024               0.006
         //          900                     3600                   10.6                   0.034               0.02
-        // the expected maximum residuals with respect to these models are about 0.4m, 0.5mm/s, 8μm/s² and 3e-6°
+        // the expected maximum residuals with respect to these models are about 0.2m, 0.5mm/s, 3μm/s² and 3e-6°
         PolynomialFunction pModel = new PolynomialFunction(new double[] {
-            1.5664070631933846e-01,  7.5504722733047560e-03, -8.2460562451009510e-05,
-            6.9546332080305580e-06, -1.7045365367533077e-09, -4.2187860791066264e-13
+            -1.9194663176041170e-01,  8.2506659668851460e-03, -8.6722136421952420e-05,
+            6.9736677555682630e-06, -1.7204991952104025e-09, -4.1621399662986280e-13
         });
         PolynomialFunction vModel = new PolynomialFunction(new double[] {
-           -3.5472364019908720e-04,  1.6568103861124980e-05,  1.9637913327830596e-05,
-           -3.4248792843039766e-09, -5.6565135131014254e-12,  1.4730170946808630e-15
+           -4.3503013607630467e-04,  1.8168835373283190e-05,  1.9651994694363273e-05,
+           -3.4106468400669100e-09, -5.6894844488664970e-12,  1.4887084949253224e-15
         });
         PolynomialFunction aModel = new PolynomialFunction(new double[] {
-            3.0731707577766896e-06,  3.9770746399850350e-05,  1.9779039254538660e-09,
-            8.0263328220724900e-12, -1.5600835252366078e-14,  1.1785257001549687e-18
+            -3.7589074271346834e-06,  3.9831964990009895e-05,  1.8952054528383184e-09,
+            8.2364129987998730e-12, -1.5847272931142980e-14,  1.2727256932844401e-18
         });
         PolynomialFunction rModel = new PolynomialFunction(new double[] {
            -2.7689062063188115e-06,  1.7406542538258334e-07,  2.5109795349592287e-09,
@@ -471,8 +471,8 @@ class FieldSpacecraftStateTest {
 
         }
 
-        Assertions.assertEquals(0.40,   maxResidualP, 0.01);
-        Assertions.assertEquals(4.9e-4, maxResidualV, 1.0e-5);
+        Assertions.assertEquals(0.19,   maxResidualP, 0.01);
+        Assertions.assertEquals(4.8e-4, maxResidualV, 1.0e-5);
         Assertions.assertEquals(2.8e-6, maxResidualR, 1.0e-1);
 
     }

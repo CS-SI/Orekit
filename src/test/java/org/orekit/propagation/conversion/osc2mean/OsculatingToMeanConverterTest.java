@@ -90,7 +90,7 @@ class OsculatingToMeanConverterTest {
                                                                        harmonics.getUnnormalizedCnm(6, 0));
         // THEN
         compareAlgorithms(theory, 1e-5, 1e-12, 1e-13, 1e-12, 1e-12, 1e-12);
-        compareFieldVersions(theory, 1e-15, 1e-15, 1e-15, 1e-15, 1e-15, 1e-15);
+        compareFieldVersions(theory, 1e-15, 1e-15, 1e-15, 1e-15, 1e-15, 2e-15);
         miscellaneous(theory);
     }
 

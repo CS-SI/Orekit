@@ -1033,7 +1033,7 @@ public class FieldEcksteinHechlerPropagator<T extends CalculusFieldElement<T>> e
             ih = g3.negate().multiply(cosI1).multiply(sinI2.multiply(-5.0).add(4)).add(
                  g5.multiply(2.5).multiply(cosI1).multiply(sinI2.multiply(-14.0).add(4.0).add(sinI4.multiply(10.5))));
             lx1 = qq.multiply(sinI2.multiply(-77.0 / 8.0).add(7.0));
-            ly1 = qq.multiply(sinI2.multiply(55.0 / 8.0).subtract(7.50));
+            ly1 = qq.multiply(sinI2.multiply(55.0 / 8.0).subtract(6.0));
             l2 = qq.multiply(sinI2.multiply(1.25).subtract(0.5));
             l3 = qq.multiply(sinI2.multiply(77.0 / 24.0).subtract(7.0 / 6.0));
             ll = g3.multiply(sinI2.multiply(53.0).subtract(4.0).add(sinI4.multiply(-57.5))).add(
