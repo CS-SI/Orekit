@@ -1133,7 +1133,13 @@ public enum OrekitMessages implements Localizable {
     DAF_INSUFFICIENT_COMMENT_RECORDS("Comments require {0} records but DAF file record specifies only {1} reserved records"),
 
     /** DAF_TOO_LONG_FILEDESCRIPTION_STRING. */
-    DAF_TOO_LONG_FILEDESCRIPTION_STRING("File description string is {0} characters long but should be at most 60 characters");
+    DAF_TOO_LONG_FILEDESCRIPTION_STRING("File description string is {0} characters long but should be at most 60 characters"),
+
+    /** IOD_GOODING_ITERATION_LIMIT_EXCEEDED. */
+    IOD_GOODING_ITERATION_LIMIT_EXCEEDED("Maximum number of iterations {0} exceeded"),
+
+    /** IOD_GOODING_TOO_MANY_RESTARTS. */
+    IOD_GOODING_TOO_MANY_RESTARTS("Could not converge after restart");
 
     /** Base name of the resource bundle in classpath. */
     private static final String RESOURCE_BASE_NAME = "assets/org/orekit/localization/OrekitMessages";
