@@ -30,6 +30,7 @@ import org.orekit.time.AbsoluteDate;
  * then propagates that orbit to the first and third observation times
  * to compute range estimates.
  * </p>
+ * @author Mark Rutten
  */
 public class GaussRangeGuess implements IodGoodingRangeGuess {
 

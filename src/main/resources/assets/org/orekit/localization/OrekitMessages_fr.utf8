@@ -1124,3 +1124,9 @@ DUPLICATED_SATELLITE=satellite {0} dupliqué (ligne {1}, fichier {2})
 
 # out of range index: {0} is not in [{1}, {2}]
 INVALID_INDEX=index invalide : {0} n''est pas dans l''intervalle [{1}, {2}]
+
+# Maximum number of iterations {0} exceeded
+IOD_GOODING_ITERATION_LIMIT_EXCEEDED=Nombre d''itérations {0} dépassant la limite autorisée
+
+# Could not converge after restart
+IOD_GOODING_TOO_MANY_RESTARTS=N'a pas pu convergé après le redémarrage

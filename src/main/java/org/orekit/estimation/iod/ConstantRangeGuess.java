@@ -21,6 +21,7 @@ import org.hipparchus.util.Pair;
 
 /**
  * Range guess using constant values.
+ * @author Mark Rutten
  */
 public class ConstantRangeGuess implements IodGoodingRangeGuess {
 

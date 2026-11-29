@@ -21,6 +21,7 @@ import org.hipparchus.util.Pair;
 
 /**
  * Range guess using very small values.
+ * @author Mark Rutten
  */
 public class SmallValueRangeGuess implements IodGoodingRangeGuess {
 

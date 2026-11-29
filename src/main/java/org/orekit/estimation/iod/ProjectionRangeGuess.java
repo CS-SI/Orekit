@@ -22,6 +22,7 @@ import org.hipparchus.util.Pair;
 /**
  * Range guess by projecting observers onto line-of-sight.
  * This corresponds to Gooding's first restart method.
+ * @author Mark Rutten
  */
 public class ProjectionRangeGuess implements IodGoodingRangeGuess {
 

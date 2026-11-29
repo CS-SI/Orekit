@@ -30,6 +30,7 @@ import org.hipparchus.util.Pair;
  * Reference: Gooding, R.H., A New Procedure for Orbit Determination Based
  * on Three Lines of Sight (Angles only), Technical Report 93004, April 1993
  * </p>
+ * @author Mark Rutten
  */
 public class GoodingDefaultRangeGuess implements IodGoodingRangeGuess {
 
