@@ -37,7 +37,7 @@ import org.orekit.estimation.measurements.TwoWayRangeMeasurementCreator;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.Propagator;
@@ -53,7 +53,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
     public static class Observer implements KalmanObserver {
 
         /** Residuals statistics. */
-        private StreamingStatistics stats;
+        private final StreamingStatistics stats;
 
         /** Constructor. */
         public Observer() {
@@ -125,8 +125,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and DSST propagator builder
-        final OrbitType     orbitType     = OrbitType.EQUINOCTIAL;
-        final PositionAngleType positionAngleType = PositionAngleType.MEAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
         final boolean       perfectStart  = true;
         final double        minStep       = 120.0;
         final double        maxStep       = 1200.0;
@@ -159,7 +158,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.MEAN, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -188,8 +187,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         final double[] expectedSigmasVel = {0.0, 0.0, 0.0};
         final double   sigmaVelEps       = 1e-15;
         EstimationTestUtils.checkUnscentedSemiAnalyticalKalmanFit(false, kalman, measurements,
-                                                                  refOrbit, positionAngleType,
-                                                                  expectedDeltaPos, posEps,
+                                                                  refOrbit, expectedDeltaPos, posEps,
                                                                   expectedDeltaVel, velEps,
                                                                   expectedSigmasPos, sigmaPosEps,
                                                                   expectedSigmasVel, sigmaVelEps);
@@ -213,8 +211,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.EQUINOCTIAL;
-        final PositionAngleType positionAngleType = PositionAngleType.MEAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
         final boolean       perfectStart  = true;
         final double        minStep       = 120.0;
         final double        maxStep       = 1200.0;
@@ -249,7 +246,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.MEAN, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -278,8 +275,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         final double[] expectedSigmasVel = {0.0, 0.0, 0.0};
         final double   sigmaVelEps       = 1e-15;
         EstimationTestUtils.checkUnscentedSemiAnalyticalKalmanFit(false, kalman, measurements,
-                                                                  refOrbit, positionAngleType,
-                                                                  expectedDeltaPos, posEps,
+                                                                  refOrbit, expectedDeltaPos, posEps,
                                                                   expectedDeltaVel, velEps,
                                                                   expectedSigmasPos, sigmaPosEps,
                                                                   expectedSigmasVel, sigmaVelEps);
@@ -303,8 +299,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.EQUINOCTIAL;
-        final PositionAngleType positionAngleType = PositionAngleType.MEAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
         final boolean       perfectStart  = true;
         final double        minStep       = 120.0;
         final double        maxStep       = 1200.0;
@@ -347,7 +342,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.MEAN, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -377,8 +372,7 @@ public class SemiAnalyticalUnscentedKalmanEstimatorTest {
         final double[] expectedSigmasVel = {0.0, 0.0, 0.0};
         final double   sigmaVelEps       = 1e-15;
         EstimationTestUtils.checkUnscentedSemiAnalyticalKalmanFit(false, kalman, measurements,
-                                                                  refOrbit, positionAngleType,
-                                                                  expectedDeltaPos, posEps,
+                                                                  refOrbit, expectedDeltaPos, posEps,
                                                                   expectedDeltaVel, velEps,
                                                                   expectedSigmasPos, sigmaPosEps,
                                                                   expectedSigmasVel, sigmaVelEps);

@@ -16,10 +16,6 @@
  */
 package org.orekit.propagation.semianalytical.dsst;
 
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
-
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.ArrayList;
@@ -63,6 +59,7 @@ import org.orekit.attitudes.LofOffset;
 import org.orekit.bodies.CelestialBody;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.bodies.OneAxisEllipsoid;
+import org.orekit.data.LazyLoadedDataContext;
 import org.orekit.errors.OrekitException;
 import org.orekit.forces.BoxAndSolarArraySpacecraft;
 import org.orekit.forces.ForceModel;
@@ -84,9 +81,15 @@ import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
-import org.orekit.propagation.*;
+import org.orekit.propagation.BoundedPropagator;
+import org.orekit.propagation.EphemerisGenerator;
+import org.orekit.propagation.FieldSpacecraftState;
+import org.orekit.propagation.PropagationType;
+import org.orekit.propagation.Propagator;
+import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.ToleranceProvider;
 import org.orekit.propagation.events.AltitudeDetector;
 import org.orekit.propagation.events.ApsideDetector;
 import org.orekit.propagation.events.DateDetector;
@@ -111,14 +114,17 @@ import org.orekit.propagation.semianalytical.dsst.utilities.FieldAuxiliaryElemen
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.DateComponents;
 import org.orekit.time.TimeComponents;
+import org.orekit.time.TimeInterval;
 import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 
 class DSSTPropagatorTest {
 
@@ -168,7 +174,7 @@ class DSSTPropagatorTest {
         final EquinoctialOrbit equinoctial = new EquinoctialOrbit(orbit);
 
         // create propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.e-3).getTolerances(equinoctial, OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.e-3).getTolerances(equinoctial, OrbitParamsType.EQUINOCTIAL);
         final AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(3600.0, 86400.0, tol[0], tol[1]);
         final DSSTPropagator propagator = new DSSTPropagator(integrator, PropagationType.OSCULATING);
 
@@ -280,7 +286,7 @@ class DSSTPropagatorTest {
         KeplerianOrbit orbit = new KeplerianOrbit(
                                                   600e3 + Constants.WGS84_EARTH_EQUATORIAL_RADIUS, 0, 0, 0, 0, 0,
                                                   PositionAngleType.TRUE, eci, initialDate, Constants.EIGEN5C_EARTH_MU);
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         Propagator prop = new DSSTPropagator(
                                              new DormandPrince853Integrator(0.1, 500, tol[0], tol[1]));
         prop.resetInitialState(new SpacecraftState(new CartesianOrbit(orbit)));
@@ -303,8 +309,7 @@ class DSSTPropagatorTest {
                                  OrekitMatchers.closeTo(0, 0));
         //test date
         AbsoluteDate date = endDate.shiftedBy(-0.11);
-        Assertions.assertEquals(
-                                ephemeris.propagate(date).getDate().durationFrom(date), 0, 0);
+        Assertions.assertEquals(0, ephemeris.propagate(date).getDate().durationFrom(date), 0);
     }
 
     @Test
@@ -387,7 +392,12 @@ class DSSTPropagatorTest {
 
     @Test
     void testImpulseManeuver() {
-        final Orbit initialOrbit = new KeplerianOrbit(24532000.0, 0.72, 0.3, FastMath.PI, 0.4, 2.0, PositionAngleType.MEAN, FramesFactory.getEME2000(), new AbsoluteDate(new DateComponents(2008, 06, 23), new TimeComponents(14, 18, 37), TimeScalesFactory.getUTC()), 3.986004415e14);
+        final Orbit initialOrbit = new KeplerianOrbit(24532000.0, 0.72, 0.3, FastMath.PI, 0.4, 2.0,
+                                                      PositionAngleType.MEAN, FramesFactory.getEME2000(),
+                                                      new AbsoluteDate(new DateComponents(2008, 6, 23),
+                                                                       new TimeComponents(14, 18, 37),
+                                                                       TimeScalesFactory.getUTC()),
+                                                      3.986004415e14);
         final double a = initialOrbit.getA();
         final double e = initialOrbit.getE();
         final double i = initialOrbit.getI();
@@ -407,7 +417,7 @@ class DSSTPropagatorTest {
     }
 
     @Test
-    void testPropagationWithCentralBody() throws Exception {
+    void testPropagationWithCentralBody() {
 
         // Central Body geopotential 4x4
         final UnnormalizedSphericalHarmonicsProvider provider =
@@ -456,7 +466,7 @@ class DSSTPropagatorTest {
     }
 
     @Test
-    void testPropagationWithThirdBody() throws IOException {
+    void testPropagationWithThirdBody() {
 
         // Central Body geopotential 2x0
         final UnnormalizedSphericalHarmonicsProvider provider =
@@ -514,23 +524,20 @@ class DSSTPropagatorTest {
 
     @Test
     void testTooSmallMaxDegree() {
-        Assertions.assertThrows(OrekitException.class, () -> {
-            new DSSTZonal(GravityFieldFactory.getUnnormalizedProvider(2, 0), 1, 0, 3);
-        });
+        Assertions.assertThrows(OrekitException.class,
+                                () -> new DSSTZonal(GravityFieldFactory.getUnnormalizedProvider(2, 0), 1, 0, 3));
     }
 
     @Test
     void testTooLargeMaxDegree() {
-        Assertions.assertThrows(OrekitException.class, () -> {
-            new DSSTZonal(GravityFieldFactory.getUnnormalizedProvider(2, 0), 8, 0, 8);
-        });
+        Assertions.assertThrows(OrekitException.class,
+                                () -> new DSSTZonal(GravityFieldFactory.getUnnormalizedProvider(2, 0), 8, 0, 8));
     }
 
     @Test
     void testWrongMaxPower() {
-        Assertions.assertThrows(OrekitException.class, () -> {
-            new DSSTZonal(GravityFieldFactory.getUnnormalizedProvider(8, 8), 4, 4, 4);
-        });
+        Assertions.assertThrows(OrekitException.class,
+                                () -> new DSSTZonal(GravityFieldFactory.getUnnormalizedProvider(8, 8), 4, 4, 4));
     }
 
     @Test
@@ -595,10 +602,11 @@ class DSSTPropagatorTest {
                                 2.e-3);
         //Assertions.assertEquals(((DSSTAtmosphericDrag)drag).getCd(), cd, 1e-9);
         //Assertions.assertEquals(((DSSTAtmosphericDrag)drag).getArea(), area, 1e-9);
-        Assertions.assertEquals(((DSSTAtmosphericDrag)drag).getAtmosphere(), atm);
+        Assertions.assertEquals(atm, ((DSSTAtmosphericDrag)drag).getAtmosphere());
 
         final double atmosphericMaxConstant = 1000000.0; //DSSTAtmosphericDrag.ATMOSPHERE_ALTITUDE_MAX
-        Assertions.assertEquals(((DSSTAtmosphericDrag)drag).getRbar(), atmosphericMaxConstant + Constants.WGS84_EARTH_EQUATORIAL_RADIUS, 1e-9);
+        Assertions.assertEquals(atmosphericMaxConstant + Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                                ((DSSTAtmosphericDrag)drag).getRbar(), 1e-9);
     }
 
     @Test
@@ -704,7 +712,7 @@ class DSSTPropagatorTest {
                                          new AbsoluteDate(2003, 5, 6, TimeScalesFactory.getUTC()),
                                          nshp.getMu());
         double period = orbit.getKeplerianPeriod();
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeIntegrator integrator =
                         new DormandPrince853Integrator(period / 100, period * 100, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(10 * period);
@@ -757,7 +765,7 @@ class DSSTPropagatorTest {
                                          new AbsoluteDate(2003, 5, 6, TimeScalesFactory.getUTC()),
                                          nshp.getMu());
         double period = orbit.getKeplerianPeriod();
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeIntegrator integrator =
                         new DormandPrince853Integrator(period / 100, period * 100, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(10 * period);
@@ -819,7 +827,7 @@ class DSSTPropagatorTest {
         // build integrator
         final double minStep = initialState.getOrbit().getKeplerianPeriod() * 0.1;
         final double maxStep = initialState.getOrbit().getKeplerianPeriod() * 10.0;
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.e-1).getTolerances(initialState.getOrbit(), OrbitType.CARTESIAN);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.e-1).getTolerances(initialState.getOrbit(), OrbitParamsType.CARTESIAN);
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]);
 
         // build the propagator for the propagation of the mean elements
@@ -904,7 +912,7 @@ class DSSTPropagatorTest {
                                          new AbsoluteDate(2003, 5, 6, TimeScalesFactory.getUTC()),
                                          nshp.getMu());
         double period = orbit.getKeplerianPeriod();
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeIntegrator integrator =
                         new DormandPrince853Integrator(period / 100, period * 100, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(10 * period);
@@ -1075,7 +1083,7 @@ class DSSTPropagatorTest {
         forceModels.add(new DSSTTesseral(itrf, Constants.WGS84_EARTH_ANGULAR_VELOCITY, provider));
 
         // Set up DSST propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         final ODEIntegrator integrator = new DormandPrince54Integrator(60.0, 3600.0, tol[0], tol[1]);
         final DSSTPropagator propagator = new DSSTPropagator(integrator, PropagationType.OSCULATING);
         for (DSSTForceModel force : forceModels) {
@@ -1090,7 +1098,7 @@ class DSSTPropagatorTest {
         Assertions.assertDoesNotThrow(() -> propagator.propagate(state.getDate().shiftedBy(3600)));
     }
 
-    public class ApsideHandlerWithResetState implements EventHandler {
+    public static class ApsideHandlerWithResetState implements EventHandler {
         @Override
         public Action eventOccurred(SpacecraftState s, EventDetector detector, boolean increasing) {
             return Action.RESET_STATE;
@@ -1122,7 +1130,7 @@ class DSSTPropagatorTest {
         forceModels.add(new DSSTThirdBody(CelestialBodyFactory.getSun(), provider.getMu()));
 
         // Set up DSST propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         final ODEIntegrator integrator = new DormandPrince54Integrator(60.0, 3600.0, tol[0], tol[1]);
         final DSSTPropagator propagator = new DSSTPropagator(integrator, PropagationType.OSCULATING);
         for (DSSTForceModel force : forceModels) {
@@ -1137,7 +1145,7 @@ class DSSTPropagatorTest {
         final SpacecraftState finalState = propagator.propagate(state.getDate().shiftedBy(86400.0));
 
         // Verify is the propagation is correctly performed
-        Assertions.assertEquals(finalState.getOrbit().getMu(), 3.986004415E14, Double.MIN_VALUE);
+        Assertions.assertEquals(3.986004415E14, finalState.getOrbit().getMu(), Double.MIN_VALUE);
     }
 
     @Test
@@ -1219,7 +1227,7 @@ class DSSTPropagatorTest {
         final SpacecraftState initialState = new SpacecraftState(orbit);
         final double minStep = initialState.getOrbit().getKeplerianPeriod();
         final double maxStep = 100. * minStep;
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(initialState.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(initialState.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]);
         final DSSTPropagator propagator = new DSSTPropagator(integrator, PropagationType.OSCULATING);
         propagator.setInitialState(initialState, PropagationType.MEAN);
@@ -1320,7 +1328,7 @@ class DSSTPropagatorTest {
                 a, e, 1, 0, 0, 0,
                 PositionAngleType.MEAN, eci, epoch, mu));
         final SpacecraftState initialState = new SpacecraftState(orbit);
-        final double[][] tols = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        final double[][] tols = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         ODEIntegrator integrator = new DormandPrince853Integrator(
                 100 * 60,
                 Constants.JULIAN_DAY,
@@ -1364,7 +1372,7 @@ class DSSTPropagatorTest {
         RealMatrix stmParameters = harvester.getParametersJacobian(state);
 
         // verify - mean no selected parameter
-        MatcherAssert.assertThat(harvester.getOrbitType(), is(OrbitType.EQUINOCTIAL));
+        MatcherAssert.assertThat(harvester.getOrbitParamsType(), is(OrbitParamsType.EQUINOCTIAL));
         MatcherAssert.assertThat(
                 harvester.getPositionAngleType(),
                 is(PositionAngleType.MEAN));
@@ -1387,7 +1395,7 @@ class DSSTPropagatorTest {
         stmParameters = harvester.getParametersJacobian(state);
 
         // verify - mean with parameter
-        MatcherAssert.assertThat(harvester.getOrbitType(), is(OrbitType.EQUINOCTIAL));
+        MatcherAssert.assertThat(harvester.getOrbitParamsType(), is(OrbitParamsType.EQUINOCTIAL));
         MatcherAssert.assertThat(
                 harvester.getPositionAngleType(),
                 is(PositionAngleType.MEAN));
@@ -1415,15 +1423,14 @@ class DSSTPropagatorTest {
         stmParameters = harvester.getParametersJacobian(state);
 
         // verify - mean with two parameters
-        MatcherAssert.assertThat(harvester.getOrbitType(), is(OrbitType.EQUINOCTIAL));
+        MatcherAssert.assertThat(harvester.getOrbitParamsType(), is(OrbitParamsType.EQUINOCTIAL));
         MatcherAssert.assertThat(
                 harvester.getPositionAngleType(),
                 is(PositionAngleType.MEAN));
         MatcherAssert.assertThat(stm,
                 OrekitMatchers.matrixCloseTo(expectedStm, twoParameterAbsTol));
-        // "Spancentral" seems like an odd name, but that's what the code uses.
         MatcherAssert.assertThat(harvester.getJacobiansColumnsNames(),
-                contains("MDot", "Spancentral attraction coefficient0"));
+                contains("MDot", "central attraction coefficient"));
         MatcherAssert.assertThat(stmParameters.getColumn(0), stmMdotMatcherClose);
         MatcherAssert.assertThat(stmParameters.getColumn(1), stmMuMatcherClose);
         MatcherAssert.assertThat(stmParameters.getColumnDimension(), is(2));
@@ -1445,7 +1452,7 @@ class DSSTPropagatorTest {
         stmParameters = harvester.getParametersJacobian(state);
 
         // verify - osculating no selected parameter
-        MatcherAssert.assertThat(harvester.getOrbitType(), is(OrbitType.EQUINOCTIAL));
+        MatcherAssert.assertThat(harvester.getOrbitParamsType(), is(OrbitParamsType.EQUINOCTIAL));
         MatcherAssert.assertThat(harvester.getPositionAngleType(), is(PositionAngleType.MEAN));
         MatcherAssert.assertThat(stmParameters, nullValue());
         MatcherAssert.assertThat(stm,
@@ -1470,7 +1477,7 @@ class DSSTPropagatorTest {
         stmParameters = harvester.getParametersJacobian(state);
 
         // verify - osculating with parameter
-        MatcherAssert.assertThat(harvester.getOrbitType(), is(OrbitType.EQUINOCTIAL));
+        MatcherAssert.assertThat(harvester.getOrbitParamsType(), is(OrbitParamsType.EQUINOCTIAL));
         MatcherAssert.assertThat(harvester.getPositionAngleType(), is(PositionAngleType.MEAN));
         MatcherAssert.assertThat(stm,
                 OrekitMatchers.matrixCloseTo(expectedStm, osculatingAbsTol));
@@ -1500,15 +1507,14 @@ class DSSTPropagatorTest {
         stmParameters = harvester.getParametersJacobian(state);
 
         // verify - osculating with two parameters
-        MatcherAssert.assertThat(harvester.getOrbitType(), is(OrbitType.EQUINOCTIAL));
+        MatcherAssert.assertThat(harvester.getOrbitParamsType(), is(OrbitParamsType.EQUINOCTIAL));
         MatcherAssert.assertThat(
                 harvester.getPositionAngleType(),
                 is(PositionAngleType.MEAN));
         MatcherAssert.assertThat(stm,
                 OrekitMatchers.matrixCloseTo(expectedStm, twoParameterAbsTol));
-        // "Spancentral" seems like an odd name, but that's what the code uses.
         MatcherAssert.assertThat(harvester.getJacobiansColumnsNames(),
-                contains("MDot", "Spancentral attraction coefficient0"));
+                contains("MDot", "central attraction coefficient"));
         MatcherAssert.assertThat(stmParameters.getColumn(0), stmMdotMatcherClose);
         MatcherAssert.assertThat(stmParameters.getColumn(1), stmMuMatcherClose);
         MatcherAssert.assertThat(stmParameters.getColumnDimension(), is(2));
@@ -1519,15 +1525,9 @@ class DSSTPropagatorTest {
     private static class MDot implements DSSTForceModel {
 
         /** Mean Anomaly Rate */
-        private final ParameterDriver mDot = new ParameterDriver(
-                "MDot",
-                // this seems to be needed to ensure the name is "MDot"
-                new TimeSpanMap<>("MDot"),
-                new TimeSpanMap<>(0.0),
-                0,
-                1,
-                Double.NEGATIVE_INFINITY,
-                Double.POSITIVE_INFINITY);
+        private final ParameterDriver mDot =
+            new ParameterDriver("MDot", 0, 1,
+                                Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
 
         @Override
         public List<ParameterDriver> getParametersDrivers() {
@@ -1596,7 +1596,7 @@ class DSSTPropagatorTest {
 
     private SpacecraftState getGEOState() throws IllegalArgumentException, OrekitException {
         // No shadow at this date
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 05, 21), new TimeComponents(1, 0, 0.),
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 5, 21), new TimeComponents(1, 0, 0.),
                                                        TimeScalesFactory.getUTC());
         final Orbit orbit = new EquinoctialOrbit(42164000,
                                                  10e-3,
@@ -1614,7 +1614,7 @@ class DSSTPropagatorTest {
         final Vector3D position = new Vector3D(-6142438.668, 3492467.560, -25767.25680);
         final Vector3D velocity = new Vector3D(505.8479685, 942.7809215, 7435.922231);
         // Spring equinoxe 21st mars 2003 1h00m
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 03, 21), new TimeComponents(1, 0, 0.), TimeScalesFactory.getUTC());
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 3, 21), new TimeComponents(1, 0, 0.), TimeScalesFactory.getUTC());
         return new SpacecraftState(new EquinoctialOrbit(new PVCoordinates(position, velocity),
                                                         FramesFactory.getEME2000(),
                                                         initDate,
@@ -1625,7 +1625,7 @@ class DSSTPropagatorTest {
         initialState.getDate();
         final double minStep = initialState.getOrbit().getKeplerianPeriod();
         final double maxStep = 100. * minStep;
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(initialState.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(initialState.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]);
         dsstProp = new DSSTPropagator(integrator);
         dsstProp.setInitialState(initialState, PropagationType.MEAN);
@@ -1654,7 +1654,7 @@ class DSSTPropagatorTest {
     }
 
     /** This class is based on the example given by Orekit user kris06 in https://gitlab.orekit.org/orekit/orekit/-/issues/670. */
-    private class DSSTForce extends AbstractGaussianContribution {
+    private static class DSSTForce extends AbstractGaussianContribution {
 
         DSSTForce(ForceModel contribution, double mu) {
             super("DSST mock -", 6.0e-10, contribution, mu);
@@ -1689,7 +1689,7 @@ class DSSTPropagatorTest {
     }
 
     /** This class is based on the example given by Orekit user kris06 in https://gitlab.orekit.org/orekit/orekit/-/issues/670. */
-    private class NumericalForce implements ForceModel {
+    private static class NumericalForce implements ForceModel {
 
         private boolean initialized;
         private boolean accComputed;
@@ -1736,12 +1736,6 @@ class DSSTPropagatorTest {
             return Stream.empty();
         }
 
-
-        @Override
-        public List<ParameterDriver> getParametersDrivers() {
-            return Collections.emptyList();
-        }
-
     }
 
     @BeforeEach
@@ -1759,7 +1753,7 @@ class DSSTPropagatorTest {
         final Vector3D position = new Vector3D(-6142438.668, 3492467.560, -25767.25680);
         final Vector3D velocity = new Vector3D(505.8479685, 942.7809215, 7435.922231);
         // Spring equinoxe 21st mars 2003 1h00m
-        final AbsoluteDate initialDate = new AbsoluteDate(new DateComponents(2003, 03, 21), new TimeComponents(1, 0, 0.), TimeScalesFactory.getUTC());
+        final AbsoluteDate initialDate = new AbsoluteDate(new DateComponents(2003, 3, 21), new TimeComponents(1, 0, 0.), TimeScalesFactory.getUTC());
         final CartesianOrbit osculatingOrbit = new CartesianOrbit(new PVCoordinates(position, velocity), FramesFactory.getTOD(IERSConventions.IERS_1996, false),
                                                                   initialDate, Constants.WGS84_EARTH_MU);
         // Adaptive step integrator
@@ -1767,11 +1761,11 @@ class DSSTPropagatorTest {
         double minStep = 0.001;
         double maxstep = 1000.0;
         double positionTolerance = 10.0;
-        OrbitType propagationType = OrbitType.EQUINOCTIAL;
+        OrbitParamsType propagationType = OrbitParamsType.EQUINOCTIAL;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(positionTolerance).getTolerances(osculatingOrbit, propagationType);
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(minStep, maxstep, tolerances[0], tolerances[1]);
         NumericalPropagator propagator = new NumericalPropagator(integrator);
-        propagator.setOrbitType(propagationType);
+        propagator.setOrbitParamsType(propagationType);
 
         NormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getNormalizedProvider(5, 5);
         ForceModel holmesFeatherstone = new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true), provider);
@@ -1798,6 +1792,37 @@ class DSSTPropagatorTest {
         propagator.propagate(initialState.getDate().shiftedBy(timeOfFlight));
         // THEN
         Assertions.assertEquals(1, countAndContinue.getCount());
+    }
+
+    @Test
+    public void testIssue1957() {
+        // GIVEN
+        final LazyLoadedDataContext dataContext = new LazyLoadedDataContext();
+        final UnnormalizedSphericalHarmonicsProvider provider =
+                dataContext.getGravityFields().getUnnormalizedProvider(2, 2);
+        final AbsoluteDate start = new AbsoluteDate(2020, 1, 1, 0, 0, 0.0,
+                dataContext.getTimeScales().getUTC());
+        final Frame frame = dataContext.getFrames().getEME2000();
+        final CircularOrbit initialOrbit = new CircularOrbit(7000.0e3, 0.0, 0.001,
+                FastMath.toRadians(97.0), 0.0, 0.0, PositionAngleType.MEAN,
+                frame, start, provider.getMu());
+
+        // WHEN
+        final DSSTPropagator dsst = new DSSTPropagator(
+                new ClassicalRungeKuttaIntegrator(60.0),
+                PropagationType.OSCULATING,
+                Propagator.getDefaultLaw(dataContext.getFrames()));
+        dsst.addForceModel(new DSSTZonal(dataContext.getFrames().getGTOD(true), provider));
+        dsst.setInitialState(new SpacecraftState(initialOrbit));
+        dsst.addEventDetector(new DateDetector(start.shiftedBy(10.0))
+                .withHandler((s, detector, increasing) -> Action.RESET_STATE));
+
+        final SpacecraftState beforeReset = dsst.propagate(start.shiftedBy(9.99));
+        final SpacecraftState afterReset  = dsst.propagate(start.shiftedBy(10.01));
+
+        // THEN
+        // Less than 1cm difference in SMA after the fix. Before it was about 10km
+        Assertions.assertEquals(beforeReset.getOrbit().getA(), afterReset.getOrbit().getA(), 0.01);
     }
 
     private static class TestAttitudeProvider implements AttitudeProviderModifier {

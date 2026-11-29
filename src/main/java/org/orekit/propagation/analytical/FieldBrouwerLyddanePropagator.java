@@ -35,7 +35,7 @@ import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvide
 import org.orekit.orbits.FieldKeplerianAnomalyUtility;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
@@ -44,10 +44,10 @@ import org.orekit.propagation.conversion.osc2mean.BrouwerLyddaneTheory;
 import org.orekit.propagation.conversion.osc2mean.FixedPointConverter;
 import org.orekit.propagation.conversion.osc2mean.MeanTheory;
 import org.orekit.propagation.conversion.osc2mean.OsculatingToMeanConverter;
-import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.FieldTimeSpanMap;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** This class propagates a {@link org.orekit.propagation.FieldSpacecraftState}
  *  using the analytical Brouwer-Lyddane model (from J2 to J5 zonal harmonics).
@@ -62,31 +62,29 @@ import org.orekit.utils.ParameterDriver;
  * atmospheric drag can be significant. Warren Phipps' 1992 thesis considered the atmospheric
  * drag by time derivatives of the <i>mean</i> mean anomaly using the catch-all coefficient
  * {@link #M2Driver}.
- *
+ * <p>
  * Usually, M2 is adjusted during an orbit determination process and it represents the
  * combination of all unmodeled secular along-track effects (i.e. not just the atmospheric drag).
  * The behavior of M2 is close to the {@link FieldTLE#getBStar()} parameter for the TLE.
- *
+ * </p>
+ * <p>
  * If the value of M2 is equal to {@link BrouwerLyddanePropagator#M2 0.0}, the along-track secular
  * effects are not considered in the dynamical model. Typical values for M2 are not known.
  * It depends on the orbit type. However, the value of M2 must be very small (e.g. between 1.0e-14 and 1.0e-15).
  * The unit of M2 is rad/s².
- *
+ * </p>
+ * <p>
  * The along-track effects, represented by the secular rates of the mean semi-major axis
  * and eccentricity, are computed following Eq. 2.38, 2.41, and 2.45 of Warren Phipps' thesis.
- *
+ * </p>
  * @see "Brouwer, Dirk. Solution of the problem of artificial satellite theory without drag.
  *       YALE UNIV NEW HAVEN CT NEW HAVEN United States, 1959."
- *
  * @see "Lyddane, R. H. Small eccentricities or inclinations in the Brouwer theory of the
  *       artificial satellite. The Astronomical Journal 68 (1963): 555."
- *
  * @see "Phipps Jr, Warren E. Parallelization of the Navy Space Surveillance Center
  *       (NAVSPASUR) Satellite Model. NAVAL POSTGRADUATE SCHOOL MONTEREY CA, 1992."
- *
  * @see "Solomon, Daniel, THE NAVSPASUR Satellite Motion Model,
  *       Naval Research Laboratory, August 8, 1991."
- *
  * @author Melina Vanel
  * @author Bryan Cazabonne
  * @author Pascal Parraud
@@ -582,8 +580,8 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
 
         // initialize M2 driver
         this.M2Driver = new ParameterDriver(BrouwerLyddanePropagator.M2_NAME, m2Value, SCALE,
-                                            Double.NEGATIVE_INFINITY,
-                                            Double.POSITIVE_INFINITY);
+                                            Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
+                                            TimeInterval.UNLIMITED);
 
         // compute mean parameters if needed
         resetInitialState(new FieldSpacecraftState<>(initialOrbit,
@@ -751,7 +749,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
         // Set BL as the mean theory for converting
         final MeanTheory theory = new BrouwerLyddaneTheory(referenceRadius, mu, c20, c30, c40, c50, m2Value);
         converter.setMeanTheory(theory);
-        return (FieldKeplerianOrbit<T>) OrbitType.KEPLERIAN.convertType(converter.convertToMean(osculating));
+        return (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(osculating));
     }
 
     /** {@inheritDoc}
@@ -802,13 +800,13 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
                                   final PropagationType stateType,
                                   final OsculatingToMeanConverter converter) {
         super.resetInitialState(state);
-        FieldKeplerianOrbit<T> keplerian = (FieldKeplerianOrbit<T>) OrbitType.KEPLERIAN.convertType(state.getOrbit());
+        FieldKeplerianOrbit<T> keplerian = (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(state.getOrbit());
         if (stateType == PropagationType.OSCULATING) {
             final MeanTheory theory = new BrouwerLyddaneTheory(referenceRadius, mu.getReal(),
                                                                ck0[2], ck0[3], ck0[4], ck0[5],
                                                                getM2());
             converter.setMeanTheory(theory);
-            keplerian = (FieldKeplerianOrbit<T>) OrbitType.KEPLERIAN.convertType(converter.convertToMean(keplerian));
+            keplerian = (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(keplerian));
         }
         this.initialModel = new FieldBLModel<>(keplerian, state.getMass(), referenceRadius, mu, ck0);
         this.models = new FieldTimeSpanMap<>(initialModel, state.getMass().getField());
@@ -855,7 +853,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
                                                            ck0[2], ck0[3], ck0[4], ck0[5],
                                                            getM2());
         converter.setMeanTheory(theory);
-        final FieldKeplerianOrbit<T> mean = (FieldKeplerianOrbit<T>) OrbitType.KEPLERIAN.convertType(converter.convertToMean(state.getOrbit()));
+        final FieldKeplerianOrbit<T> mean = (FieldKeplerianOrbit<T>) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(state.getOrbit()));
         final FieldBLModel<T> newModel = new FieldBLModel<>(mean, state.getMass(), referenceRadius, mu, ck0);
         if (forward) {
             models.addValidAfter(newModel, state.getDate(), false);
@@ -878,15 +876,6 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
      */
     public double getM2() {
         return M2Driver.getValue();
-    }
-
-    /**
-     * Get the value of the M2 drag parameter.
-     * @param date date at which the model parameters want to be known
-     * @return the value of the M2 drag parameter
-     */
-    public double getM2(final AbsoluteDate date) {
-        return M2Driver.getValue(date);
     }
 
     /** Local class for Brouwer-Lyddane model. */
@@ -917,7 +906,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
 
         /** Secular correction for mean anomaly l: &delta;<sub>s</sub>l. */
         private final T dsl;
-        /** Secular correction for perigee argument g: &delta;<sub>s</sub>g. */
+        /** Secular correction for periapsis argument g: &delta;<sub>s</sub>g. */
         private final T dsg;
         /** Secular correction for raan h: &delta;<sub>s</sub>h. */
         private final T dsh;
@@ -1037,7 +1026,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
                                 multiply(ci2.multiply(35.0).subtract(30.0).multiply(ci2).add(3.));
             dsl = dsl1.multiply(dsl2).add(dsl3);
 
-            // perigee argument
+            // periapsis argument
             final T dsg1  = yp2.multiply(1.5).multiply(ci2X5M1);
             final T dsg2a = n.multiply(25.).add(24.).multiply(n).add(-35.);
             final T dsg2b = n.multiply(126.).add(192.).multiply(n).negate().add(90.);
@@ -1234,8 +1223,8 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
             final FieldUnivariateDerivative1<T> tmp = dtM2.multiply(eRate).add(mean.getE());
             final FieldUnivariateDerivative1<T> epp = FastMath.max(FastMath.min(tmp, MAX_ECC), 0.);
 
-            // mean argument of perigee
-            final T gp0 = MathUtils.normalizeAngle(mean.getPerigeeArgument().add(dsg.multiply(not.getValue())), zero);
+            // mean argument of periapsis
+            final T gp0 = MathUtils.normalizeAngle(mean.getPeriapsisArgument().add(dsg.multiply(not.getValue())), zero);
             final T gp1 = dsg.multiply(n0);
             final FieldUnivariateDerivative1<T> gpp = new FieldUnivariateDerivative1<>(gp0, gp1);
 
@@ -1434,7 +1423,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
             final FieldUnivariateDerivative1<T> h = FastMath.atan2(di.multiply(shpp).add(dh.multiply(chpp)),
                                                                    di.multiply(chpp).subtract(dh.multiply(shpp)));
 
-            // Argument of perigee
+            // Argument of periapsis
             final FieldUnivariateDerivative1<T> g = z.subtract(l).subtract(h);
 
             // Return a Keplerian orbit

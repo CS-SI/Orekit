@@ -99,6 +99,9 @@ public enum OrekitMessages implements Localizable {
     /** NO_EARTH_ORIENTATION_PARAMETERS_LOADED. */
     NO_EARTH_ORIENTATION_PARAMETERS_LOADED("no Earth Orientation Parameters loaded"),
 
+    /** INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS. */
+    INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS("cannot combine Earth Orientation Parameters at different dates ({0} and {1})"),
+
     /** MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES. */
     MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES("missing Earth Orientation Parameters between {0} and {1}"),
 
@@ -219,6 +222,9 @@ public enum OrekitMessages implements Localizable {
     /** TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL. */
     TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL("too large eccentricity for propagation model: e = {0}"),
 
+    /** TOO_LARGE_ECCENTRICITY_FOR_TEARDROP_MOTION. */
+    TOO_LARGE_ECCENTRICITY_FOR_TEARDROP_MOTION("too large eccentricity for teardrop motion: e > 1e-4"),
+
     /** NO_SOLAR_ACTIVITY_AT_DATE. */
     NO_SOLAR_ACTIVITY_AT_DATE("no solar activity available at {0}, data available only in range [{1}, {2}]"),
 
@@ -317,12 +323,6 @@ public enum OrekitMessages implements Localizable {
 
     /** UNSUPPORTED_PARAMETER_NAME. */
     UNSUPPORTED_PARAMETER_NAME("unsupported parameter name {0}, supported names: {1}"),
-
-    /** PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES. */
-    PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES("{0} parameter contains several span in its value TimeSpanMap, the {1} method must be called"),
-
-    /** PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET. */
-    PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET("setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed"),
 
     /** TOO_SMALL_SCALE_FOR_PARAMETER. */
     TOO_SMALL_SCALE_FOR_PARAMETER("scale factor for parameter {0} is too small: {1}"),
@@ -440,6 +440,9 @@ public enum OrekitMessages implements Localizable {
 
     /** CCSDS_MISSING_SENSOR_INDEX. */
     CCSDS_MISSING_SENSOR_INDEX("missing sensor index {0}"),
+
+    /** CCSDS_MISSING_SENSOR_INDEX. */
+    CCSDS_MISSING_OPTIONAL_VALUE("cannot use optional CCSDS value because not present in file"),
 
     /** IIRV_MISSING_LINEBREAK_IN_FILE. */
     IIRV_MISSING_LINEBREAK_IN_FILE("line break(s) missing after vector number {0} in {1}"),
@@ -616,6 +619,9 @@ public enum OrekitMessages implements Localizable {
     /** NOT_ENOUGH_PROPAGATORS. */
     NOT_ENOUGH_PROPAGATORS("Creating an aggregate propagator requires at least one constituent propagator, but none were provided."),
 
+    /** BOTH_NULL_AND_NON_NULL_ATTITUDE_PROVIDERS. */
+    BOTH_NULL_AND_NON_NULL_ATTITUDE_PROVIDERS("aggregate propagator requires either all null or all non-null attitude providers"),
+
     /** NOT_ENOUGH_ATTITUDE_PROVIDERS. */
     NOT_ENOUGH_ATTITUDE_PROVIDERS("Creating an aggregate attitude provider requires at least one constituent attitude provider, but none were provided."),
 
@@ -784,8 +790,11 @@ public enum OrekitMessages implements Localizable {
     /** INVALID_PARAMETER_RANGE. */
     INVALID_PARAMETER_RANGE("invalid parameter {0}: {1} not in range [{2}, {3}]"),
 
-    /** PARAMETER_NOT_SET. */
-    PARAMETER_NOT_SET("The parameter {0} should not be null in {1}"),
+    /** NO_REFERENCE_VALUES_SET. */
+    NO_REFERENCE_VALUES_SET("no reference values have been set"),
+
+    /** MISSING_REFERENCE_VALUE. */
+    MISSING_REFERENCE_VALUE("missing reference value from {0} to {1}"),
 
     /** FUNCTION_NOT_IMPLEMENTED. */
     FUNCTION_NOT_IMPLEMENTED("{0} is not implemented"),
@@ -976,6 +985,9 @@ public enum OrekitMessages implements Localizable {
     /** PROPAGATOR_BUILDER_NOT_CLONEABLE. */
     PROPAGATOR_BUILDER_NOT_CLONEABLE("Propagator builder cannot be cloned"),
 
+    /** ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE. */
+    ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE("orbital parameter factory cannot be cloned"),
+
     /** WRONG_PROCESS_COVARIANCE_DIMENSION. */
     WRONG_PROCESS_COVARIANCE_DIMENSION("Process covariance expecting dimension {0}, got {1}"),
 
@@ -1011,6 +1023,11 @@ public enum OrekitMessages implements Localizable {
 
     /** INVALID_FORMAT. */
     INVALID_FORMAT("invalid format: width = {0}, precision = {1}"),
+
+    /** WIDTH_EXCEEDED.
+     * @since 14.0
+     */
+    WIDTH_EXCEEDED("width exceeded: value {0} cannot fit in a field {1} characters wide"),
 
     /** OUTPUT_ALREADY_CLOSED. */
     OUTPUT_ALREADY_CLOSED("output {0} has already been closed"),
@@ -1134,6 +1151,21 @@ public enum OrekitMessages implements Localizable {
 
     /** DAF_TOO_LONG_FILEDESCRIPTION_STRING. */
     DAF_TOO_LONG_FILEDESCRIPTION_STRING("File description string is {0} characters long but should be at most 60 characters"),
+
+    /** MISSING_ORBEX_UNIT. */
+    MISSING_ORBEX_UNIT("missing unit for {0} record (line {1} of file {2})"),
+
+    /** INCOMPLETE_ORBEX_DATA. */
+    INCOMPLETE_ORBEX_DATA("expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})"),
+
+    /** ORBEX_WRONG_COLUMNS. */
+    ORBEX_WRONG_COLUMNS("wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record"),
+
+    /** DUPLICATED_SATELLITE. */
+    DUPLICATED_SATELLITE("duplicated satellite {0} (line {1}, file {2})"),
+
+    /** INVALID_INDEX. */
+    INVALID_INDEX("out of range index: {0} is not in [{1}, {2}]"),
 
     /** IOD_GOODING_ITERATION_LIMIT_EXCEEDED. */
     IOD_GOODING_ITERATION_LIMIT_EXCEEDED("Maximum number of iterations {0} exceeded"),

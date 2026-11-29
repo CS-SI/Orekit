@@ -41,7 +41,7 @@ import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -74,7 +74,7 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
         final double c2 = c * c;
 
         // Sun's gravitational parameter
-        final double gm = model.getParametersDrivers().getFirst().getValue(state.getDate().toAbsoluteDate());
+        final double gm = model.getParametersDrivers().getFirst().getValue();
 
         // Coordinates of the Earth with respect to the Sun
         final FieldPVCoordinates<DerivativeStructure> pvEarth = model.getEarth().getPVCoordinates(state.getDate(), model.getSun().getInertiallyOrientedFrame());
@@ -101,7 +101,7 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
         final double c2 = Constants.SPEED_OF_LIGHT * Constants.SPEED_OF_LIGHT;
 
         // Sun's gravitational parameter
-        final double gm = model.getParametersDrivers().getFirst().getValue(state.getDate().toAbsoluteDate());
+        final double gm = model.getParametersDrivers().getFirst().getValue();
 
         // Coordinates of the Earth with respect to the Sun
         final FieldPVCoordinates<Gradient> pvEarth = model.getEarth().getPVCoordinates(state.getDate(), model.getSun().getInertiallyOrientedFrame());
@@ -119,19 +119,22 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
 
     /**
      * Check against prediction in
-     *
+     * <p>
      * "C IUFOLINI, Ignazio, MATZNER, Richard, GURZADYAN, Vahe, et al.
      * A new laser-ranged satellite for General Relativityand space geodesy:
      * III. De Sitter effect and the LARES 2 space experiment.
      * The European Physical Journal C, 2017, vol. 77, no 12, p. 819"
-     *
+     * </p>
+     * <p>
      * They predict a precession of the orbital plane at a rate of the order
      * of -19.2 milliarcsecs per year.
-     *
+     * </p>
+     * <p>
      * As this effect is very small, a propagation of several years is needed to
      * find the same value. However, it takes a lot of time to be performed.
      * As a result, we propose a propagation of 60 days for which the impact is
      * equal to -20.2 milliarcsecs per year.
+     * </p>
      */
     @Test
     void testSmallEffectOnOrbit() {
@@ -143,10 +146,10 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
                                    FastMath.toRadians(40.), PositionAngleType.MEAN,
                                    frame, date, gm
                 );
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.1).getTolerances(orbit, OrbitType.KEPLERIAN);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.1).getTolerances(orbit, OrbitParamsType.KEPLERIAN);
         AbstractIntegrator integrator = new DormandPrince853Integrator(1, 3600, tol[0], tol[1]);
         NumericalPropagator propagator = new NumericalPropagator(integrator);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         propagator.addForceModel(new DeSitterRelativity());
         propagator.setInitialState(new SpacecraftState(orbit));
 
@@ -170,7 +173,7 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
         {
 
         // initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -179,13 +182,13 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, i , omega, OMEGA,
                                          0, PositionAngleType.MEAN, FramesFactory.getEME2000(), date,
                                          Constants.EIGEN5C_EARTH_MU);
-        OrbitType integrationType = OrbitType.CARTESIAN;
+        OrbitParamsType integrationType = OrbitParamsType.CARTESIAN;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(0.01).getTolerances(orbit, integrationType);
 
         NumericalPropagator propagator =
                 new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                        tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         DeSitterRelativity relativity = new DeSitterRelativity();
         propagator.addForceModel(relativity);
         SpacecraftState state0 = new SpacecraftState(orbit);
@@ -240,7 +243,7 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
         FieldSpacecraftState<Gradient> initialState = new FieldSpacecraftState<>(FKO);
 
         SpacecraftState iSR = initialState.toSpacecraftState();
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(0.001).getTolerances(FKO.toOrbit(), type);
 
 
@@ -252,11 +255,11 @@ public class DeSitterRelativityTest extends AbstractLegacyForceModelTest {
         RIntegrator.setInitialStepSize(60);
 
         FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(integrator);
-        FNP.setOrbitType(type);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         DeSitterRelativity relativity = new DeSitterRelativity();

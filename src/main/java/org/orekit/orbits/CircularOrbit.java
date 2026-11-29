@@ -161,7 +161,24 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
                          final PositionAngleType type,
                          final Frame frame, final AbsoluteDate date, final double mu)
             throws IllegalArgumentException {
-        this(a, ex, ey, i, raan, alpha, type, type, frame, date, mu);
+        this(new CircularParameters(a, ex, ey, i, raan, alpha, type), frame, date, mu);
+    }
+
+    /** Creates a new instance without derivatives and with cached position angle same as value inputted.
+     * @param parameters circular orbital parameters
+     * @param frame the frame in which are defined the parameters
+     * (<em>must</em> be a {@link Frame#isPseudoInertial pseudo-inertial frame})
+     * @param date date of the orbital parameters
+     * @param mu central attraction coefficient (m³/s²)
+     * @exception IllegalArgumentException if eccentricity is equal to 1 or larger or
+     * if frame is not a {@link Frame#isPseudoInertial pseudo-inertial frame}
+     * @since 14.0
+     */
+    public CircularOrbit(final CircularParameters parameters,
+                         final Frame frame, final AbsoluteDate date, final double mu)
+            throws IllegalArgumentException {
+        this(parameters.a(), parameters.ex(), parameters.ey(), parameters.i(), parameters.raan(), parameters.latitudeArgument(),
+                parameters.positionAngleType(), parameters.positionAngleType(), frame, date, mu);
     }
 
     /** Creates a new instance.
@@ -249,51 +266,6 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
             throws IllegalArgumentException {
         this(a, ex, ey, i, raan, alpha, aDot, exDot, eyDot, iDot, raanDot, alphaDot, type, type,
                 frame, date, mu);
-    }
-
-    /** Creates a new instance.
-     * @param a  semi-major axis (m)
-     * @param ex e cos(ω), first component of circular eccentricity vector
-     * @param ey e sin(ω), second component of circular eccentricity vector
-     * @param i inclination (rad)
-     * @param raan right ascension of ascending node (Ω, rad)
-     * @param alpha  input latitude argument (rad)
-     * @param aDot  semi-major axis derivative (m/s)
-     * @param exDot d(e cos(ω))/dt, first component of circular eccentricity vector derivative
-     * @param eyDot d(e sin(ω))/dt, second component of circular eccentricity vector derivative
-     * @param iDot inclination  derivative(rad/s)
-     * @param raanDot right ascension of ascending node derivative (rad/s)
-     * @param alphaDot  input latitude argument derivative (rad/s)
-     * @param pvCoordinates the {@link PVCoordinates} in inertial frame
-     * @param positionAngleType type of position angle
-     * @param frame the frame in which are defined the parameters
-     * (<em>must</em> be a {@link Frame#isPseudoInertial pseudo-inertial frame})
-     * @param mu central attraction coefficient (m³/s²)
-     * @exception IllegalArgumentException if eccentricity is equal to 1 or larger or
-     * if frame is not a {@link Frame#isPseudoInertial pseudo-inertial frame}
-     */
-    private CircularOrbit(final double a, final double ex, final double ey,
-                          final double i, final double raan, final double alpha,
-                          final double aDot, final double exDot, final double eyDot,
-                          final double iDot, final double raanDot, final double alphaDot,
-                          final TimeStampedPVCoordinates pvCoordinates,
-                          final PositionAngleType positionAngleType, final Frame frame, final double mu)
-        throws IllegalArgumentException {
-        super(pvCoordinates, frame, mu);
-        this.a           =  a;
-        this.aDot        =  aDot;
-        this.ex          = ex;
-        this.exDot       = exDot;
-        this.ey          = ey;
-        this.eyDot       = eyDot;
-        this.i           = i;
-        this.iDot        = iDot;
-        this.raan        = raan;
-        this.raanDot     = raanDot;
-        this.cachedAlpha = alpha;
-        this.cachedAlphaDot = alphaDot;
-        this.cachedPositionAngleType = positionAngleType;
-        this.partialPV   = null;
     }
 
     /** Constructor from Cartesian parameters.
@@ -476,6 +448,15 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
 
     }
 
+    /**
+     * Method providing with the circular elements, using the cached type for the argument of latitude.
+     * @return circular parameters
+     * @since 14.0
+     */
+    public CircularParameters getCircularParameters() {
+        return new CircularParameters(a, ex, ey, i, raan, cachedAlpha, cachedPositionAngleType);
+    }
+
     /** {@inheritDoc} */
     @Override
     public boolean hasNonKeplerianAcceleration() {
@@ -485,8 +466,15 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getType() {
-        return OrbitType.CIRCULAR;
+    public OrbitParamsType getType() {
+        return OrbitParamsType.CIRCULAR;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public AbstractOrbitFactory<CircularOrbit> factory(final PositionAngleType positionAngleType,
+                                                       final double positionScale) {
+        return new CircularOrbitFactory(this, positionScale, positionAngleType);
     }
 
     /** {@inheritDoc} */
@@ -618,11 +606,7 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
      * @return v + ω true latitude argument (rad)
      */
     public double getAlphaV() {
-        return switch (cachedPositionAngleType) {
-            case TRUE -> cachedAlpha;
-            case ECCENTRIC -> CircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, cachedAlpha);
-            case MEAN -> CircularLatitudeArgumentUtility.meanToTrue(ex, ey, cachedAlpha);
-        };
+        return getAlpha(PositionAngleType.TRUE);
     }
 
     /** Get the true latitude argument derivative.
@@ -662,11 +646,7 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
      * @return E + ω eccentric latitude argument (rad)
      */
     public double getAlphaE() {
-        return switch (cachedPositionAngleType) {
-            case TRUE -> CircularLatitudeArgumentUtility.trueToEccentric(ex, ey, cachedAlpha);
-            case ECCENTRIC -> cachedAlpha;
-            case MEAN -> CircularLatitudeArgumentUtility.meanToEccentric(ex, ey, cachedAlpha);
-        };
+        return getAlpha(PositionAngleType.ECCENTRIC);
     }
 
     /** Get the eccentric latitude argument derivative.
@@ -706,11 +686,7 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
      * @return M + ω mean latitude argument (rad)
      */
     public double getAlphaM() {
-        return switch (cachedPositionAngleType) {
-            case TRUE -> CircularLatitudeArgumentUtility.trueToMean(ex, ey, cachedAlpha);
-            case MEAN -> cachedAlpha;
-            case ECCENTRIC -> CircularLatitudeArgumentUtility.eccentricToMean(ex, ey, cachedAlpha);
-        };
+        return getAlpha(PositionAngleType.MEAN);
     }
 
     /** Get the mean latitude argument derivative.
@@ -751,9 +727,7 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
      * @return latitude argument (rad)
      */
     public double getAlpha(final PositionAngleType type) {
-        return (type == PositionAngleType.MEAN) ? getAlphaM() :
-                                              ((type == PositionAngleType.ECCENTRIC) ? getAlphaE() :
-                                                                                   getAlphaV());
+        return getCircularParameters().withPositionAngleType(type).latitudeArgument();
     }
 
     /** Get the latitude argument derivative.
@@ -765,9 +739,11 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
      * @since 9.0
      */
     public double getAlphaDot(final PositionAngleType type) {
-        return (type == PositionAngleType.MEAN) ? getAlphaMDot() :
-                                              ((type == PositionAngleType.ECCENTRIC) ? getAlphaEDot() :
-                                                                                   getAlphaVDot());
+        return switch (type) {
+            case TRUE -> getAlphaVDot();
+            case MEAN -> getAlphaMDot();
+            case ECCENTRIC -> getAlphaEDot();
+        };
     }
 
     /** {@inheritDoc} */
@@ -1059,6 +1035,10 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
     /** {@inheritDoc} */
     @Override
     public CircularOrbit shiftedBy(final TimeOffset dt) {
+        if (dt.isZero()) {  // for performance
+            return new CircularOrbit(a, ex, ey, i, raan, cachedAlpha, aDot, exDot, eyDot, iDot, raanDot, cachedAlphaDot,
+                    cachedPositionAngleType, getFrame(), getDate(), getMu());
+        }
 
         final double dtS = dt.toDouble();
 
@@ -1068,8 +1048,8 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
                                                                  PositionAngleType.MEAN, cachedPositionAngleType,
                                                                  getFrame(), getDate().shiftedBy(dt), getMu());
 
-        if (dtS != 0. && hasNonKeplerianRates()) {
-            final PVCoordinates pvCoordinates = shiftNonKeplerian(keplerianShifted.getPVCoordinates(), dtS);
+        if (hasNonKeplerianRates()) {
+            final PVCoordinates pvCoordinates = shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dtS);
 
             // build a new orbit, taking non-Keplerian acceleration into account
             return new CircularOrbit(new TimeStampedPVCoordinates(keplerianShifted.getDate(), pvCoordinates),
@@ -1080,6 +1060,13 @@ public class CircularOrbit extends Orbit implements PositionAngleBased<CircularO
             return keplerianShifted;
         }
 
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected CircularOrbit keplerianShiftedBy(final double dt) {
+        return new CircularOrbit(a, ex, ey, i, raan, getAlphaM() + dt * getKeplerianMeanMotion(),
+                PositionAngleType.MEAN, getFrame(), getDate().shiftedBy(dt), getMu());
     }
 
     /** {@inheritDoc} */

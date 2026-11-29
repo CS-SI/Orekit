@@ -21,10 +21,12 @@ import java.util.List;
 
 import org.hipparchus.optim.nonlinear.vector.leastsquares.GaussNewtonOptimizer;
 import org.hipparchus.optim.nonlinear.vector.leastsquares.LeastSquaresOptimizer;
+import org.hipparchus.optim.nonlinear.vector.leastsquares.LeastSquaresProblem.Evaluation;
 import org.hipparchus.util.Binary64Field;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.orekit.Utils;
 import org.orekit.data.DataContext;
 import org.orekit.errors.OrekitException;
@@ -34,7 +36,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.analytical.BrouwerLyddanePropagator;
 import org.orekit.propagation.analytical.tle.FieldTLE;
@@ -54,6 +56,23 @@ class OsculatingToMeanConverterTest {
     private Binary64Field field;
 
     private boolean doPrint;
+
+    private boolean verbose = false;
+
+    public void setVerbose(boolean verbose) {
+        this.verbose = verbose;
+    }
+
+    private static class VerboseObserver implements LeastSquaresConverterObserver{
+        @Override
+        public void evaluationPerformed(int iterationsCount, int evaluationCounts, Orbit currentMeanOrbit, Evaluation evaluation) {
+            System.out.println("RMS: " + evaluation.getRMS());
+            System.out.println("Iterations Counts: " + iterationsCount);
+            System.out.println("Evaluation Counts: " + evaluationCounts);
+            System.out.println("Current Mean Orbit PV Coordinates: " + currentMeanOrbit.getPVCoordinates());
+            System.out.println("Current Mean Orbit Date: " + currentMeanOrbit.getDate());
+        }
+    }
 
     @BeforeEach
     void setUp() {
@@ -115,7 +134,7 @@ class OsculatingToMeanConverterTest {
         final TLETheory fieldTheory = new TLETheory(new FieldTLE<>(field, TLETheory.TMP_L1, TLETheory.TMP_L2));
         // THEN
         compareAlgorithms(theory, 1e-5, 1e-12, 1e-12, 1e-12, 1e-13, 1e-12);
-        compareFieldVersions(fieldTheory, 1e-8, 1e-15, 1e-15, 1e-15, 1e-15, 1e-15);
+        compareFieldVersions(fieldTheory, 1e-7, 2e-15, 1e-15, 1e-15, 1e-15, 2e-15);
     }
 
     @Test
@@ -129,6 +148,10 @@ class OsculatingToMeanConverterTest {
         // Mean orbit converters
         final FixedPointConverter   fpConverter = new FixedPointConverter(theory);
         final LeastSquaresConverter lsConverter = new LeastSquaresConverter(theory, optimizer);
+        // Add Observer if verbose is True
+        if (verbose){
+            lsConverter.setObserver(new VerboseObserver());
+        }
         // WHEN
         final Orbit fpMean = fpConverter.convertToMean(osculating);
         final Orbit lsMean = lsConverter.convertToMean(osculating);
@@ -140,14 +163,14 @@ class OsculatingToMeanConverterTest {
         Assertions.assertEquals(FixedPointConverter.DEFAULT_THRESHOLD,        fpConverter.getThreshold(), 0.);
         Assertions.assertEquals(LeastSquaresConverter.DEFAULT_MAX_ITERATIONS, lsConverter.getMaxIterations(), 0);
         Assertions.assertEquals(LeastSquaresConverter.DEFAULT_THRESHOLD,      lsConverter.getThreshold(), 0.);
-        Assertions.assertEquals(fpMean.getType(),  OrbitType.KEPLERIAN);
+        Assertions.assertEquals(OrbitParamsType.KEPLERIAN, fpMean.getType());
         Assertions.assertEquals(fpMean.getDate(),  osculating.getDate());
         Assertions.assertEquals(fpMean.getFrame(), FramesFactory.getTEME());
-        Assertions.assertEquals(fpMean.getMu(),    TLEConstants.MU);
-        Assertions.assertEquals(lsMean.getType(),  OrbitType.KEPLERIAN);
+        Assertions.assertEquals(TLEConstants.MU, fpMean.getMu());
+        Assertions.assertEquals(OrbitParamsType.KEPLERIAN, lsMean.getType());
         Assertions.assertEquals(lsMean.getDate(),  osculating.getDate());
         Assertions.assertEquals(lsMean.getFrame(), FramesFactory.getTEME());
-        Assertions.assertEquals(lsMean.getMu(),    TLEConstants.MU);
+        Assertions.assertEquals(TLEConstants.MU, lsMean.getMu());
     }
 
     @Test
@@ -164,13 +187,34 @@ class OsculatingToMeanConverterTest {
         final FixedPointConverter fpConvert = new FixedPointConverter(new TLETheory());
         // THEN
         // Try converting simple orbit
-        Assertions.assertThrows(OrekitException.class, () -> {
-            fpConvert.convertToMean(orbit);
-        });
+        Assertions.assertThrows(OrekitException.class, () -> fpConvert.convertToMean(orbit));
         // Try converting field orbit
-        Assertions.assertThrows(OrekitException.class, () -> {
-            fpConvert.convertToMean(fieldOrbit);
-        });
+        Assertions.assertThrows(OrekitException.class, () -> fpConvert.convertToMean(fieldOrbit));
+    }
+
+    @Test
+    void testLeastSquaresObserver() {
+        // GIVEN
+        // Mean theory
+        final BrouwerLyddaneTheory theory = new BrouwerLyddaneTheory(getProvider(5),
+                                                                     BrouwerLyddanePropagator.M2);
+        // Least Squares Converter
+        final LeastSquaresConverter lsConvert = new LeastSquaresConverter(theory, optimizer);
+
+        // Observer
+        final LeastSquaresConverterObserver observer = Mockito.mock(LeastSquaresConverterObserver.class);
+        lsConvert.setObserver(observer);
+
+        // WHEN 
+        // Convert osculating orbit to mean orbit
+        final Orbit mean = lsConvert.convertToMean(osculating);
+
+        // THEN
+        Assertions.assertNotNull(mean);
+
+        // observer was called at least once with a non-null mean orbit
+        Mockito.verify(observer, Mockito.atLeastOnce()).evaluationPerformed(Mockito.anyInt(), Mockito.anyInt(),
+                                                                            Mockito.notNull(), Mockito.any());
     }
 
     /**
@@ -190,6 +234,10 @@ class OsculatingToMeanConverterTest {
         // Mean orbit converters
         final FixedPointConverter   fpConvert = new FixedPointConverter(theory);
         final LeastSquaresConverter lsConvert = new LeastSquaresConverter(theory, optimizer);
+        // Add Observer if verbose is True
+        if (verbose){
+            lsConvert.setObserver(new VerboseObserver());
+        }
         // WHEN
         final Orbit fpMean = fpConvert.convertToMean(osculating);
         final Orbit lsMean = lsConvert.convertToMean(osculating);
@@ -220,6 +268,10 @@ class OsculatingToMeanConverterTest {
         // Mean orbit converters
         final FixedPointConverter   fpConvert = new FixedPointConverter(theory);
         final LeastSquaresConverter lsConvert = new LeastSquaresConverter(theory, optimizer);
+        // Add Observer if verbose is True
+        if (verbose){
+            lsConvert.setObserver(new VerboseObserver());
+        }
         // THEN
         // Try conversion using fixed point algorithm
         Assertions.assertDoesNotThrow(() -> {
@@ -228,9 +280,7 @@ class OsculatingToMeanConverterTest {
                           dA, dEx, dEy, dHx, dHy, dLv);
         });
         // Try conversion using least-squares algorithm
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
-            lsConvert.convertToMean(fieldOrbit);
-        });
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> lsConvert.convertToMean(fieldOrbit));
     }
 
     /**
@@ -270,7 +320,7 @@ class OsculatingToMeanConverterTest {
         // THEN
         Assertions.assertNotEquals(0, fpConvert.getIterationsNb());
         if (theory.getTheoryName().contentEquals(EcksteinHechlerTheory.THEORY)) {
-            Assertions.assertEquals(OrbitType.CIRCULAR, fpMean.getType());
+            Assertions.assertEquals(OrbitParamsType.CIRCULAR, fpMean.getType());
         } else {
             Assertions.assertEquals(fpMean.getType(),  osculating.getType());
         }
@@ -306,13 +356,17 @@ class OsculatingToMeanConverterTest {
 
         Assertions.assertEquals(0, lsConvert.getIterationsNb());
         Assertions.assertEquals(0, lsConvert.getRMS());
+        // Add Observer if verbose is True
+        if (verbose){
+            lsConvert.setObserver(new VerboseObserver());
+        }
         // WHEN
         final Orbit lsMean = lsConvert.convertToMean(osculating);
         // THEN
         Assertions.assertNotEquals(0, lsConvert.getIterationsNb());
         Assertions.assertNotEquals(0, lsConvert.getRMS());
         if (theory.getTheoryName().contentEquals(EcksteinHechlerTheory.THEORY)) {
-            Assertions.assertEquals(OrbitType.CIRCULAR, lsMean.getType());
+            Assertions.assertEquals(OrbitParamsType.CIRCULAR, lsMean.getType());
         } else {
             Assertions.assertEquals(lsMean.getType(),  osculating.getType());
         }

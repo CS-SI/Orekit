@@ -36,7 +36,7 @@ import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvide
 import org.orekit.orbits.FieldKeplerianAnomalyUtility;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.AbstractMatricesHarvester;
 import org.orekit.propagation.MatricesHarvester;
@@ -48,11 +48,11 @@ import org.orekit.propagation.conversion.osc2mean.FixedPointConverter;
 import org.orekit.propagation.conversion.osc2mean.MeanTheory;
 import org.orekit.propagation.conversion.osc2mean.OsculatingToMeanConverter;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.DoubleArrayDictionary;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversProvider;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversProvider;
 import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
 
 /**
  * This class propagates a {@link org.orekit.propagation.SpacecraftState}
@@ -62,37 +62,37 @@ import org.orekit.utils.TimeSpanMap.Span;
  * suited for elliptical orbits, there is no problem having a rather small eccentricity or inclination
  * (Lyddane helped to solve this issue with the Brouwer model). Singularity for the critical
  * inclination i = 63.4° is avoided using the method developed in Warren Phipps' 1992 thesis.
+ * </p>
  * <p>
  * By default, Brouwer-Lyddane model considers only the perturbations due to zonal harmonics.
  * However, for low Earth orbits, the magnitude of the perturbative acceleration due to
  * atmospheric drag can be significant. Warren Phipps' 1992 thesis considered the atmospheric
  * drag by time derivatives of the <i>mean</i> mean anomaly using the catch-all coefficient
  * {@link #M2Driver}. Beware that M2Driver must have only 1 span on its TimeSpanMap value.
- *
+ * </p>
+ * <p>
  * Usually, M2 is adjusted during an orbit determination process and it represents the
  * combination of all unmodeled secular along-track effects (i.e. not just the atmospheric drag).
  * The behavior of M2 is close to the {@link TLE#getBStar()} parameter for the TLE.
- *
+ * </p>
+ * <p>
  * If the value of M2 is equal to {@link #M2 0.0}, the along-track  secular effects are not
  * considered in the dynamical model. Typical values for M2 are not known. It depends on the
  * orbit type. However, the value of M2 must be very small (e.g. between 1.0e-14 and 1.0e-15).
  * The unit of M2 is rad/s².
- *
+ * </p>
+ * <p>
  * The along-track effects, represented by the secular rates of the mean semi-major axis
  * and eccentricity, are computed following Eq. 2.38, 2.41, and 2.45 of Warren Phipps' thesis.
- *
+ * </p>
  * @see "Brouwer, Dirk. Solution of the problem of artificial satellite theory without drag.
  *       YALE UNIV NEW HAVEN CT NEW HAVEN United States, 1959."
- *
  * @see "Lyddane, R. H. Small eccentricities or inclinations in the Brouwer theory of the
  *       artificial satellite. The Astronomical Journal 68 (1963): 555."
- *
  * @see "Phipps Jr, Warren E. Parallelization of the Navy Space Surveillance Center
  *       (NAVSPASUR) Satellite Model. NAVAL POSTGRADUATE SCHOOL MONTEREY CA, 1992."
- *
  * @see "Solomon, Daniel, THE NAVSPASUR Satellite Motion Model,
  *       Naval Research Laboratory, August 8, 1991."
- *
  * @author Melina Vanel
  * @author Bryan Cazabonne
  * @author Pascal Parraud
@@ -560,7 +560,8 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
         // initialize M2 driver
         this.M2Driver = new ParameterDriver(M2_NAME, m2Value, SCALE,
                                             Double.NEGATIVE_INFINITY,
-                                            Double.POSITIVE_INFINITY);
+                                            Double.POSITIVE_INFINITY,
+                                            TimeInterval.UNLIMITED);
 
         // compute mean parameters if needed
         resetInitialState(new SpacecraftState(initialOrbit,
@@ -780,7 +781,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
         // Set BL as the mean theory for converting
         final MeanTheory theory = new BrouwerLyddaneTheory(referenceRadius, mu, c20, c30, c40, c50, m2Value);
         converter.setMeanTheory(theory);
-        return (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(converter.convertToMean(osculating));
+        return (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(osculating));
     }
 
     /** Conversion from osculating to mean orbit.
@@ -812,7 +813,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
         // Set BL as the mean theory for converting
         final MeanTheory theory = new BrouwerLyddaneTheory(provider, m2Value);
         converter.setMeanTheory(theory);
-        return (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(converter.convertToMean(osculating));
+        return (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(osculating));
     }
 
     /** {@inheritDoc}
@@ -859,13 +860,13 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
                                   final PropagationType stateType,
                                   final OsculatingToMeanConverter converter) {
         super.resetInitialState(state);
-        KeplerianOrbit keplerian = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(state.getOrbit());
+        KeplerianOrbit keplerian = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(state.getOrbit());
         if (stateType == PropagationType.OSCULATING) {
             final MeanTheory theory = new BrouwerLyddaneTheory(referenceRadius, mu,
                                                                ck0[2], ck0[3], ck0[4], ck0[5],
                                                                getM2());
             converter.setMeanTheory(theory);
-            keplerian = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(converter.convertToMean(keplerian));
+            keplerian = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(keplerian));
         }
         this.initialModel = new BLModel(keplerian, state.getMass(), referenceRadius, mu, ck0);
         this.models = new TimeSpanMap<>(initialModel);
@@ -907,7 +908,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
                                                            ck0[2], ck0[3], ck0[4], ck0[5],
                                                            getM2());
         converter.setMeanTheory(theory);
-        final KeplerianOrbit mean = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(converter.convertToMean(state.getOrbit()));
+        final KeplerianOrbit mean = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(converter.convertToMean(state.getOrbit()));
         final BLModel newModel = new BLModel(mean, state.getMass(), referenceRadius, mu, ck0);
         if (forward) {
             models.addValidAfter(newModel, state.getDate(), false);
@@ -988,10 +989,8 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
     protected List<String> getJacobiansColumnsNames() {
         final List<String> columnsNames = new ArrayList<>();
         for (final ParameterDriver driver : getParametersDrivers()) {
-            if (driver.isSelected() && !columnsNames.contains(driver.getNamesSpanMap().getFirstSpan().getData())) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                    columnsNames.add(span.getData());
-                }
+            if (driver.isSelected() && !columnsNames.contains(driver.getName())) {
+                columnsNames.add(driver.getName());
             }
         }
         Collections.sort(columnsNames);
@@ -1023,7 +1022,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
 
         /** Secular correction for mean anomaly l: &delta;<sub>s</sub>l. */
         private final double dsl;
-        /** Secular correction for perigee argument g: &delta;<sub>s</sub>g. */
+        /** Secular correction for periapsis argument g: &delta;<sub>s</sub>g. */
         private final double dsg;
         /** Secular correction for raan h: &delta;<sub>s</sub>h. */
         private final double dsh;
@@ -1135,7 +1134,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
                                                    ci2 * (30.0 - n * (96.0 + 90.0 * n) +
                                                           ci2 * (105.0 + n * (144.0 + 25.0 * n))))) +
                   0.9375 * yp4 * n * epp2 * (3.0 - ci2 * (30.0 - 35.0 * ci2));
-            // perigee argument
+            // periapsis argument
             dsg = 1.5 * yp2 * ci2X5M1 +
                   0.09375 * yp22 * (-35.0 + n * (24.0 + 25.0 * n) +
                                     ci2 * (90.0 - n * (192.0 + 126.0 * n) +
@@ -1295,8 +1294,8 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
             final UnivariateDerivative1 tmp = dtM2.multiply(eRate).add(mean.getE());
             final UnivariateDerivative1 epp = tmp.withValue(FastMath.max(0., FastMath.min(tmp.getValue(), MAX_ECC)));
 
-            // argument of perigee
-            final double gppVal = mean.getPerigeeArgument() + dsg * not.getValue();
+            // argument of periapsis
+            final double gppVal = mean.getPeriapsisArgument() + dsg * not.getValue();
             final UnivariateDerivative1 gpp = new UnivariateDerivative1(MathUtils.normalizeAngle(gppVal, 0.),
                                                                         dsg * n0);
 
@@ -1495,7 +1494,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
             final UnivariateDerivative1 h = FastMath.atan2(di.multiply(shpp).add(dh.multiply(chpp)),
                                                            di.multiply(chpp).subtract(dh.multiply(shpp)));
 
-            // Argument of perigee
+            // Argument of periapsis
             final UnivariateDerivative1 g = z.subtract(l).subtract(h);
 
             // Return a Keplerian orbit

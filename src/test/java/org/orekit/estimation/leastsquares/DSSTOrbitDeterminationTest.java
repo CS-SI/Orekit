@@ -46,8 +46,10 @@ import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvide
 import org.orekit.forces.radiation.RadiationSensitive;
 import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.orbits.EquinoctialOrbit;
+import org.orekit.orbits.EquinoctialOrbitFactory;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
+import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.conversion.DSSTPropagatorBuilder;
 import org.orekit.propagation.conversion.ODEIntegratorBuilder;
@@ -59,7 +61,7 @@ import org.orekit.propagation.semianalytical.dsst.forces.DSSTThirdBody;
 import org.orekit.propagation.semianalytical.dsst.forces.DSSTZonal;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class DSSTOrbitDeterminationTest extends AbstractOrbitDetermination<DSSTPropagatorBuilder> {
 
@@ -93,8 +95,11 @@ public class DSSTOrbitDeterminationTest extends AbstractOrbitDetermination<DSSTP
     protected DSSTPropagatorBuilder createPropagatorBuilder(final Orbit referenceOrbit,
                                                             final ODEIntegratorBuilder builder,
                                                             final double positionScale) {
-        final EquinoctialOrbit equiOrbit = (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(referenceOrbit);
-        return new DSSTPropagatorBuilder(equiOrbit, builder, positionScale, propagationType, stateType);
+        final EquinoctialOrbit equiOrbit = (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(referenceOrbit);
+        return new DSSTPropagatorBuilder(new EquinoctialOrbitFactory(equiOrbit,
+                                                                     positionScale,
+                                                                     PositionAngleType.MEAN),
+                                         builder, propagationType, stateType);
     }
 
     /** {@inheritDoc} */

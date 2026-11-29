@@ -28,6 +28,9 @@ import org.hipparchus.stat.descriptive.rank.Median;
 import org.hipparchus.stat.descriptive.rank.Min;
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,7 +43,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.EphemerisGenerator;
@@ -49,16 +52,13 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.signal.SignalTravelTimeModel;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InterSatellitesRangeTest {
 
@@ -132,7 +132,7 @@ class InterSatellitesRangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites range measurements
@@ -183,11 +183,10 @@ class InterSatellitesRangeTest {
 
                     // Values of the Range & errors
                     final double RangeObserved  = measurement.getObservedValue()[0];
-                    final EstimatedMeasurementBase<?> estimated = measurement.
-                        estimateWithoutDerivatives(new SpacecraftState[] {
+                    final EstimatedMeasurementBase<?> estimated = ((InterSatellitesRange) measurement).
+                        theoreticalEvaluationWithoutDerivatives(0, 0, new SpacecraftState[] {
                                                        state,
-                                                       ephemeris.propagate(state.getDate())
-                                                   });
+                                                       ephemeris.propagate(state.getDate()) }, true);
 
                     final InterSatellitesRange isr = (InterSatellitesRange) estimated.getObservedMeasurement();
                     final TimeStampedPVCoordinates[] participants = estimated.getParticipants();
@@ -280,7 +279,7 @@ class InterSatellitesRangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites range measurements
@@ -345,7 +344,7 @@ class InterSatellitesRangeTest {
                                                                     s[index] = state1;
                                                                     return measurement.estimateWithoutDerivatives(s).getEstimatedValue();
                                                                 }, measurement.getDimension(), propagator.getAttitudeProvider(),
-                                                                OrbitType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(states[index]);
+                                                                OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(states[index]);
 
                     Assertions.assertEquals(jacobianRef.length, jacobian.length);
                     Assertions.assertEquals(jacobianRef[0].length, jacobian[0].length);
@@ -449,7 +448,7 @@ class InterSatellitesRangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites phase measurements
@@ -470,8 +469,8 @@ class InterSatellitesRangeTest {
         final InterSatellitesRangeMeasurementCreator creator = new InterSatellitesRangeMeasurementCreator(ephemeris,
                                                                                                           localClockOffset,
                                                                                                           remoteClockOffset);
-        creator.getLocalSatellite().getClockBiasDriver().setSelected(true);
-        creator.getRemoteSatellite().getClockBiasDriver().setSelected(true);
+        creator.getLocalSatellite().getClockModel().getBiasDriver().setSelected(true);
+        creator.getRemoteSatellite().getClockModel().getBiasDriver().setSelected(true);
 
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -505,41 +504,37 @@ class InterSatellitesRangeTest {
                         ephemeris.propagate(date)
                     };
                     ParameterDriver[] drivers = new ParameterDriver[] {
-                        measurement.getSatellites().getFirst().getClockBiasDriver(),
-                        measurement.getSatellites().get(1).getClockBiasDriver()
+                        measurement.getSatellites().getFirst().getClockModel().getBiasDriver(),
+                        measurement.getSatellites().get(1).getClockModel().getBiasDriver()
                     };
 
                     // Only local satellite clock offset is considered for two ways measurements
                     if (((InterSatellitesRange) measurement).isTwoWay()) {
                         drivers = new ParameterDriver[] {
-                            measurement.getSatellites().getFirst().getClockBiasDriver()
+                            measurement.getSatellites().getFirst().getClockModel().getBiasDriver()
                         };
                     }
 
                     for (int i = 0; i < drivers.length; ++i) {
-                        for (Span<String> span = drivers[i].getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
 
-                            final double[] gradient  = measurement.
-                                estimate(0, 0, states).getParameterDerivatives(drivers[i], span.getStart());
-                            Assertions.assertEquals(1, measurement.getDimension());
-                            Assertions.assertEquals(1, gradient.length);
+                        final double[] gradient  = measurement.estimate(0, 0, states).getParameterDerivatives(drivers[i]);
+                        Assertions.assertEquals(1, measurement.getDimension());
+                        Assertions.assertEquals(1, gradient.length);
 
-                            // Compute a reference value using finite differences
-                            final ParameterFunction dMkdP =
-                                            Differentiation.differentiate(new ParameterFunction() {
-                                                /** {@inheritDoc} */
-                                                @Override
-                                                public double value(final ParameterDriver parameterDriver, final AbsoluteDate date) {
-                                                    return measurement.
-                                                           estimateWithoutDerivatives(states).
-                                                           getEstimatedValue()[0];
-                                                }
-                                            }, 3, 20.0 * drivers[i].getScale());
-                            final double ref = dMkdP.value(drivers[i], span.getStart());
+                        // Compute a reference value using finite differences
+                        final ParameterFunction dMkdP =
+                            Differentiation.differentiate(new ParameterFunction() {
+                                /** {@inheritDoc} */
+                                @Override
+                                public double value(final ParameterDriver parameterDriver, final AbsoluteDate date) {
+                                    return measurement.estimateWithoutDerivatives(states).getEstimatedValue()[0];
+                                }
+                            }, 3, 20.0 * drivers[i].getScale());
+                        final double ref = dMkdP.value(drivers[i], measurement.getDate());
                             
-                            final double relError = FastMath.abs((ref-gradient[0])/ref);
-                            relErrorList.add(relError);
-                        }
+                        final double relError = FastMath.abs((ref-gradient[0])/ref);
+                        relErrorList.add(relError);
+
                     }
 
                 } // End if measurement date between previous and current interpolator step
@@ -586,6 +581,9 @@ class InterSatellitesRangeTest {
         // WHEN
         final InterSatellitesRange range = new InterSatellitesRange(sat0, sat1, false, epoch, 0., new MeasurementQuality(new double[] {1.}),
                 instantaneousSignal);
+        for (final ParameterDriver driver : range.getParametersDrivers()) {
+            driver.setReferenceDate(epoch);
+        }
         final EstimatedMeasurementBase<InterSatellitesRange> estimated = range.estimateWithoutDerivatives(state);
         // THEN
         final double expectedRange = orbit.getPosition().subtract(otherOrbit.getPosition()).getNorm2();
@@ -606,16 +604,13 @@ class InterSatellitesRangeTest {
         final CartesianOrbit orbit = new CartesianOrbit(pvCoordinates, gcrf, epoch, Constants.EGM96_EARTH_MU);
         final SpacecraftState[] state = new SpacecraftState[] { new SpacecraftState(orbit),
                 new SpacecraftState(TestUtils.getDefaultOrbit(epoch))};
-        final ObservableSatellite sat0 = new ObservableSatellite(0);
-        sat0.getClockBiasDriver().setValue(0.1);
-        sat0.getClockBiasDriver().setReferenceDate(epoch);
-        final ObservableSatellite sat1 = new ObservableSatellite(1);
-        sat1.getClockBiasDriver().setValue(0.2);
-        sat1.getClockDriftDriver().setValue(0.01);
-        sat1.getClockBiasDriver().setReferenceDate(epoch);
+        final PolynomialClockModel clock0 = new PolynomialClockModel(epoch, "dummy", 0.1);
+        final ObservableSatellite sat0 = new ObservableSatellite(0, null, clock0);
+        final PolynomialClockModel clock1 = new PolynomialClockModel(epoch, "dummy", 0.2, 0.01);
+        final ObservableSatellite sat1 = new ObservableSatellite(1, null, clock1);
         // WHEN
         final InterSatellitesRange range = new InterSatellitesRange(sat0, sat1, twoWay, epoch, 0., 1., 1.);
-        final EstimatedMeasurementBase<InterSatellitesRange> estimatedWithoutDerivatives = range.estimateWithoutDerivatives(state);
+        final EstimatedMeasurementBase<InterSatellitesRange> estimatedWithoutDerivatives = range.theoreticalEvaluationWithoutDerivatives(0, 0, state, true);
         // THEN
         final EstimatedMeasurement<InterSatellitesRange> estimated = range.estimate(0, 0, state);
         assertEquals(estimated.getEstimatedValue()[0], estimatedWithoutDerivatives.getEstimatedValue()[0], 1e-7);

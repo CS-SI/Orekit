@@ -35,8 +35,7 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
@@ -160,7 +159,8 @@ public class TurnAroundRange extends SignalBasedMeasurement<TurnAroundRange> {
     @Override
     protected EstimatedMeasurementBase<TurnAroundRange> theoreticalEvaluationWithoutDerivatives(final int iteration,
                                                                                                 final int evaluation,
-                                                                                                final SpacecraftState[] states) {
+                                                                                                final SpacecraftState[] states,
+                                                                                                final boolean fillParticipants) {
 
         final SpacecraftState state = states[0];
 
@@ -191,7 +191,7 @@ public class TurnAroundRange extends SignalBasedMeasurement<TurnAroundRange> {
         final double delta = getDate().durationFrom(state.getDate());
 
         // Solve for PV coords at signal arrival time at first station
-        final double primeClockOffset = getPrimaryObserver().getQuadraticClockModel().getOffset(getDate()).getBias();
+        final double primeClockOffset = getPrimaryObserver().getClockModel().getOffset(getDate()).getBias();
         final AbsoluteDate measurementDate = getDate().shiftedBy(-primeClockOffset);
         final PVCoordinatesProvider primaryPVProvider = getPrimaryObserver().getPVCoordinatesProvider();
         final TimeStampedPVCoordinates primaryArrival = primaryPVProvider.getPVCoordinates(measurementDate, state.getFrame());
@@ -286,14 +286,14 @@ public class TurnAroundRange extends SignalBasedMeasurement<TurnAroundRange> {
                         new EstimatedMeasurementBase<>(this, iteration, evaluation,
                                                    new SpacecraftState[] {
                                                        transitStateLeg2.shiftedBy(-secondaryTauU)
-                                                   },
+                                                   }, fillParticipants ?
                                                    new TimeStampedPVCoordinates[] {
                                                        checkPrimaryDeparture,
                                                        transitStateLeg1PV,
                                                        secondaryRebound,
                                                        transitStateLeg2.getPVCoordinates(),
                                                        primaryArrival
-                                                   });
+                                                   } : new TimeStampedPVCoordinates[0]);
 
         // Turn-around range value = Total time of flight for the 2 legs divided by 2 and multiplied by c
         final double cOver2 = 0.5 * Constants.SPEED_OF_LIGHT;
@@ -327,11 +327,8 @@ public class TurnAroundRange extends SignalBasedMeasurement<TurnAroundRange> {
             // pole and prime meridian parameters names that must be considered
             // as one set only (they are combined together by the estimation engine)
             if (driver.isSelected()) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                    if (!indices.containsKey(span.getData())) {
-                        indices.put(span.getData(), nbParams++);
-                    }
+                if (!indices.containsKey(driver.getName())) {
+                    indices.put(driver.getName(), nbParams++);
                 }
             }
         }
@@ -474,11 +471,9 @@ public class TurnAroundRange extends SignalBasedMeasurement<TurnAroundRange> {
 
         // Set first order derivatives with respect to parameters
         for (final ParameterDriver driver : getParametersDrivers()) {
-            for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                final Integer index = indices.get(span.getData());
-                if (index != null) {
-                    estimated.setParameterDerivatives(driver, span.getStart(), derivatives[index]);
-                }
+            final Integer index = indices.get(driver.getName());
+            if (index != null) {
+                estimated.setParameterDerivatives(driver, derivatives[index]);
             }
         }
 

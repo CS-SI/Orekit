@@ -32,8 +32,13 @@ import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
-import org.orekit.time.clocks.QuadraticClockModel;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
+import org.orekit.utils.drivers.ParameterDriver;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Check against prediction in
@@ -61,11 +66,14 @@ public class RelativisticJ2ClockOneWayGNSSRangeModifierTest {
 
         // Measurement
         final OneWayGNSSRange range = new OneWayGNSSRange(new ObserverSatellite("", states[1].getOrbit(), 
-                                                                            new QuadraticClockModel(date, 0.0, 0.0, 0.0)), 
+                                                                            new PolynomialClockModel(date, "dummy")),
                                                           date,
                                                           Vector3D.distance(states[0].getPosition(),
                                                                             states[1].getPosition()),
                                                           1.0, 1.0, new ObservableSatellite(0));
+        for (final ParameterDriver driver : range.getParametersDrivers()) {
+            driver.setReferenceDate(date);
+        }
 
         // Inter-satellites range before applying the modifier
         final EstimatedMeasurementBase<OneWayGNSSRange> estimatedBefore = range.estimateWithoutDerivatives(states);
@@ -84,6 +92,17 @@ public class RelativisticJ2ClockOneWayGNSSRangeModifierTest {
                                 estimatedAfter.getAppliedEffects().entrySet().stream().
                                 filter(e -> e.getKey().getEffectName().equals("J₂ clock relativity")).count());
 
+    }
+
+    @Test
+    void testDepends() {
+        // GIVEN
+        final RelativisticJ2ClockOneWayGNSSRangeModifier modifier = mock();
+        when(modifier.dependsOnParticipantsStates()).thenCallRealMethod();
+        // WHEN
+        final boolean flag = modifier.dependsOnParticipantsStates();
+        // THEN
+        assertTrue(flag);
     }
 
     @BeforeEach

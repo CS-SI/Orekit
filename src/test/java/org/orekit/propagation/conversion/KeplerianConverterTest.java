@@ -25,7 +25,7 @@ import org.orekit.errors.OrekitException;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -46,19 +46,18 @@ class KeplerianConverterTest {
 
     @Test
     void testConversionPositionVelocity() {
-        checkFit(orbit, 86400, 300, 1.0e-3, false, 7.812e-9);
+        checkFit(orbit, 86400, 300, 1.0e-3, false, 1.268e-8);
     }
 
     @Test
     void testConversionPositionOnly() {
-        checkFit(orbit, 86400, 300, 1.0e-3, true, 2.337e-8);
+        checkFit(orbit, 86400, 300, 1.0e-3, true, 2.177e-8);
     }
 
     @Test
     void testConversionWithFreeParameter() {
-        Assertions.assertThrows(OrekitException.class, () -> {
-            checkFit(orbit, 86400, 300, 1.0e-3, true, 2.65e-8, "toto");
-        });
+        Assertions.assertThrows(OrekitException.class,
+                                () -> checkFit(orbit, 86400, 300, 1.0e-3, true, 2.65e-8, "toto"));
     }
 
     protected void checkFit(final Orbit orbit,
@@ -76,9 +75,9 @@ class KeplerianConverterTest {
             sample.add(p.propagate(orbit.getDate().shiftedBy(dt)));
         }
 
-        PropagatorBuilder builder = new KeplerianPropagatorBuilder(OrbitType.KEPLERIAN.convertType(orbit),
-                                                                   PositionAngleType.MEAN,
-                                                                   1.0);
+        PropagatorBuilder builder =
+            new KeplerianPropagatorBuilder(OrbitParamsType.KEPLERIAN.convertType(orbit).
+                                           factory(PositionAngleType.MEAN, 1.0));
 
         FiniteDifferencePropagatorConverter fitter = new FiniteDifferencePropagatorConverter(builder, threshold, 1000);
 

@@ -38,7 +38,7 @@ import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.AbstractPropagator;
 import org.orekit.propagation.MatricesHarvester;
@@ -49,6 +49,8 @@ import org.orekit.propagation.conversion.osc2mean.DSSTTheory;
 import org.orekit.propagation.conversion.osc2mean.FixedPointConverter;
 import org.orekit.propagation.conversion.osc2mean.MeanTheory;
 import org.orekit.propagation.conversion.osc2mean.OsculatingToMeanConverter;
+import org.orekit.propagation.events.EventDetector;
+import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.integration.AbstractIntegratedPropagator;
 import org.orekit.propagation.integration.AdditionalDerivativesProvider;
 import org.orekit.propagation.integration.StateMapper;
@@ -62,12 +64,9 @@ import org.orekit.propagation.semianalytical.dsst.utilities.MaxGapInterpolationG
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.DataDictionary;
 import org.orekit.utils.DoubleArrayDictionary;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
-import org.orekit.utils.ParameterObserver;
-import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 /**
  * This class propagates {@link org.orekit.orbits.Orbit orbits} using the DSST theory.
@@ -91,7 +90,7 @@ import org.orekit.utils.TimeSpanMap.Span;
  * </ul>
  * <p>
  * From these configuration parameters, only the initial state is mandatory.
- * The default propagation settings are in {@link OrbitType#EQUINOCTIAL equinoctial}
+ * The default propagation settings are in {@link OrbitParamsType#EQUINOCTIAL equinoctial}
  * parameters with {@link PositionAngleType#TRUE true} longitude argument.
  * The central attraction coefficient used to define the initial orbit will be used.
  * However, specifying only the initial state would mean the propagator would use
@@ -209,7 +208,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         forceModels = new ArrayList<>();
         initMapper();
         // DSST uses only equinoctial orbits and mean longitude argument
-        setOrbitType(OrbitType.EQUINOCTIAL);
+        setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         setPositionAngleType(PositionAngleType.MEAN);
         setAttitudeProvider(attitudeProvider);
         setInterpolationGridToFixedNumberOfPoints(INTERPOLATION_POINTS_PER_STEP);
@@ -336,12 +335,8 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         final List<String> columnsNames = new ArrayList<>();
         for (final DSSTForceModel forceModel : getAllForceModels()) {
             for (final ParameterDriver driver : forceModel.getParametersDrivers()) {
-                if (driver.isSelected() && !columnsNames.contains(driver.getNamesSpanMap().getFirstSpan().getData())) {
-                    // As driver with same name should have same NamesSpanMap we only check if the first span is present,
-                    // if not we add all span names to columnsNames
-                    for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                        columnsNames.add(span.getData());
-                    }
+                if (driver.isSelected() && !columnsNames.contains(driver.getName())) {
+                    columnsNames.add(driver.getName());
                 }
             }
         }
@@ -462,32 +457,30 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         // add the Jacobians column generators corresponding to parameters, and setup state accordingly
         for (final DelegatingDriver driver : selected.getDrivers()) {
 
-            for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                DSSTIntegrableJacobianColumnGenerator generator = null;
+            DSSTIntegrableJacobianColumnGenerator generator = null;
 
-                // check if we already have set up the providers
-                for (final AdditionalDerivativesProvider provider : getAdditionalDerivativesProviders()) {
-                    if (provider instanceof DSSTIntegrableJacobianColumnGenerator columnGenerator &&
-                        provider.getName().equals(span.getData())) {
-                        // the Jacobian column generator has already been set up in a previous propagation
-                        generator = columnGenerator;
-                        break;
-                    }
+            // check if we already have set up the providers
+            for (final AdditionalDerivativesProvider provider : getAdditionalDerivativesProviders()) {
+                if (provider instanceof DSSTIntegrableJacobianColumnGenerator columnGenerator &&
+                    provider.getName().equals(driver.getName())) {
+                    // the Jacobian column generator has already been set up in a previous propagation
+                    generator = columnGenerator;
+                    break;
                 }
+            }
 
-                if (generator == null) {
-                    // this is the first time we need the Jacobian column generator, create it
-                    generator = new DSSTIntegrableJacobianColumnGenerator(stmGenerator, span.getData());
-                    addAdditionalDerivativesProvider(generator);
-                }
+            if (generator == null) {
+                // this is the first time we need the Jacobian column generator, create it
+                generator = new DSSTIntegrableJacobianColumnGenerator(stmGenerator, driver.getName());
+                addAdditionalDerivativesProvider(generator);
+            }
 
-                if (!getInitialIntegrationState().hasAdditionalData(span.getData())) {
-                    // add the initial Jacobian column if it is not already there
-                    // (perhaps due to a previous propagation)
-                    setInitialState(getInitialState().addAdditionalData(span.getData(),
-                                                                         getHarvester().getInitialJacobianColumn(span.getData())),
-                                    initialIsOsculating() ? PropagationType.OSCULATING : PropagationType.MEAN);
-                }
+            if (!getInitialIntegrationState().hasAdditionalData(driver.getName())) {
+                // add the initial Jacobian column if it is not already there
+                // (perhaps due to a previous propagation)
+                setInitialState(getInitialState().addAdditionalData(driver.getName(),
+                                                                    getHarvester().getInitialJacobianColumn(driver.getName())),
+                                initialIsOsculating() ? PropagationType.OSCULATING : PropagationType.MEAN);
             }
 
         }
@@ -549,24 +542,17 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
      */
     public void addForceModel(final DSSTForceModel force) {
 
-        if (force instanceof DSSTNewtonianAttraction) {
+        if (force instanceof final DSSTNewtonianAttraction na) {
             // we want to add the central attraction force model
 
+            // ensure the state mapper knows about the new mu
+            superSetMu(na.getMu());
+
             // ensure we are notified of any mu change
-            force.getParametersDrivers().getFirst().addObserver(new ParameterObserver() {
-                /** {@inheritDoc} */
-                @Override
-                public void valueChanged(final double previousValue, final ParameterDriver driver, final AbsoluteDate date) {
-                    // mu PDriver should have only 1 span
-                    superSetMu(driver.getValue());
-                }
-                /** {@inheritDoc} */
-                @Override
-                public void valueSpanMapChanged(final TimeSpanMap<Double> previousValue, final ParameterDriver driver) {
-                    // mu PDriver should have only 1 span
-                    superSetMu(driver.getValue());
-                }
-            });
+            force.
+                getParametersDrivers().
+                getFirst().
+                addObserver((previousValue, driver) -> superSetMu(driver.getValue()));
 
             if (hasNewtonianAttraction()) {
                 // there is already a central attraction model, replace it
@@ -625,8 +611,8 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
      * @return orbit type used for propagation
      */
     @Override
-    public OrbitType getOrbitType() {
-        return super.getOrbitType();
+    public OrbitParamsType getOrbitParamsType() {
+        return super.getOrbitParamsType();
     }
 
     /** Get propagation parameter type.
@@ -664,8 +650,8 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         final List<ShortPeriodTerms> shortPeriodTerms = new ArrayList<>();
         for (final DSSTForceModel force : forces) {
             force.registerAttitudeProvider(attitudeProvider);
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters(mean.getDate())));
-            force.updateShortPeriodTerms(force.getParametersAllValues(), mean);
+            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters()));
+            force.updateShortPeriodTerms(force.getParameters(), mean);
         }
 
         final EquinoctialOrbit osculatingOrbit = computeOsculatingOrbit(mean, shortPeriodTerms);
@@ -832,7 +818,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         // initialize all perturbing forces
         final List<ShortPeriodTerms> shortPeriodTerms = new ArrayList<>();
         for (final DSSTForceModel force : forceModels) {
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, type, force.getParameters(initialState.getDate())));
+            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, type, force.getParameters()));
         }
         mapper.setShortPeriodTerms(shortPeriodTerms);
 
@@ -841,7 +827,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
             final ShortPeriodicsHandler spHandler = new ShortPeriodicsHandler(forceModels);
             // Compute short periodic coefficients for this point
             for (DSSTForceModel forceModel : forceModels) {
-                forceModel.updateShortPeriodTerms(forceModel.getParametersAllValues(), initialState);
+                forceModel.updateShortPeriodTerms(forceModel.getParameters(), initialState);
             }
             final Collection<ODEStepHandler> stepHandlers = new ArrayList<>();
             stepHandlers.add(spHandler);
@@ -894,7 +880,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
 
         final double[] mean = new double[6];
         final double[] meanDot = new double[6];
-        OrbitType.EQUINOCTIAL.mapOrbitToArray(meanState.getOrbit(), PositionAngleType.MEAN, mean, meanDot);
+        OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(meanState.getOrbit(), PositionAngleType.MEAN, mean, meanDot);
         final double[] y = mean.clone();
         for (final ShortPeriodTerms spt : shortPeriodTerms) {
             final double[] shortPeriodic = spt.value(meanState.getOrbit());
@@ -902,7 +888,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
                 y[i] += shortPeriodic[i];
             }
         }
-        return (EquinoctialOrbit) OrbitType.EQUINOCTIAL.mapArrayToOrbit(y, meanDot,
+        return (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(y, meanDot,
                                                                         PositionAngleType.MEAN, meanState.getDate(),
                                                                         meanState.getOrbit().getMu(), meanState.getFrame());
     }
@@ -922,14 +908,14 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
 
     /** {@inheritDoc}
      * <p>
-     * Note that for DSST, orbit type is hardcoded to {@link OrbitType#EQUINOCTIAL}
+     * Note that for DSST, orbit type is hardcoded to {@link OrbitParamsType#EQUINOCTIAL}
      * and position angle type is hardcoded to {@link PositionAngleType#MEAN}, so
      * the corresponding parameters are ignored.
      * </p>
      */
     @Override
     protected StateMapper createMapper(final AbsoluteDate referenceDate, final double mu,
-                                       final OrbitType ignoredOrbitType, final PositionAngleType ignoredPositionAngleType,
+                                       final OrbitParamsType ignoredOrbitParamsType, final PositionAngleType ignoredPositionAngleType,
                                        final AttitudeProvider attitudeProvider, final Frame frame) {
 
         // create a mapper with the common settings provided as arguments
@@ -966,6 +952,17 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         return sptValue;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    protected SpacecraftState resetIntegrationStateAtEvent(final EventHandler handler, final EventDetector detector, final SpacecraftState oldState) {
+        final SpacecraftState newState = super.resetIntegrationStateAtEvent(handler, detector, oldState);
+        if (PropagationType.MEAN.equals(getPropagationType())) {
+            // newState is a mean state, no need to convert it
+            return newState;
+        }
+        // newState is an osculating state, it must be converted to mean state because DSST integrates mean elements
+        return computeMeanState(newState, getAttitudeProvider(), forceModels);
+    }
 
     /** Internal mapper using mean parameters plus short periodic terms. */
     private static class MeanPlusShortPeriodicMapper extends StateMapper {
@@ -988,7 +985,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         MeanPlusShortPeriodicMapper(final AbsoluteDate referenceDate, final double mu,
                                     final AttitudeProvider attitudeProvider, final Frame frame) {
 
-            super(referenceDate, mu, OrbitType.EQUINOCTIAL, PositionAngleType.MEAN, attitudeProvider, frame);
+            super(referenceDate, mu, OrbitParamsType.EQUINOCTIAL, PositionAngleType.MEAN, attitudeProvider, frame);
 
             this.selectedCoefficients = null;
 
@@ -1013,7 +1010,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
             if (type == PropagationType.MEAN) {
                 coefficients = null;
             } else {
-                final Orbit meanOrbit = OrbitType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
+                final Orbit meanOrbit = OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
                 coefficients = selectedCoefficients == null ? null : new DataDictionary();
                 for (final ShortPeriodTerms spt : shortPeriodTerms) {
                     final double[] shortPeriodic = spt.value(meanOrbit);
@@ -1031,7 +1028,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
                 throw new OrekitException(OrekitMessages.NOT_POSITIVE_SPACECRAFT_MASS, mass);
             }
 
-            final Orbit orbit       = OrbitType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
+            final Orbit orbit       = OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
             final Attitude attitude = getAttitudeProvider().getAttitude(orbit, date, getFrame());
 
             return new SpacecraftState(orbit, attitude, mass, coefficients, null);
@@ -1042,7 +1039,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
         @Override
         public void mapStateToArray(final SpacecraftState state, final double[] y, final double[] yDot) {
 
-            OrbitType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, y, yDot);
+            OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, y, yDot);
             y[6] = state.getMass();
 
         }
@@ -1142,7 +1139,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
 
             // compute the contributions of all perturbing forces
             for (final DSSTForceModel forceModel : forceModels) {
-                final double[] daidt = elementRates(forceModel, state, auxiliaryElements, forceModel.getParameters(state.getDate()));
+                final double[] daidt = elementRates(forceModel, state, auxiliaryElements, forceModel.getParameters());
                 for (int i = 0; i < daidt.length; i++) {
                     yDot[i] += daidt[i];
                 }
@@ -1206,7 +1203,7 @@ public class DSSTPropagator extends AbstractIntegratedPropagator {
 
             // Compute short periodic coefficients for this step
             for (DSSTForceModel forceModel : forceModels) {
-                forceModel.updateShortPeriodTerms(forceModel.getParametersAllValues(), meanStates);
+                forceModel.updateShortPeriodTerms(forceModel.getParameters(), meanStates);
             }
         }
 

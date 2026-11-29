@@ -35,7 +35,7 @@ import org.orekit.time.DateComponents;
 import org.orekit.time.DateTimeComponents;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeScale;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.units.Unit;
 
 /**
@@ -609,7 +609,7 @@ public abstract class NeQuickModel extends AbstractIonosphericModel {
      * This method allows the computation of the Slant Total Electron Content (STEC).
      *
      * @param dateTime current date
-     * @param ray      ray-perigee parameters
+     * @param ray      ray-periapsis parameters
      * @return the STEC in TECUnits
      */
     abstract double stec(DateTimeComponents dateTime, Ray ray);
@@ -619,7 +619,7 @@ public abstract class NeQuickModel extends AbstractIonosphericModel {
      *
      * @param <T>      type of the field elements
      * @param dateTime current date
-     * @param ray      ray-perigee parameters
+     * @param ray      ray-periapsis parameters
      * @return the STEC in TECUnits
      */
     abstract <T extends CalculusFieldElement<T>> T stec(DateTimeComponents dateTime, FieldRay<T> ray);

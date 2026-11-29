@@ -42,6 +42,8 @@ import org.orekit.propagation.FieldEphemerisGenerator;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.analytical.tle.generation.FixedPointTleGenerationAlgorithm;
+import org.orekit.propagation.analytical.tle.generation.TleGenerationAlgorithm;
 import org.orekit.propagation.sampling.FieldOrekitFixedStepHandler;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
@@ -54,6 +56,21 @@ import org.orekit.utils.PVCoordinates;
 public class FieldTLEPropagatorTest {
 
     private double period;
+
+    @Test
+    public void testEccentricityBoundary() {
+        doTestEccentricityBoundary(Binary64Field.getInstance());
+    }
+
+    @Test
+    public void testSynchronousResonance() {
+        doTestSynchronousResonance(Binary64Field.getInstance());
+    }
+
+    @Test
+    public void testHalfDayResonance() {
+        doTestHalfDayResonance(Binary64Field.getInstance());
+    }
 
     @Test
     public void testsecondaryMode() {
@@ -75,6 +92,74 @@ public class FieldTLEPropagatorTest {
         doTestComparisonWithNonField(Binary64Field.getInstance());
     }
 
+    public <T extends CalculusFieldElement<T>> void doTestEccentricityBoundary(Field<T> field) {
+
+        // setup a TLE for CBERS-2 from SatCode-entry
+        // Set e = 1e-4 and update the checksum.
+        final String line1 = "1 28057U 03049A   06177.78615833  .00000060  00000-0  35940-4 0  1836";
+        final String line2 = "2 28057  98.4283 247.6961 0001000  88.1964 271.9322 14.35478080140551";
+        final FieldTLE<T> tle = new FieldTLE<>(field, line1, line2);
+        final FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle);
+
+        // Simulate one day of propagation
+        final FieldPVCoordinates<T> pv =
+                propagator.propagate(tle.getDate().shiftedBy(1440.0 * 60)).getPVCoordinates();
+
+        // Check results
+        // Vallado reference: python-sgp4 2.25, WGS72, sgp4_tsince(1440.0).
+        // TEME position and velocity converted to m and m/s.
+        final Vector3D position = new Vector3D(688194.3270096679, 4124917.094150589, 5794448.168095908);
+        final Vector3D velocity = new Vector3D(2810.993475862282, 5479.602649481290, -4224.949038916624);
+        Assertions.assertTrue(TLE.isFormatOK(line1, line2));
+        Assertions.assertEquals(1e-4, tle.getE().getReal(), 0.0);
+        Assertions.assertEquals(0.0, pv.getPosition().subtract(position).getNorm().getReal(), 1e-3);
+        Assertions.assertEquals(0.0, pv.getVelocity().subtract(velocity).getNorm().getReal(), 1e-6);
+    }
+
+    public <T extends CalculusFieldElement<T>> void doTestSynchronousResonance(Field<T> field) {
+
+        // setup a TLE for ITALSAT-2 from SatCode-entry
+        final String line1 = "1 24208U 96044A   06177.04061740 -.00000094  00000-0  10000-3 0  1600";
+        final String line2 = "2 24208   3.8536  80.0121 0026640 311.0977  48.3000  1.00778054 36119";
+        final FieldTLE<T> tle = new FieldTLE<>(field, line1, line2);
+        final FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle);
+
+        // Simulate 30 days of propagation
+        final FieldPVCoordinates<T> pv =
+                propagator.propagate(tle.getDate().shiftedBy(43200.0 * 60)).getPVCoordinates();
+
+        // Check results
+        // Vallado reference: python-sgp4 2.25, WGS72, sgp4_tsince(43200.0).
+        // TEME position and velocity converted to m and m/s.
+        final Vector3D position = new Vector3D(-40380665.04669726, 11537098.57825122, 2888597.677195310);
+        final Vector3D velocity = new Vector3D(-849.0166973188743, -2954.860405152464, 20.91560197677583);
+        Assertions.assertTrue(TLE.isFormatOK(line1, line2));
+        Assertions.assertEquals(0.0, pv.getPosition().subtract(position).getNorm().getReal(), 1e-3);
+        Assertions.assertEquals(0.0, pv.getVelocity().subtract(velocity).getNorm().getReal(), 1e-6);
+    }
+
+    public <T extends CalculusFieldElement<T>> void doTestHalfDayResonance(Field<T> field) {
+
+        // setup a TLE for MOLNIYA 2-14 from SatCode-entry
+        final String line1 = "1 08195U 75081A   06176.33215444  .00000099  00000-0  11873-3 0   813";
+        final String line2 = "2 08195  64.1586 279.0717 6877146 264.7651  20.2257  2.00491383225656";
+        final FieldTLE<T> tle = new FieldTLE<>(field, line1, line2);
+        final FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle);
+
+        // Simulate 30 days of propagation
+        final FieldPVCoordinates<T> pv =
+                propagator.propagate(tle.getDate().shiftedBy(43200.0 * 60)).getPVCoordinates();
+
+        // Check results
+        // Vallado reference: python-sgp4 2.25, WGS72, sgp4_tsince(43200.0).
+        // TEME position and velocity converted to m and m/s.
+        final Vector3D position = new Vector3D(13224254.96163956, -19429057.42886261, 23117383.50947388);
+        final Vector3D velocity = new Vector3D(1243.030143282054, 644.9175780822114, 2686.274336432957);
+        Assertions.assertTrue(TLE.isFormatOK(line1, line2));
+        Assertions.assertEquals(0.0, pv.getPosition().subtract(position).getNorm().getReal(), 1e-3);
+        Assertions.assertEquals(0.0, pv.getVelocity().subtract(velocity).getNorm().getReal(), 1e-6);
+    }
+
     public <T extends CalculusFieldElement<T>> void doTestsecondaryMode(Field<T> field) {
 
         // setup a TLE for a GPS satellite
@@ -82,8 +167,7 @@ public class FieldTLEPropagatorTest {
         String line2 = "2 37753  55.0032 176.5796 0004733  13.2285 346.8266  2.00565440  5153";
         FieldTLE<T> tle = new FieldTLE<>(field, line1, line2);
         
-        final T[] parameters = tle.getParameters(field);
-        FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle, parameters);
+        FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle);
         FieldAbsoluteDate<T> initDate = tle.getDate();
         FieldSpacecraftState<T> initialState = propagator.getInitialState();
 
@@ -108,8 +192,7 @@ public class FieldTLEPropagatorTest {
         String line2 = "2 37753  55.0032 176.5796 0004733  13.2285 346.8266  2.00565440  5153";
         FieldTLE<T> tle = new FieldTLE<>(field, line1, line2);
         
-        final T[] parameters = tle.getParameters(field);
-        FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle, parameters);
+        FieldTLEPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle);
         final FieldEphemerisGenerator<T> generator = propagator.getEphemerisGenerator();
 
         FieldAbsoluteDate<T> initDate = tle.getDate();
@@ -166,17 +249,16 @@ public class FieldTLEPropagatorTest {
         FieldDistanceChecker<T> checker = new FieldDistanceChecker<>(itrf);
 
         // with Earth pointing attitude, distance should be small
-        final T[] parameters = tle.getParameters(field);
         FieldTLEPropagator<T> propagator =
                 FieldTLEPropagator.selectExtrapolator(tle,
-                                                 new BodyCenterPointing(FramesFactory.getTEME(), earth),
-                                                 T_zero.add(Propagator.DEFAULT_MASS), parameters);
+                                                      new BodyCenterPointing(FramesFactory.getTEME(), earth),
+                                                      T_zero.add(Propagator.DEFAULT_MASS));
         propagator.setStepHandler(T_zero.add(900.0), checker);
         propagator.propagate(tle.getDate().shiftedBy(period));
         Assertions.assertEquals(0.0, checker.getMaxDistance(), 2.0e-7);
 
         // with default attitude mode, distance should be large
-        propagator = FieldTLEPropagator.selectExtrapolator(tle, parameters);
+        propagator = FieldTLEPropagator.selectExtrapolator(tle);
         propagator.setStepHandler(T_zero.add(900.0), checker);
         propagator.propagate(tle.getDate().shiftedBy(period));
         MatcherAssert.assertThat(checker.getMinDistance(),
@@ -256,11 +338,10 @@ public class FieldTLEPropagatorTest {
         TLE tleISS = new TLE(line3, line4);
 
         // propagate Field GPS orbit
-        final T[] parametersGPS = fieldtleGPS.getParameters(field);
-        FieldTLEPropagator<T> fieldpropagator = FieldTLEPropagator.selectExtrapolator(fieldtleGPS, parametersGPS);
+        FieldTLEPropagator<T> fieldpropagator = FieldTLEPropagator.selectExtrapolator(fieldtleGPS);
         FieldAbsoluteDate<T> fieldinitDate = fieldtleGPS.getDate();
         FieldAbsoluteDate<T> fieldendDate = fieldinitDate.shiftedBy(propagtime);
-        FieldPVCoordinates<T> fieldfinalGPS = fieldpropagator.getPVCoordinates(fieldendDate, parametersGPS);
+        FieldPVCoordinates<T> fieldfinalGPS = fieldpropagator.getPVCoordinates(fieldendDate, fieldtleISS.getBStar());
 
         // propagate GPS orbit
         TLEPropagator propagator = TLEPropagator.selectExtrapolator(tleGPS);
@@ -269,8 +350,7 @@ public class FieldTLEPropagatorTest {
         PVCoordinates finalGPS = propagator.getPVCoordinates(endDate);
 
         // propagate Field ISS orbit
-        final T[] parametersISS = fieldtleISS.getParameters(field);
-        fieldpropagator = FieldTLEPropagator.selectExtrapolator(fieldtleISS, parametersISS);
+        fieldpropagator = FieldTLEPropagator.selectExtrapolator(fieldtleISS);
         fieldinitDate = fieldtleISS.getDate();
         fieldendDate = fieldinitDate.shiftedBy(propagtime);
         FieldSpacecraftState<T> fieldfinalISS = fieldpropagator.propagate(fieldendDate);
@@ -294,9 +374,7 @@ public class FieldTLEPropagatorTest {
     void testResetInitialState() {
         // GIVEN
         final FieldTLE<Gradient> tle = getGradientTLE();
-        final Field<Gradient> field = tle.getDate().getField();
-        final Gradient[] parameters = tle.getParameters(field);
-        final FieldTLEPropagator<Gradient> tlePropagator = FieldTLEPropagator.selectExtrapolator(tle, parameters);
+        final FieldTLEPropagator<Gradient> tlePropagator = FieldTLEPropagator.selectExtrapolator(tle);
         final FieldSpacecraftState<Gradient> initialState = tlePropagator.getInitialState();
         final Gradient unexpectedMass = initialState.getMass();
         final Gradient expectedMass = unexpectedMass.multiply(2);
@@ -334,8 +412,7 @@ public class FieldTLEPropagatorTest {
         // GIVEN
         final FieldTLE<Gradient> tle = getGradientTLE();
         final Field<Gradient> field = tle.getDate().getField();
-        final Gradient[] parameters = tle.getParameters(field);
-        final FieldTLEPropagator<Gradient> tlePropagator = FieldTLEPropagator.selectExtrapolator(tle, parameters);
+        final FieldTLEPropagator<Gradient> tlePropagator = FieldTLEPropagator.selectExtrapolator(tle);
         final double expectedMass = 2000.;
         final FieldSpacecraftState<Gradient> propagatedState = tlePropagator.propagate(tle.getDate().shiftedBy(1));
         final FieldSpacecraftState<Gradient> modifiedState = new FieldSpacecraftState<>(propagatedState.getOrbit())
@@ -348,6 +425,51 @@ public class FieldTLEPropagatorTest {
         final double tinyTimeShift = (isForward) ? 1e-3 : -1e-3;
         final double actualMass = tlePropagator.getMass(modifiedState.getDate().shiftedBy(tinyTimeShift)).getReal();
         Assertions.assertEquals(expectedMass, actualMass);
+    }
+
+    private static class CountingAlgo extends TleGenerationAlgorithm {
+
+        private final TleGenerationAlgorithm delegate;
+        int count;
+
+        CountingAlgo(final TleGenerationAlgorithm delegate) {
+            super(delegate.getTemplateTLE(), delegate.getFrame(), delegate.getConverter());
+            this.delegate = delegate;
+        }
+
+        @Override
+        public TLE createFromDrivers() {
+            count++;
+            return delegate.createFromDrivers();
+        }
+
+        @Override
+        public TLE generate(final SpacecraftState state, final TLE previous) {
+            count++;
+            return delegate.generate(state, previous);
+        }
+
+        @Override
+        public <T extends CalculusFieldElement<T>> FieldTLE<T> generate(final FieldSpacecraftState<T> state,
+                                                                        final FieldTLE<T> previous) {
+            count++;
+            return delegate.generate(state, previous);
+        }
+
+    }
+
+    @Test
+    void testSetTleGenerationAlgorithm() {
+        // set custom algo, reset, verify it was used
+        final FieldTLE<Gradient> tle = getGradientTLE();
+        final FieldTLEPropagator<Gradient> p = FieldTLEPropagator.selectExtrapolator(tle,
+                                                                                     FramesFactory.getTEME());
+        final CountingAlgo counter = new CountingAlgo(new FixedPointTleGenerationAlgorithm(tle.toTLE()));
+
+        p.setTleGenerationAlgorithm(counter);
+        p.resetInitialState(p.getInitialState());
+
+        Assertions.assertTrue(counter.count > 0);
     }
 
     @BeforeEach

@@ -29,12 +29,11 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.clocks.ClockOffset;
+import org.orekit.time.clocks.FieldClockModel;
 import org.orekit.time.clocks.FieldClockOffset;
-import org.orekit.time.clocks.QuadraticFieldClockModel;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Abstract interface that contains those methods necessary
  *  for both space and ground-based satellite observers.
@@ -43,11 +42,6 @@ import org.orekit.utils.TimeSpanMap.Span;
  * @since 14.0
  */
 public interface Observer extends MeasurementParticipant {
-
-    /** Get the type of object being used in measurement observations.
-     * @return boolean
-     */
-    boolean isSpaceBased();
 
     /** Return the PVCoordinatesProvider.
      * @return pos/vel coordinates provider
@@ -91,8 +85,7 @@ public interface Observer extends MeasurementParticipant {
      * @param inertial inertial frame to transform to
      * @param clockDate date of the transform, clock offset and its derivatives already compensated
      * @param freeParameters total number of free parameters in the gradient
-     * @param indices indices of the estimated parameters in derivatives computations, must be driver
-     * span name in map, not driver name or will not give right results (see {@link ParameterDriver#getValue(int, Map)})
+     * @param indices indices of the estimated parameters in derivatives computations
      * @return transform between offset frame and inertial frame, at specified date
      */
     default FieldTransform<Gradient> getOffsetToInertial(final Frame inertial,
@@ -100,7 +93,7 @@ public interface Observer extends MeasurementParticipant {
                                                          final int freeParameters,
                                                          final Map<String, Integer> indices) {
         // take clock offset into account
-        final Gradient offset = getFieldOffsetValue(freeParameters, clockDate, indices);
+        final Gradient offset = getFieldOffsetValue(freeParameters, indices, clockDate);
         final FieldAbsoluteDate<Gradient> offsetCompensatedDate = new FieldAbsoluteDate<>(clockDate, offset.negate());
 
         return getOffsetToInertial(inertial, offsetCompensatedDate, freeParameters, indices);
@@ -116,8 +109,7 @@ public interface Observer extends MeasurementParticipant {
      * @param inertial inertial frame to transform to
      * @param offsetCompensatedDate date of the transform, clock offset and its derivatives already compensated
      * @param freeParameters total number of free parameters in the gradient
-     * @param indices indices of the estimated parameters in derivatives computations, must be driver
-     * span name in map, not driver name or will not give right results (see {@link ParameterDriver#getValue(int, Map)})
+     * @param indices indices of the estimated parameters in derivatives computations
      * @return transform between offset frame and inertial frame, at specified date
      */
     FieldTransform<Gradient> getOffsetToInertial(Frame inertial, FieldAbsoluteDate<Gradient> offsetCompensatedDate,
@@ -140,9 +132,7 @@ public interface Observer extends MeasurementParticipant {
         final Map<String, Integer> paramIndices = new HashMap<>();
         for (ParameterDriver measurementDriver : parameterDrivers) {
             if (measurementDriver.isSelected()) {
-                for (Span<String> span = measurementDriver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                    paramIndices.put(span.getData(), nbParams++);
-                }
+                paramIndices.put(measurementDriver.getName(), nbParams++);
             }
         }
         return paramIndices;
@@ -154,7 +144,7 @@ public interface Observer extends MeasurementParticipant {
      * @return corrected date
      */
     default AbsoluteDate getCorrectedReceptionDate(final AbsoluteDate date) {
-        final ClockOffset localClock = getQuadraticClockModel().getOffset(date);
+        final ClockOffset localClock = getClockModel().getOffset(date);
         return date.shiftedBy(-localClock.getBias());
     }
 
@@ -168,10 +158,10 @@ public interface Observer extends MeasurementParticipant {
     default FieldAbsoluteDate<Gradient> getCorrectedReceptionDateField(final AbsoluteDate date,
                                                                        final int nbParams,
                                                                        final Map<String, Integer> paramIndices) {
-        final QuadraticFieldClockModel<Gradient> quadraticClockModel = getQuadraticFieldClock(nbParams, date, paramIndices);
+        final FieldClockModel<Gradient> fieldClockModel = getFieldClockModel(nbParams, paramIndices);
         final GradientField field = GradientField.getField(nbParams);
         final FieldAbsoluteDate<Gradient> fieldDate = new FieldAbsoluteDate<>(field, date);
-        final FieldClockOffset<Gradient> localClock = quadraticClockModel.getOffset(fieldDate);
+        final FieldClockOffset<Gradient> localClock = fieldClockModel.getOffset(fieldDate);
         return fieldDate.shiftedBy(localClock.getBias().negate());
     }
 

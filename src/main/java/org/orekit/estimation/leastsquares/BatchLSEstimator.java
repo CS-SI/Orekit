@@ -44,6 +44,7 @@ import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.EstimationsProvider;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.orbits.Orbit;
+import org.orekit.orbits.OrbitalStateFactory;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.analytical.BrouwerLyddanePropagator;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
@@ -55,9 +56,8 @@ import org.orekit.propagation.conversion.PropagatorBuilder;
 import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.propagation.semianalytical.dsst.DSSTPropagator;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 
 /** Least squares estimator for orbit determination.
@@ -290,7 +290,8 @@ public class BatchLSEstimator implements ParameterEstimator {
      * For parameters whose reference date has not been set to a non-null date beforehand (i.e.
      * the parameters for which {@link ParameterDriver#getReferenceDate()} returns {@code null},
      * a default reference date will be set automatically at the start of the estimation to the
-     * {@link AbstractPropagatorBuilder#getInitialOrbitDate() initial orbit date} of the first
+     * {@link AbstractPropagatorBuilder#getOrbitalStateFactory() orbital parameters factory}
+     * {@link OrbitalStateFactory#getDate() initial orbit date} of the first
      * propagator builder. For parameters whose reference date has been set to a non-null date,
      * this reference date is untouched.
      * </p>
@@ -314,20 +315,23 @@ public class BatchLSEstimator implements ParameterEstimator {
      */
     public Propagator[] estimate() {
 
+        // extract default date
+        final AbsoluteDate defaultDate = builders[0].getOrbitalStateFactory().getDate();
+
         // set reference date for all parameters that lack one (including the not estimated parameters)
         for (final ParameterDriver driver : getOrbitalParametersDrivers(false).getDrivers()) {
             if (driver.getReferenceDate() == null) {
-                driver.setReferenceDate(builders[0].getInitialOrbitDate());
+                driver.setReferenceDate(defaultDate);
             }
         }
         for (final ParameterDriver driver : getPropagationParametersDrivers(false).getDrivers()) {
             if (driver.getReferenceDate() == null) {
-                driver.setReferenceDate(builders[0].getInitialOrbitDate());
+                driver.setReferenceDate(defaultDate);
             }
         }
         for (final ParameterDriver driver : getMeasurementsParametersDrivers(false).getDrivers()) {
             if (driver.getReferenceDate() == null) {
-                driver.setReferenceDate(builders[0].getInitialOrbitDate());
+                driver.setReferenceDate(defaultDate);
             }
         }
 
@@ -337,9 +341,9 @@ public class BatchLSEstimator implements ParameterEstimator {
         final ParameterDriversList estimatedMeasurementsParameters = getMeasurementsParametersDrivers(true);
 
         // create start point
-        final double[] start = new double[estimatedOrbitalParameters.getNbValuesToEstimate() +
-                                          estimatedPropagatorParameters.getNbValuesToEstimate() +
-                                          estimatedMeasurementsParameters.getNbValuesToEstimate()];
+        final double[] start = new double[estimatedOrbitalParameters.getNbParams() +
+                                          estimatedPropagatorParameters.getNbParams() +
+                                          estimatedMeasurementsParameters.getNbParams()];
 
         int iStart = fillStartArray(start, estimatedOrbitalParameters, 0);
         iStart = fillStartArray(start, estimatedPropagatorParameters, iStart);
@@ -409,12 +413,7 @@ public class BatchLSEstimator implements ParameterEstimator {
     private int fillStartArray(final double[] start, final ParameterDriversList parameterDriversList, final int iStart) {
         int i = iStart;
         for (final ParameterDriver driver : parameterDriversList.getDrivers()) {
-            Span<Double> span = driver.getValueSpanMap().getFirstSpan();
-            start[i++] = driver.getNormalizedValue(span.getStart());
-            for (int spanNumber = 0; spanNumber < driver.getNbOfValues() - 1; ++spanNumber) {
-                span = driver.getValueSpanMap().getSpan(span.getEnd());
-                start[i++] = driver.getNormalizedValue(span.getStart());
-            }
+            start[i++] = driver.getNormalizedValue();
         }
         return i;
     }
@@ -469,19 +468,13 @@ public class BatchLSEstimator implements ParameterEstimator {
         final double[] scale = new double[covariances.getRowDimension()];
         int index = 0;
         for (final ParameterDriver driver : getOrbitalParametersDrivers(true).getDrivers()) {
-            for (int i = 0; i < driver.getNbOfValues(); ++i) {
-                scale[index++] = driver.getScale();
-            }
+            scale[index++] = driver.getScale();
         }
         for (final ParameterDriver driver : getPropagationParametersDrivers(true).getDrivers()) {
-            for (int i = 0; i < driver.getNbOfValues(); ++i) {
-                scale[index++] = driver.getScale();
-            }
+            scale[index++] = driver.getScale();
         }
         for (final ParameterDriver driver : getMeasurementsParametersDrivers(true).getDrivers()) {
-            for (int i = 0; i < driver.getNbOfValues(); ++i) {
-                scale[index++] = driver.getScale();
-            }
+            scale[index++] = driver.getScale();
         }
 
         // unnormalize the matrix, to retrieve physical covariances
@@ -694,25 +687,8 @@ public class BatchLSEstimator implements ParameterEstimator {
             int i = startIndex;
             for (final ParameterDriver driver : parameterDriversList.getDrivers()) {
                 // let the parameter handle min/max clipping
-                if (driver.getNbOfValues() == 1) {
-                    driver.setNormalizedValue(params.getEntry(i), null);
-                    params.setEntry(i++, driver.getNormalizedValue(null));
-
-                    // If the parameter driver contains only 1 value to estimate over the all time range
-                } else {
-                    // initialization getting the value of the first Span
-                    Span<Double> span = driver.getValueSpanMap().getFirstSpan();
-                    driver.setNormalizedValue(params.getEntry(i), span.getStart());
-                    params.setEntry(i++, driver.getNormalizedValue(span.getStart()));
-
-                    for (int spanNumber = 0; spanNumber < driver.getNbOfValues() - 1; ++spanNumber) {
-                        final AbsoluteDate modificationDate = span.getEnd();
-                        // get next span, previousSpan.getEnd = span.getStart
-                        span = driver.getValueSpanMap().getSpan(modificationDate);
-                        driver.setNormalizedValue(params.getEntry(i), modificationDate);
-                        params.setEntry(i++, driver.getNormalizedValue(modificationDate));
-                    }
-                }
+                driver.setNormalizedValue(params.getEntry(i));
+                params.setEntry(i++, driver.getNormalizedValue());
             }
             return i;
         }

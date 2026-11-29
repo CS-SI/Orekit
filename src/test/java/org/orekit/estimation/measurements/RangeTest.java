@@ -55,7 +55,7 @@ import org.orekit.models.earth.troposphere.ModifiedSaastamoinenModel;
 import org.orekit.models.earth.troposphere.NiellMappingFunctionModel;
 import org.orekit.models.earth.troposphere.TroposphericModelUtils;
 import org.orekit.orbits.CartesianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.Propagator;
@@ -71,8 +71,8 @@ import org.orekit.signal.SignalEmissionCondition;
 import org.orekit.signal.SignalReceptionCondition;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.time.clocks.QuadraticClockModel;
-import org.orekit.time.clocks.QuadraticFieldClockModel;
+import org.orekit.time.clocks.PolynomialClockModel;
+import org.orekit.time.clocks.PolynomialFieldClockModel;
 import org.orekit.utils.AbsolutePVCoordinates;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
@@ -80,8 +80,8 @@ import org.orekit.utils.FieldAbsolutePVCoordinates;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -147,8 +147,8 @@ class RangeTest {
         }
         // Run test
         boolean isModifier = true;
-        double refErrorsPMedian = 7.6e-09;
-        double refErrorsPMean   = 2.4e-08;
+        double refErrorsPMedian = 7.7e-09;
+        double refErrorsPMean   = 2.5e-08;
         double refErrorsPMax    = 6.2e-07;
         double refErrorsVMedian = 2.1e-04;
         double refErrorsVMean   = 1.3e-03;
@@ -219,8 +219,8 @@ class RangeTest {
         }
         // Run test
         boolean isModifier = true;
-        double refErrorsMedian = 1.2e-9;
-        double refErrorsMean   = 1.9e-9;
+        double refErrorsMedian = 1.6e-9;
+        double refErrorsMean   = 2.2e-9;
         double refErrorsMax    = 6.9e-9;
         this.genericTestEstimatedParameterDerivatives(isModifier, printResults,
                                                       refErrorsMedian, refErrorsMean, refErrorsMax);
@@ -233,7 +233,7 @@ class RangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect range measurements
@@ -288,7 +288,7 @@ class RangeTest {
                                     downDelayR * Constants.SPEED_OF_LIGHT, 2.0e-7);
 
             // adjust receiver, field version
-            final FieldAdjustableReceiverSignalTimer<Binary64> fieldAdjustableReceiverComputer = new FieldAdjustableReceiverSignalTimer<>(new FieldAbsolutePVCoordinates<Binary64>(state.getFrame(),
+            final FieldAdjustableReceiverSignalTimer<Binary64> fieldAdjustableReceiverComputer = new FieldAdjustableReceiverSignalTimer<>(new FieldAbsolutePVCoordinates<>(state.getFrame(),
                     staPVF));
             final FieldSignalEmissionCondition<Binary64> fieldSignalEmissionCondition = new FieldSignalEmissionCondition<>(datemeasF,
                     stateF.getPosition(), state.getFrame());
@@ -316,7 +316,7 @@ class RangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect range measurements
@@ -324,7 +324,7 @@ class RangeTest {
                                                                            propagatorBuilder);
         final double groundClockOffset = 1.234e-3;
         for (final GroundStation station : context.stations) {
-            station.getClockBiasDriver().setValue(groundClockOffset);
+            station.getClockModel().getBiasDriver().setValue(groundClockOffset);
         }
         final List<ObservedMeasurement<?>> measurements =
                         EstimationTestUtils.createMeasurements(propagator,
@@ -359,7 +359,8 @@ class RangeTest {
 
                     // Values of the Range & errors
                     final double RangeObserved  = measurement.getObservedValue()[0];
-                    final EstimatedMeasurementBase<?> estimated = measurement.estimateWithoutDerivatives(new SpacecraftState[] { state });
+                    final EstimatedMeasurementBase<?> estimated = ((Range) measurement)
+                            .theoreticalEvaluationWithoutDerivatives(0, 0, new SpacecraftState[] { state }, true);
 
                     final TimeStampedPVCoordinates[] participants = estimated.getParticipants();
                     Assertions.assertEquals(3, participants.length);
@@ -457,7 +458,7 @@ class RangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect range measurements
@@ -512,7 +513,7 @@ class RangeTest {
                                                                         estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                                                                         getEstimatedValue(),
                                                                 measurement.getDimension(), propagator.getAttitudeProvider(),
-                       OrbitType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(state);
+                       OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(state);
 
                     Assertions.assertEquals(jacobianRef.length, jacobian.length);
                     Assertions.assertEquals(jacobianRef[0].length, jacobian[0].length);
@@ -603,12 +604,12 @@ class RangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect range measurements
         for (final GroundStation station : context.stations) {
-            station.getClockBiasDriver().setSelected(true);
+            station.getClockModel().getBiasDriver().setSelected(true);
             station.getEastOffsetDriver().setSelected(true);
             station.getNorthOffsetDriver().setSelected(true);
             station.getZenithOffsetDriver().setSelected(true);
@@ -655,7 +656,7 @@ class RangeTest {
                     final AbsoluteDate    date      = measurement.getDate().shiftedBy(-0.75 * meanDelay);
                     final SpacecraftState state     = interpolator.getInterpolatedState(date);
                     final ParameterDriver[] drivers = new ParameterDriver[] {
-                        station.getClockBiasDriver(),
+                        station.getClockModel().getBiasDriver(),
                         station.getEastOffsetDriver(),
                         station.getNorthOffsetDriver(),
                         station.getZenithOffsetDriver()
@@ -668,7 +669,7 @@ class RangeTest {
                     }
 
                     for (int i = 0; i < drivers.length; ++i) {
-                        final double[] gradient  = measurement.estimate(0, 0, new SpacecraftState[] { state }).getParameterDerivatives(drivers[i], new AbsoluteDate());
+                        final double[] gradient  = measurement.estimate(0, 0, new SpacecraftState[] { state }).getParameterDerivatives(drivers[i]);
                         Assertions.assertEquals(1, measurement.getDimension());
                         Assertions.assertEquals(1, gradient.length);
 
@@ -749,7 +750,7 @@ class RangeTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
@@ -810,7 +811,7 @@ class RangeTest {
                     }
 
                     for (int i = 0; i < 1; ++i) {
-                        final double[] gradient  = measurement.estimate(0, 0, new SpacecraftState[] { state }).getParameterDerivatives(drivers[i], new AbsoluteDate());
+                        final double[] gradient  = measurement.estimate(0, 0, new SpacecraftState[] { state }).getParameterDerivatives(drivers[i]);
                         Assertions.assertEquals(1, measurement.getDimension());
                         Assertions.assertEquals(1, gradient.length);
 
@@ -901,6 +902,9 @@ class RangeTest {
         final SpacecraftState[] state = new SpacecraftState[] { new SpacecraftState(orbit) };
         // WHEN & THEN
         final Range range = new Range(mockedObserver, twoWay, epoch, 0., 1., 1., satellite);
+        for (final ParameterDriver driver : range.getParametersDrivers()) {
+            driver.setReferenceDate(epoch);
+        }
         assertDoesNotThrow(() -> range.estimate(0, 0, state));
     }
 
@@ -909,9 +913,9 @@ class RangeTest {
         final Observer observer = mock();
         final GradientField field = GradientField.getField(6);
         final Gradient zero = field.getZero();
-        final FieldAbsoluteDate<Gradient> fieldDate = new FieldAbsoluteDate<>(field, epoch);
-        when(observer.getQuadraticFieldClock(anyInt(), any(), anyMap())).thenReturn(new QuadraticFieldClockModel<>(fieldDate, zero, zero, zero));
-        when(observer.getFieldOffsetValue(anyInt(), any(), anyMap())).thenReturn(zero);
+        final PolynomialFieldClockModel<Gradient> fieldClockModel = mock();
+        when(observer.getFieldClockModel(anyInt(), anyMap())).thenReturn(fieldClockModel);
+        when(observer.getFieldOffsetValue(anyInt(), anyMap(), any())).thenReturn(zero);
         when(observer.getPVCoordinatesProvider()).thenReturn(new AbsolutePVCoordinates(FramesFactory.getEME2000(), epoch, PVCoordinates.ZERO));
         final FieldPVCoordinatesProvider<Gradient> provider = mock(FieldPVCoordinatesProvider.class);
         when(provider.getPosition(any(FieldAbsoluteDate.class), any(Frame.class))).thenReturn(FieldVector3D.getZero(field));
@@ -938,7 +942,9 @@ class RangeTest {
                 FramesFactory.getITRF(ITRFVersion.ITRF_2020, IERSConventions.IERS_2010, false));
         final GeodeticPoint point = new GeodeticPoint(0., 0., 100.);
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "name");
-        final GroundStation station = new GroundStation(baseFrame, new QuadraticClockModel(AbsoluteDate.JULIAN_EPOCH, 1e-2, 0, 0));
+        final GroundStation station = new GroundStation(baseFrame,
+                                                        new PolynomialClockModel(AbsoluteDate.JULIAN_EPOCH, "dummy",
+                                                                                 1e-2));
         for (final ParameterDriver driver: station.getParametersDrivers()) {
             driver.setReferenceDate(AbsoluteDate.ARBITRARY_EPOCH);
         }
@@ -946,7 +952,10 @@ class RangeTest {
         final SpacecraftState[] state = new SpacecraftState[] { new SpacecraftState(orbit) };
         // WHEN
         final Range range = new Range(station, twoWay, epoch, 0., 1., 1., satellite);
-        final EstimatedMeasurementBase<Range> estimatedWithoutDerivatives = range.estimateWithoutDerivatives(state);
+        for (final ParameterDriver driver : range.getParametersDrivers()) {
+            driver.setReferenceDate(epoch);
+        }
+        final EstimatedMeasurementBase<Range> estimatedWithoutDerivatives = range.theoreticalEvaluationWithoutDerivatives(0, 0, state, true);
         // THEN
         final EstimatedMeasurement<Range> estimated = range.estimate(0, 0, state);
         assertEquals(estimated.getEstimatedValue()[0], estimatedWithoutDerivatives.getEstimatedValue()[0], 1e-8);

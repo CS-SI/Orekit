@@ -47,7 +47,7 @@ import org.orekit.estimation.common.ResultKalman;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.ThirdBodyAttraction;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
@@ -63,8 +63,7 @@ import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.models.earth.atmosphere.HarrisPriester;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
-import org.orekit.orbits.PositionAngleType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.ToleranceProvider;
 import org.orekit.propagation.analytical.tle.TLE;
@@ -78,8 +77,8 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<TLEPropagatorBuilder> {
@@ -106,8 +105,7 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
     protected TLEPropagatorBuilder createPropagatorBuilder(final Orbit referenceOrbit,
                                                            final ODEIntegratorBuilder builder,
                                                            final double positionScale) {
-        return new TLEPropagatorBuilder(templateTLE, PositionAngleType.MEAN, positionScale,
-                                        new FixedPointTleGenerationAlgorithm());
+        return new TLEPropagatorBuilder(new FixedPointTleGenerationAlgorithm(templateTLE));
     }
 
     /** {@inheritDoc} */
@@ -207,7 +205,9 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         final boolean print = false;
 
         // input in resources directory
-        final String inputPath = TLEKalmanOrbitDeterminationTest.class.getClassLoader().getResource("orbit-determination/Lageos2/tle_od_test_Lageos2.in").toURI().getPath();
+        final String inputPath = TLEKalmanOrbitDeterminationTest.class.getClassLoader().
+                                 getResource("orbit-determination/Lageos2/tle_od_test_Lageos2.in").
+                                 toURI().getPath();
         final File input  = new File(inputPath);
 
         // configure Orekit data acces
@@ -218,10 +218,9 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         final String line1 = "1 22195U 92070B   16045.51027931 -.00000009  00000-0  00000+0 0  9990";
         final String line2 = "2 22195  52.6508 132.9147 0137738 336.2706   1.6348  6.47294052551192";
         templateTLE = new TLE(line1, line2);
-        templateTLE.getParametersDrivers().getFirst().setSelected(false);
 
         // Default for test is Cartesian
-        final OrbitType orbitType = OrbitType.CARTESIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.CARTESIAN;
 
         // Cartesian covariance matrix initialization
         final double posVar = FastMath.pow(1e3, 2);
@@ -245,14 +244,14 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         final RealMatrix measurementQ = MatrixUtils.createRealMatrix(4, 4);
 
         // Kalman orbit determination run.
-        ResultKalman kalmanLageos2 = runKalman(input, orbitType, print,
+        ResultKalman kalmanLageos2 = runKalman(input, orbitParamsType, print,
                                                cartesianOrbitalP, cartesianOrbitalQ,
                                                null, null,
                                                measurementP, measurementQ, false);
 
         // Definition of the accuracy for the test
         // Initial TLE error at last measurement date is 3997m
-        final double distanceAccuracy = 192.61;
+        final double distanceAccuracy = 232.30;
         final double velocityAccuracy = 0.116;
         final double parameterAccuracy = 1e-6;
 
@@ -295,11 +294,11 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         Assertions.assertEquals(0.0, dV, velocityAccuracy);
 
         // Test on measurements parameters
-        final List<ParameterDriversList.DelegatingDriver> list = new ArrayList<>();
-        list.addAll(kalmanLageos2.getMeasurementsParameters().getDrivers());
+        final List<ParameterDriversList.DelegatingDriver> list =
+            new ArrayList<>(kalmanLageos2.getMeasurementsParameters().getDrivers());
         sortParametersChanges(list);
-        final double[] stationOffSet = { 0.069571, -0.114921,  -0.084817 };
-        final double rangeBias = -0.041797;
+        final double[] stationOffSet = { 0.052965, -0.006615,  -0.038348 };
+        final double rangeBias = -0.024469;
         Assertions.assertEquals(stationOffSet[0], list.getFirst().getValue(), parameterAccuracy);
         Assertions.assertEquals(stationOffSet[1], list.get(1).getValue(), parameterAccuracy);
         Assertions.assertEquals(stationOffSet[2], list.get(2).getValue(), parameterAccuracy);
@@ -309,7 +308,7 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         final long nbRange = 95;
         // Batch LS values
         //final double[] RefStatRange = { -67.7496, 87.1117, 6.4482E-5, 33.6349 };
-        final double[] RefStatRange = { -13.191876, 10.038899, 0.134279, 4.189625 };
+        final double[] RefStatRange = { -13.473808, 4.597516, -0.368977, 2.738891 };
         Assertions.assertEquals(nbRange, kalmanLageos2.getRangeStat().getN());
         Assertions.assertEquals(RefStatRange[0], kalmanLageos2.getRangeStat().getMin(),               parameterAccuracy);
         Assertions.assertEquals(RefStatRange[1], kalmanLageos2.getRangeStat().getMax(),               parameterAccuracy);
@@ -337,10 +336,9 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         final String line1 = "1 32711U 08012A   16044.40566018 -.00000039 +00000-0 +00000-0 0  9993";
         final String line2 = "2 32711 055.4362 301.3402 0091581 207.7162 151.8496 02.00563594058026";
         templateTLE = new TLE(line1, line2);
-        templateTLE.getParametersDrivers().getFirst().setSelected(false);
 
         // Default for test is Cartesian
-        final OrbitType orbitType = OrbitType.CARTESIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.CARTESIAN;
 
         // Cartesian covariance matrix initialization
         final double posVar = FastMath.pow(1e3, 2);
@@ -368,7 +366,7 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         });
 
         // Kalman orbit determination run.
-        ResultKalman kalmanGNSS = runKalman(input, orbitType, print,
+        ResultKalman kalmanGNSS = runKalman(input, orbitParamsType, print,
                                             cartesianOrbitalP, cartesianOrbitalQ,
                                             null, null,
                                             measurementP, measurementQ, false);
@@ -409,7 +407,7 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
         //test on statistic for the range residuals
         final long nbRange = 8211;
 
-        final double[] RefStatRange = { -8.285, 4.496, -6.3e-4, 1.195 };
+        final double[] RefStatRange = { -7.754799, 4.508729, -1.476158e-4, 1.185936 };
         Assertions.assertEquals(nbRange, kalmanGNSS.getRangeStat().getN());
         Assertions.assertEquals(RefStatRange[0], kalmanGNSS.getRangeStat().getMin(),               parameterAccuracy);
         Assertions.assertEquals(RefStatRange[1], kalmanGNSS.getRangeStat().getMax(),               parameterAccuracy);
@@ -422,12 +420,12 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
     public TimeStampedPVCoordinates createRef(final AbsoluteDate date, final Vector3D refPos0, final Vector3D refVel0) {
 
         // Initial orbit
-        final AbsoluteDate initDate = new AbsoluteDate(2016, 02, 14, 12, 14, 48.132, TimeScalesFactory.getUTC());
+        final AbsoluteDate initDate = new AbsoluteDate(2016, 2, 14, 12, 14, 48.132, TimeScalesFactory.getUTC());
         final CartesianOrbit initOrbit= new CartesianOrbit(new PVCoordinates(refPos0, refVel0), FramesFactory.getEME2000(), initDate, TLEConstants.MU);
         final SpacecraftState initState = new SpacecraftState(initOrbit);
 
         // Numerical propagator initialization
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(0.001).getTolerances(initOrbit, OrbitType.CARTESIAN);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(0.001).getTolerances(initOrbit, OrbitParamsType.CARTESIAN);
         AdaptiveStepsizeIntegrator integrator =
                 new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(60);
@@ -454,7 +452,7 @@ public class TLEKalmanOrbitDeterminationTest extends AbstractOrbitDetermination<
 
         // Atmospheric Drag
         ForceModel drag = new DragForce(new HarrisPriester(CelestialBodyFactory.getSun(), earth),
-                                        new IsotropicDrag(spacecraftArea, spacecraftDragCoefficient));
+                                        new IsotropicDragBuilder(spacecraftArea).addDragCoeff(spacecraftDragCoefficient).build());
         propagator.addForceModel(drag);
 
         // Solar radiation pressure

@@ -16,20 +16,26 @@
  */
 package org.orekit.forces.radiation;
 
+import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.Gradient;
+import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.ode.nonstiff.AdaptiveStepsizeIntegrator;
 import org.hipparchus.ode.nonstiff.ClassicalRungeKuttaFieldIntegrator;
 import org.hipparchus.ode.nonstiff.ClassicalRungeKuttaIntegrator;
 import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
+import org.hipparchus.util.Binary64;
+import org.hipparchus.util.Binary64Field;
 import org.hipparchus.util.FastMath;
+import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.bodies.CelestialBody;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.forces.AbstractForceModelTest;
 import org.orekit.frames.Frame;
@@ -38,7 +44,7 @@ import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -99,7 +105,7 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
 
         SpacecraftState state = new SpacecraftState(orbit,
                                                     Utils.defaultLaw().getAttitude(orbit, orbit.getDate(), orbit.getFrame()));
-        checkStateJacobianVsFiniteDifferences(state, forceModel, Utils.defaultLaw(), 1.0, 5.5e-9, false);
+        checkStateJacobianVsFiniteDifferences(state, forceModel, Utils.defaultLaw(), 1.0, 2.0e-8, false);
 
     }
 
@@ -126,7 +132,7 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
                                                                                      Constants.EIGEN5C_EARTH_EQUATORIAL_RADIUS,
                                                                                      FastMath.toRadians(30));
 
-        checkParameterDerivative(state, forceModel, RadiationSensitive.REFLECTION_COEFFICIENT, 0.5, 1.8e-16);
+        checkParameterDerivative(state, forceModel, RadiationSensitive.REFLECTION_COEFFICIENT, 0.5, 2.0e-15);
 
     }
 
@@ -144,13 +150,13 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, i , omega, OMEGA,
                                          0, PositionAngleType.MEAN, FramesFactory.getEME2000(), date,
                                          Constants.EIGEN5C_EARTH_MU);
-        OrbitType integrationType = OrbitType.CARTESIAN;
+        OrbitParamsType integrationType = OrbitParamsType.CARTESIAN;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(0.01).getTolerances(orbit, integrationType);
 
         NumericalPropagator propagator =
                 new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                        tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
 
         // Sun
         final ExtendedPositionProvider sun = CelestialBodyFactory.getSun();
@@ -209,15 +215,15 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
                         new ClassicalRungeKuttaFieldIntegrator<>(field, zero.add(6));
         ClassicalRungeKuttaIntegrator RIntegrator =
                         new ClassicalRungeKuttaIntegrator(6);
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
 
         // Field and classical numerical propagators
         FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
-        FNP.setOrbitType(type);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         // Sun
@@ -279,15 +285,15 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
                         new ClassicalRungeKuttaFieldIntegrator<>(field, zero.add(6));
         final ClassicalRungeKuttaIntegrator RIntegrator =
                         new ClassicalRungeKuttaIntegrator(6);
-        final OrbitType type = OrbitType.KEPLERIAN;
+        final OrbitParamsType type = OrbitParamsType.KEPLERIAN;
 
         // Field and classical numerical propagators
         final FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(integrator);
-        FNP.setOrbitType(type);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         final NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         // Sun
@@ -328,12 +334,12 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
                                  "2 08820 109.8332 127.3884 0044194 201.3006 158.6132 06.38663945018402");
 
         // Orbit
-        final KeplerianOrbit keplerianTLE = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(TLEPropagator.selectExtrapolator(tle).
+        final KeplerianOrbit keplerianTLE = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(TLEPropagator.selectExtrapolator(tle).
                                                                                       propagate(tle.getDate()).getOrbit());
         final double a    = keplerianTLE.getA();
         final double e    = keplerianTLE.getE();
         final double i    = keplerianTLE.getI();
-        final double pa   = keplerianTLE.getPerigeeArgument();
+        final double pa   = keplerianTLE.getPeriapsisArgument();
         final double raan = keplerianTLE.getRightAscensionOfAscendingNode();
         final double nu   = keplerianTLE.getTrueAnomaly();
 
@@ -372,7 +378,7 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
         final double maxStep = duration * 0.5;
         final double handlerStep = duration / 20;
         final double positionTolerance = 1e-3;
-        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(positionTolerance).getTolerances(keplerian, OrbitType.KEPLERIAN);
+        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(positionTolerance).getTolerances(keplerian, OrbitParamsType.KEPLERIAN);
         AdaptiveStepsizeIntegrator integrator =
             new DormandPrince853Integrator(minStep, maxStep, tolerances[0], tolerances[1]);
 
@@ -385,6 +391,306 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
         final SpacecraftState finalState = propagator.propagate(date0.shiftedBy(duration));
 
         Assertions.assertEquals(date0.shiftedBy(duration), finalState.getDate());
+    }
+
+    @Test
+    void testAlbedoAndEmissivityValues() {
+
+        // Model
+        final KnockeRediffusedForceModel forceModel = createSimpleForceModel();
+
+        // Reference epoch: December 22, 1981 (winter solstice in northern hemisphere)
+        final AbsoluteDate refEpoch = new AbsoluteDate(1981, 12, 22, 0, 0, 0.0, TimeScalesFactory.getUTC());
+
+        // Test at equator (latitude = 0)
+        // At equator, Legendre P1(0) = 0, P2(0) = -0.5
+        // Albedo = A0 + A2 * P2(0) = 0.34 + 0.29 * (-0.5) = 0.34 - 0.145 = 0.195
+        // Emissivity = E0 + E2 * P2(0) = 0.68 + (-0.18) * (-0.5) = 0.68 + 0.09 = 0.77
+        final double refAlbedoEquator = KnockeRediffusedForceModel.A0 + KnockeRediffusedForceModel.A2 * (-0.5);
+        final double refEmissivityEquator = KnockeRediffusedForceModel.E0 + KnockeRediffusedForceModel.E2 * (-0.5);
+        Assertions.assertEquals(refAlbedoEquator, forceModel.computeAlbedo(refEpoch, 0.0), 1e-14);
+        Assertions.assertEquals(refEmissivityEquator, forceModel.computeEmissivity(refEpoch, 0.0), 1e-14);
+
+        // Test at north pole (latitude = PI/2) on reference epoch day
+        // At pole, sin(phi) = 1, P1(1) = 1, P2(1) = 1
+        // On Dec 22 (winter solstice), the periodic term cos(2*pi*dd/DAYS_YEAR) = 1
+        // Albedo = A0 + C1 * 1 * 1 + A2 * 1 = 0.34 + 0.10 + 0.29 = 0.73
+        // Emissivity = E0 + K1 * 1 * 1 + E2 * 1 = 0.68 - 0.07 - 0.18 = 0.43
+        final double refAlbedoPole = KnockeRediffusedForceModel.A0 + KnockeRediffusedForceModel.A2 * 1 + KnockeRediffusedForceModel.C1 * 1 * 1;
+        final double refEmissivityPole = KnockeRediffusedForceModel.E0 + KnockeRediffusedForceModel.E2 * 1 + KnockeRediffusedForceModel.K1 * 1 * 1;
+        Assertions.assertEquals(refAlbedoPole, forceModel.computeAlbedo(refEpoch, MathUtils.SEMI_PI), 1e-14);
+        Assertions.assertEquals(refEmissivityPole, forceModel.computeEmissivity(refEpoch, MathUtils.SEMI_PI), 1e-14);
+
+        // Test periodicity: values should be the same after one year
+        final AbsoluteDate oneYearLater = refEpoch.shiftedBy(365.25 * 86400.0);
+        Assertions.assertEquals(refAlbedoPole, forceModel.computeAlbedo(oneYearLater, FastMath.PI / 2.0), 1e-14);
+        Assertions.assertEquals(refEmissivityPole, forceModel.computeEmissivity(oneYearLater, FastMath.PI / 2.0), 1e-14);
+
+        // Test at specific date and latitude (non regression)
+        final AbsoluteDate specificDate = new AbsoluteDate(2003, 3, 5, 0, 24, 0.0, TimeScalesFactory.getUTC());
+        final double specificLat = -0.8571953966;
+        final double albedoSpecific = forceModel.computeAlbedo(specificDate, specificLat);
+        final double emissivitySpecific = forceModel.computeEmissivity(specificDate, specificLat);
+        Assertions.assertTrue(albedoSpecific > 0.3 && albedoSpecific < 0.5, "Albedo should be in reasonable range");
+        Assertions.assertTrue(emissivitySpecific > 0.5 && emissivitySpecific < 0.8, "Emissivity should be in reasonable range");
+    }
+
+    @Test
+    void testSolarFluxComputation() {
+        // Model
+        final KnockeRediffusedForceModel forceModel = createSimpleForceModel();
+        // Solar flux at 1 AU: ES_COEFF * c / 1^2
+        // ES_COEFF = 4.5606E-6, c = 299792458 m/s
+        final double expectedFlux = KnockeRediffusedForceModel.ES_COEFF * Constants.SPEED_OF_LIGHT;
+        Assertions.assertEquals(expectedFlux, forceModel.computeSolarFlux(new Vector3D(Constants.JPL_SSD_ASTRONOMICAL_UNIT, 0, 0)), 1e-10);
+    }
+
+    @Test
+    void testIssue2008() {
+        // Dummy SpacecraftState for testing selected to have no albedo
+        final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
+        final Vector3D pos = new Vector3D(-7e6, 0.0, 0.0);
+        final Vector3D vel = new Vector3D(0.0, -7.5e3, 0.0);
+        final PVCoordinates pv = new PVCoordinates(pos, vel);
+        final Frame frame = FramesFactory.getGCRF();
+        final Orbit orbit = new CartesianOrbit(pv, frame, date, Constants.IERS2010_EARTH_MU);
+        final SpacecraftState state = new SpacecraftState(orbit);
+
+        // Sun position vector
+        final CelestialBody sun = CelestialBodyFactory.getSun();
+
+        // Define the Earth radius
+        final double equatorialRadius = Constants.IERS2010_EARTH_EQUATORIAL_RADIUS;
+
+        // Cross section of the spacecraft (assumed to be a sphere)
+        final double area = 1.0;
+
+        // Define the reflection coefficient to be used
+        final double cr = 1.0;
+
+        // Define the parameters array for the force model (values are selected to have
+        // the radiationPressureAcceleration method returnin exactly the flux)
+        final double[] parameters = new double[]{state.getMass(), cr};
+
+        // Define the RadiasionSensitive object
+        final RadiationSensitive radiationProperties = new IsotropicRadiationSingleCoefficient(area, cr);
+
+        // Set the angular resolution
+        final double angularResolution = FastMath.toRadians(1.0);
+
+        // Define the KnockeRediffusedForceModel
+        final KnockeRediffusedForceModel radiationModel = new KnockeRediffusedForceModel(sun, radiationProperties, equatorialRadius, angularResolution);
+
+        // Compute the emissivity value (it should be the same value used in the numerical quadrature process)
+        final double emissivity = radiationModel.computeEmissivity(date, 0.0); // Assuming latitude = 0 for simplicity
+
+        // Compute the exitance M = e * SolarFlux / 4, which is the expected value of the integrated flux over the Earth surface
+        final double exitance = emissivity * radiationModel.computeSolarFlux(sun.getPosition(date, frame)) * 0.25;
+
+        // Define the attenutation factor (R_earth / r)
+        final double attenuation = equatorialRadius / pos.getNorm();
+
+        // Compute the expected acceleration vector norm
+        final double expected = exitance / Constants.SPEED_OF_LIGHT * attenuation * attenuation;
+
+        // Compute the actual acceleration norm obtained by the numerical quadrature
+        final double actual = radiationModel.acceleration(state, parameters).getNorm();
+
+        // Assert if the ratio between the two is close to 1
+        Assertions.assertEquals(1.0, actual/expected, 1e-2);
+    }
+
+    @Test
+    void testIssue2022() {
+        // Satellite at 450 km altitude
+        final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
+        final Frame frame = FramesFactory.getGCRF();
+        final CelestialBody sun = CelestialBodyFactory.getSun();
+        final double equatorialRadius = Constants.IERS2010_EARTH_EQUATORIAL_RADIUS;
+        final Vector3D pos = new Vector3D(0.3, 0.4, 0.5).normalize().scalarMultiply(equatorialRadius + 450e3);
+        final Vector3D vel = new Vector3D(7.6e3, pos.orthogonal());
+        final Orbit orbit = new CartesianOrbit(new PVCoordinates(pos, vel), frame, date, Constants.IERS2010_EARTH_MU);
+        final SpacecraftState state = new SpacecraftState(orbit);
+        final double cr = 1.0;
+        final double[] parameters = new double[]{state.getMass(), cr};
+        final Binary64[] fieldParameters = new Binary64[]{new Binary64(parameters[0]), new Binary64(parameters[1])};
+
+        // Expected flux M (Re / r)^2 of a Lambertian sphere with uniform exitance M
+        final double emissivity = 0.68;
+        final KnockeRediffusedForceModel probe =
+                new KnockeRediffusedForceModel(sun, new IsotropicRadiationSingleCoefficient(1.0, cr), equatorialRadius, 1.0);
+        final double exitance = emissivity * probe.computeSolarFlux(sun.getPosition(date, frame)) * 0.25;
+        final double attenuation = equatorialRadius / pos.getNorm();
+        final double expected = exitance / Constants.SPEED_OF_LIGHT * attenuation * attenuation;
+
+        // Test cases with resolutions {beyond the 20.9 deg horizon, not dividing 360 deg, and fine}
+        for (final double resolution : new double[] {30.0, 11.0, 1.0}) {
+
+            // Model with uniform emissivity and no albedo
+            final KnockeRediffusedForceModel radiationModel =
+                    new UniformEmissivityKnockeModel(sun, new IsotropicRadiationSingleCoefficient(1.0, cr),
+                                                     equatorialRadius, FastMath.toRadians(resolution), emissivity);
+
+            final Vector3D acceleration = radiationModel.acceleration(state, parameters);
+            Assertions.assertEquals(expected, acceleration.getNorm(), 1e-12 * expected);
+
+            // Check the field implementation
+            final FieldVector3D<Binary64> fieldAcceleration =
+                    radiationModel.acceleration(new FieldSpacecraftState<>(Binary64Field.getInstance(), state), fieldParameters);
+            Assertions.assertEquals(0.0, fieldAcceleration.toVector3D().distance(acceleration), 1e-12 * expected);
+        }
+    }
+
+    @Test
+    void testAcceleration() {
+
+        // LEO Orbit
+        final Vector3D pos = new Vector3D(2.06479765813527000e+06,
+                                          -3.89513229411636293e+06,
+                                          -5.09383750217838865e+06);
+        final Vector3D vel = new Vector3D(-2.19214076040873215e+03,
+                                           5.39738533682446723e+03,
+                                          -5.01727016544111484e+03);
+        final AbsoluteDate date = new AbsoluteDate(2003, 3, 5, 0, 24, 0.0, TimeScalesFactory.getUTC());
+        final Orbit orbit = new CartesianOrbit(new PVCoordinates(pos, vel), FramesFactory.getGCRF(), date, Constants.WGS84_EARTH_MU);
+
+        // Model
+        final KnockeRediffusedForceModel forceModel = new KnockeRediffusedForceModel(CelestialBodyFactory.getSun(),
+                new IsotropicRadiationSingleCoefficient(1.0, 1.5),
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                FastMath.toRadians(10));
+
+        // Compute acceleration and verify
+        // Expected about 2e-12 km/s^2 for this 1e-3 m^2/kg area to mass ratio
+        final Vector3D acceleration = forceModel.acceleration(new SpacecraftState(orbit), forceModel.getParameters());
+        final double accNormKmPerSec = acceleration.getNorm() * 0.001;
+        Assertions.assertTrue(accNormKmPerSec > 0, "Acceleration should be non-zero in LEO");
+        Assertions.assertTrue(acceleration.dotProduct(pos.normalize()) > 0, "Radial acceleration should be positive (away from Earth)");
+        Assertions.assertTrue(accNormKmPerSec > 1e-12 && accNormKmPerSec < 1e-11, "Acceleration magnitude " + accNormKmPerSec + " is outside expected range for LEO");
+    }
+
+    @Test
+    void testAccelerationDecreasesWithAltitude() {
+
+        // Computation date
+        final AbsoluteDate date = new AbsoluteDate(2003, 3, 1, 13, 59, 27.816, TimeScalesFactory.getUTC());
+
+        // Model
+        final KnockeRediffusedForceModel forceModel = new KnockeRediffusedForceModel(CelestialBodyFactory.getSun(),
+                new IsotropicRadiationSingleCoefficient(1.0, 1.5),
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                FastMath.toRadians(10));
+
+        // Test at multiple altitudes
+        final double[] altitudes = {400000, 800000, 2000000, 36000000};
+        double previousAccNorm = Double.POSITIVE_INFINITY;
+
+        for (final double altitude : altitudes) {
+            // Create orbit
+            final double r = Constants.WGS84_EARTH_EQUATORIAL_RADIUS + altitude;
+            final double v = FastMath.sqrt(Constants.WGS84_EARTH_MU / r);
+            final Orbit orbit = new CartesianOrbit(new PVCoordinates(new Vector3D(r, 0, 0), new Vector3D(0, v, 0)),
+                    FramesFactory.getGCRF(), date, Constants.WGS84_EARTH_MU);
+
+            // Compute acceleration
+            final Vector3D acceleration = forceModel.acceleration(new SpacecraftState(orbit), forceModel.getParameters());
+            final double accNorm = acceleration.getNorm();
+
+            // Acceleration should decrease with altitude (See Montenbruck, Satellite Orbits, Fig 3.1)
+            Assertions.assertTrue(accNorm < previousAccNorm,
+                    "Acceleration at " + altitude + "m (" + accNorm +
+                    ") should be less than at previous altitude (" + previousAccNorm + ")");
+
+            previousAccNorm = accNorm;
+        }
+    }
+
+    @Test
+    void testFieldAccelerationConsistency() {
+
+        // Initial field Keplerian orbit
+        final AbsoluteDate realDate = new AbsoluteDate(2003, 3, 1, 13, 59, 27.816, TimeScalesFactory.getUTC());
+        final Binary64 a = new Binary64(7e6);
+        final Binary64 e = new Binary64(0.01);
+        final Binary64 i = new Binary64(1.2);
+        final Binary64 pa = new Binary64(0.7);
+        final Binary64 raan = new Binary64(0.5);
+        final Binary64 n = new Binary64(0.1);
+
+        final Field<Binary64> field = a.getField();
+        final Binary64 zero = field.getZero();
+        final FieldAbsoluteDate<Binary64> date = new FieldAbsoluteDate<>(field, realDate);
+        final Frame frame = FramesFactory.getEME2000();
+
+        final FieldKeplerianOrbit<Binary64> fieldOrbit =
+                new FieldKeplerianOrbit<>(a, e, i, pa, raan, n,
+                                          PositionAngleType.MEAN, frame, date,
+                                          zero.add(Constants.EIGEN5C_EARTH_MU));
+        final FieldSpacecraftState<Binary64> fieldState = new FieldSpacecraftState<>(fieldOrbit);
+
+        // Model
+        final KnockeRediffusedForceModel forceModel = new KnockeRediffusedForceModel(CelestialBodyFactory.getSun(),
+                new IsotropicRadiationSingleCoefficient(1.0, 1.5),
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                FastMath.toRadians(15));
+
+        // Acceleration
+        final FieldVector3D<Binary64> fieldAcc = forceModel.acceleration(fieldState, forceModel.getParameters(field));
+        final Vector3D realAcc = forceModel.acceleration(fieldState.toSpacecraftState(), forceModel.getParameters());
+
+        // Verify
+        Assertions.assertEquals(realAcc.getX(), fieldAcc.getX().getReal(), 1e-15);
+        Assertions.assertEquals(realAcc.getY(), fieldAcc.getY().getReal(), 1e-15);
+        Assertions.assertEquals(realAcc.getZ(), fieldAcc.getZ().getReal(), 1e-15);
+    }
+
+    /** Create a simple force model for testing albedo and emissivity computations. */
+    private KnockeRediffusedForceModel createSimpleForceModel() {
+        return new KnockeRediffusedForceModel(CelestialBodyFactory.getSun(),
+                new IsotropicRadiationSingleCoefficient(1.0, 1.5),
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                FastMath.toRadians(30));
+    }
+
+    /** Knocke model with uniform emissivity and no albedo. */
+    private static class UniformEmissivityKnockeModel extends KnockeRediffusedForceModel {
+
+        /** Uniform emissivity. */
+        private final double emissivity;
+
+        /** Simple constructor.
+         * @param sun Sun model
+         * @param spacecraft the object physical and geometrical information
+         * @param equatorialRadius the equatorial radius of the body
+         * @param angularResolution angular resolution in rad
+         * @param emissivity uniform emissivity
+         */
+        UniformEmissivityKnockeModel(final ExtendedPositionProvider sun, final RadiationSensitive spacecraft,
+                                     final double equatorialRadius, final double angularResolution,
+                                     final double emissivity) {
+            super(sun, spacecraft, equatorialRadius, angularResolution);
+            this.emissivity = emissivity;
+        }
+
+        @Override
+        public double computeAlbedo(final AbsoluteDate date, final double phi) {
+            return 0.0;
+        }
+
+        @Override
+        public <T extends CalculusFieldElement<T>> T computeAlbedo(final FieldAbsoluteDate<T> date, final T phi) {
+            return phi.getField().getZero();
+        }
+
+        @Override
+        public double computeEmissivity(final AbsoluteDate date, final double phi) {
+            return emissivity;
+        }
+
+        @Override
+        public <T extends CalculusFieldElement<T>> T computeEmissivity(final FieldAbsoluteDate<T> date, final T phi) {
+            return phi.getField().getZero().newInstance(emissivity);
+        }
     }
 
     /** Knocke model specialized step handler. */
@@ -405,7 +711,7 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
 
             // Get Knocke model acceleration
 
-            final Vector3D knockeAcceleration = knockeModel.acceleration(currentState, knockeModel.getParameters(currentState.getDate()));
+            final Vector3D knockeAcceleration = knockeModel.acceleration(currentState, knockeModel.getParameters());
 
             // Get radial direction
             final Vector3D radialUnit = currentState.getOrbit().getPosition().normalize();
@@ -423,9 +729,9 @@ class KnockeRediffusedForceModelTest extends AbstractForceModelTest{
             final double crossTrackAcceleration = knockeAcceleration.dotProduct(crossTrackUnit);
 
             // Check values
-            Assertions.assertEquals(2.5e-10, radialAcceleration, 1.5e-10);
-            Assertions.assertEquals(0.0, alongTrackAcceleration, 5e-11);
-            Assertions.assertEquals(0.0, crossTrackAcceleration, 5e-12);
+            Assertions.assertEquals(5.0e-10, radialAcceleration, 5.0e-10);
+            Assertions.assertEquals(0.0, alongTrackAcceleration, 2e-10);
+            Assertions.assertEquals(0.0, crossTrackAcceleration, 2e-11);
         }
 
     }

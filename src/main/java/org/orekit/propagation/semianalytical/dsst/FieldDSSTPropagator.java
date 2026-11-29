@@ -41,7 +41,7 @@ import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
 import org.orekit.orbits.FieldEquinoctialOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
@@ -51,6 +51,8 @@ import org.orekit.propagation.conversion.osc2mean.DSSTTheory;
 import org.orekit.propagation.conversion.osc2mean.FixedPointConverter;
 import org.orekit.propagation.conversion.osc2mean.MeanTheory;
 import org.orekit.propagation.conversion.osc2mean.OsculatingToMeanConverter;
+import org.orekit.propagation.events.FieldEventDetector;
+import org.orekit.propagation.events.handlers.FieldEventHandler;
 import org.orekit.propagation.integration.FieldAbstractIntegratedPropagator;
 import org.orekit.propagation.integration.FieldStateMapper;
 import org.orekit.propagation.semianalytical.dsst.forces.DSSTForceModel;
@@ -60,12 +62,8 @@ import org.orekit.propagation.semianalytical.dsst.utilities.FieldAuxiliaryElemen
 import org.orekit.propagation.semianalytical.dsst.utilities.FixedNumberInterpolationGrid;
 import org.orekit.propagation.semianalytical.dsst.utilities.InterpolationGrid;
 import org.orekit.propagation.semianalytical.dsst.utilities.MaxGapInterpolationGrid;
-import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.FieldDataDictionary;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterObserver;
-import org.orekit.utils.TimeSpanMap;
 
 /**
  * This class propagates {@link org.orekit.orbits.FieldOrbit orbits} using the DSST theory.
@@ -89,7 +87,7 @@ import org.orekit.utils.TimeSpanMap;
  * </ul>
  * <p>
  * From these configuration parameters, only the initial state is mandatory.
- * The default propagation settings are in {@link OrbitType#EQUINOCTIAL equinoctial}
+ * The default propagation settings are in {@link OrbitParamsType#EQUINOCTIAL equinoctial}
  * parameters with {@link PositionAngleType#TRUE true} longitude argument.
  * The central attraction coefficient used to define the initial orbit will be used.
  * However, specifying only the initial state would mean the propagator would use
@@ -205,7 +203,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         forceModels = new ArrayList<>();
         initMapper(getField());
         // DSST uses only equinoctial orbits and mean longitude argument
-        setOrbitType(OrbitType.EQUINOCTIAL);
+        setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         setPositionAngleType(PositionAngleType.MEAN);
         setAttitudeProvider(attitudeProvider);
         setInterpolationGridToFixedNumberOfPoints(INTERPOLATION_POINTS_PER_STEP);
@@ -252,7 +250,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         forceModels = new ArrayList<>();
         initMapper(field);
         // DSST uses only equinoctial orbits and mean longitude argument
-        setOrbitType(OrbitType.EQUINOCTIAL);
+        setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         setPositionAngleType(PositionAngleType.MEAN);
         setAttitudeProvider(attitudeProvider);
         setInterpolationGridToFixedNumberOfPoints(INTERPOLATION_POINTS_PER_STEP);
@@ -408,29 +406,18 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
      */
     public void addForceModel(final DSSTForceModel force) {
 
-        if (force instanceof DSSTNewtonianAttraction) {
+        if (force instanceof final DSSTNewtonianAttraction na) {
             // we want to add the central attraction force model
 
-            try {
-                // ensure we are notified of any mu change
-                force.getParametersDrivers().getFirst().addObserver(new ParameterObserver() {
-                    /** {@inheritDoc} */
-                    @Override
-                    public void valueChanged(final double previousValue, final ParameterDriver driver, final AbsoluteDate date) {
-                        // mu PDriver should have only 1 span
-                        superSetMu(getField().getZero().newInstance(driver.getValue()));
-                    }
-                    /** {@inheritDoc} */
-                    @Override
-                    public void valueSpanMapChanged(final TimeSpanMap<Double> previousValue, final ParameterDriver driver) {
-                        // mu PDriver should have only 1 span
-                        superSetMu(getField().getZero().newInstance(driver.getValue()));
-                    }
-                });
-            } catch (OrekitException oe) {
-                // this should never happen
-                throw new OrekitInternalError(oe);
-            }
+            // ensure the state mapper knows about the new mu
+            final T zero = getField().getZero();
+            superSetMu(zero.newInstance(na.getMu()));
+
+            // ensure we are notified of any mu change
+            force.
+                getParametersDrivers().
+                getFirst().
+                addObserver((previousValue, driver) -> superSetMu(zero.newInstance(driver.getValue())));
 
             if (hasNewtonianAttraction()) {
                 // there is already a central attraction model, replace it
@@ -489,8 +476,8 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
      * @return orbit type used for propagation
      */
     @Override
-    public OrbitType getOrbitType() {
-        return super.getOrbitType();
+    public OrbitParamsType getOrbitParamsType() {
+        return super.getOrbitParamsType();
     }
 
     /** Get propagation parameter type.
@@ -529,8 +516,9 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         final List<FieldShortPeriodTerms<T>> shortPeriodTerms = new ArrayList<>();
         for (final DSSTForceModel force : forces) {
             force.registerAttitudeProvider(attitudeProvider);
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters(mean.getDate().getField(), mean.getDate())));
-            force.updateShortPeriodTerms(force.getParametersAllValues(mean.getDate().getField()), mean);
+            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING,
+                                                                     force.getParameters(mean.getDate().getField())));
+            force.updateShortPeriodTerms(force.getParameters(mean.getDate().getField()), mean);
         }
 
         final FieldEquinoctialOrbit<T> osculatingOrbit = computeOsculatingOrbit(mean, shortPeriodTerms);
@@ -683,7 +671,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         // initialize all perturbing forces
         final List<FieldShortPeriodTerms<T>> shortPeriodTerms = new ArrayList<>();
         for (final DSSTForceModel force : forceModels) {
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, type, force.getParameters(getField(), initialState.getDate())));
+            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, type, force.getParameters(getField())));
         }
         mapper.setShortPeriodTerms(shortPeriodTerms);
 
@@ -692,7 +680,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
             final FieldShortPeriodicsHandler spHandler = new FieldShortPeriodicsHandler(forceModels);
             // Compute short periodic coefficients for this point
             for (DSSTForceModel forceModel : forceModels) {
-                forceModel.updateShortPeriodTerms(forceModel.getParametersAllValues(getField()), initialState);
+                forceModel.updateShortPeriodTerms(forceModel.getParameters(getField()), initialState);
 
             }
             final Collection<FieldODEStepHandler<T>> stepHandlers = new ArrayList<>();
@@ -714,9 +702,15 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
     @Override
     protected void afterIntegration() {
         // remove the special short periodics step handler if added before
-        if (isMeanOrbit() ==  PropagationType.OSCULATING) {
+        if (isMeanOrbit() == PropagationType.OSCULATING) {
             final List<FieldODEStepHandler<T>> preserved = new ArrayList<>();
             final FieldODEIntegrator<T> integrator = getIntegrator();
+            for (final FieldODEStepHandler<T> sp : integrator.getStepHandlers()) {
+                // FieldShortPeriodicsHandler is a non-static inner class, generic type is then implicit. Class name should be enough to identify it.
+                if (!sp.getClass().getSimpleName().equals("FieldShortPeriodicsHandler")) {
+                    preserved.add(sp);
+                }
+            }
 
             // clear the list
             integrator.clearStepHandlers();
@@ -742,7 +736,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
 
         final T[] mean = MathArrays.buildArray(meanState.getDate().getField(), 6);
         final T[] meanDot = MathArrays.buildArray(meanState.getDate().getField(), 6);
-        OrbitType.EQUINOCTIAL.mapOrbitToArray(meanState.getOrbit(), PositionAngleType.MEAN, mean, meanDot);
+        OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(meanState.getOrbit(), PositionAngleType.MEAN, mean, meanDot);
         final T[] y = mean.clone();
         for (final FieldShortPeriodTerms<T> spt : shortPeriodTerms) {
             final T[] shortPeriodic = spt.value(meanState.getOrbit());
@@ -750,7 +744,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
                 y[i] = y[i].add(shortPeriodic[i]);
             }
         }
-        return (FieldEquinoctialOrbit<T>) OrbitType.EQUINOCTIAL.mapArrayToOrbit(y, meanDot,
+        return (FieldEquinoctialOrbit<T>) OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(y, meanDot,
                                                                                 PositionAngleType.MEAN, meanState.getDate(),
                                                                                 meanState.getOrbit().getMu(), meanState.getFrame());
     }
@@ -770,14 +764,14 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
 
     /** {@inheritDoc}
      * <p>
-     * Note that for DSST, orbit type is hardcoded to {@link OrbitType#EQUINOCTIAL}
+     * Note that for DSST, orbit type is hardcoded to {@link OrbitParamsType#EQUINOCTIAL}
      * and position angle type is hardcoded to {@link PositionAngleType#MEAN}, so
      * the corresponding parameters are ignored.
      * </p>
      */
     @Override
     protected FieldStateMapper<T> createMapper(final FieldAbsoluteDate<T> referenceDate, final T mu,
-                                               final OrbitType ignoredOrbitType, final PositionAngleType ignoredPositionAngleType,
+                                               final OrbitParamsType ignoredOrbitParamsType, final PositionAngleType ignoredPositionAngleType,
                                                final AttitudeProvider attitudeProvider, final Frame frame) {
 
         // create a mapper with the common settings provided as arguments
@@ -794,6 +788,19 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         mapper = newMapper;
         return mapper;
 
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected FieldSpacecraftState<T> resetIntegrationStateAtEvent(final FieldEventHandler<T> handler, final FieldEventDetector<T> detector,
+                                                                   final FieldSpacecraftState<T> oldState) {
+        final FieldSpacecraftState<T> newState = super.resetIntegrationStateAtEvent(handler, detector, oldState);
+        if (PropagationType.MEAN.equals(getPropagationType())) {
+            // newState is a mean state, no need to convert it
+            return newState;
+        }
+        // newState is an osculating state, it must be converted to mean state because DSST integrates mean elements
+        return computeMeanState(newState, getAttitudeProvider(), forceModels);
     }
 
     /** Internal mapper using mean parameters plus short periodic terms. */
@@ -817,7 +824,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         FieldMeanPlusShortPeriodicMapper(final FieldAbsoluteDate<T> referenceDate, final T mu,
                                          final AttitudeProvider attitudeProvider, final Frame frame) {
 
-            super(referenceDate, mu, OrbitType.EQUINOCTIAL, PositionAngleType.MEAN, attitudeProvider, frame);
+            super(referenceDate, mu, OrbitParamsType.EQUINOCTIAL, PositionAngleType.MEAN, attitudeProvider, frame);
 
             this.selectedCoefficients = null;
 
@@ -844,7 +851,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
                     coefficients = null;
                     break;
                 case OSCULATING:
-                    final FieldOrbit<T> meanOrbit = OrbitType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
+                    final FieldOrbit<T> meanOrbit = OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
                     coefficients = selectedCoefficients == null ? null : new FieldDataDictionary<>(date.getField());
                     for (final FieldShortPeriodTerms<T> spt : shortPeriodTerms) {
                         final T[] shortPeriodic = spt.value(meanOrbit);
@@ -865,7 +872,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
                 throw new OrekitException(OrekitMessages.NOT_POSITIVE_SPACECRAFT_MASS, mass.getReal());
             }
 
-            final FieldOrbit<T> orbit       = OrbitType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
+            final FieldOrbit<T> orbit       = OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(elements, yDot, PositionAngleType.MEAN, date, getMu(), getFrame());
             final FieldAttitude<T> attitude = getAttitudeProvider().getAttitude(orbit, date, getFrame());
 
             return new FieldSpacecraftState<>(orbit, attitude, mass, coefficients, null);
@@ -876,7 +883,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         @Override
         public void mapStateToArray(final FieldSpacecraftState<T> state, final T[] y, final T[] yDot) {
 
-            OrbitType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, y, yDot);
+            OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, y, yDot);
             y[6] = state.getMass();
 
         }
@@ -977,7 +984,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
 
             // compute the contributions of all perturbing forces
             for (final DSSTForceModel forceModel : forceModels) {
-                final T[] daidt = elementRates(forceModel, state, auxiliaryElements, forceModel.getParametersAllValues(getField()));
+                final T[] daidt = elementRates(forceModel, state, auxiliaryElements, forceModel.getParameters(getField()));
                 for (int i = 0; i < daidt.length; i++) {
                     yDot[i] = yDot[i].add(daidt[i]);
                 }
@@ -1043,7 +1050,7 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
 
             // Compute short periodic coefficients for this step
             for (DSSTForceModel forceModel : forceModels) {
-                forceModel.updateShortPeriodTerms(forceModel.getParametersAllValues(getField()), meanStates);
+                forceModel.updateShortPeriodTerms(forceModel.getParameters(getField()), meanStates);
             }
 
         }

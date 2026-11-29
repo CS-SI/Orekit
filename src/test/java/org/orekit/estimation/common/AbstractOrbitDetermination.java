@@ -62,13 +62,14 @@ import org.orekit.errors.OrekitMessages;
 import org.orekit.estimation.leastsquares.BatchLSEstimator;
 import org.orekit.estimation.leastsquares.SequentialBatchLSEstimator;
 import org.orekit.estimation.measurements.AngularAzEl;
+import org.orekit.estimation.measurements.EarthBasedStation;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.MultiplexedMeasurement;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.PV;
-import org.orekit.estimation.measurements.Position;
+import org.orekit.estimation.measurements.PVMeasurement;
+import org.orekit.estimation.measurements.PositionMeasurement;
 import org.orekit.estimation.measurements.Range;
 import org.orekit.estimation.measurements.RangeRate;
 import org.orekit.estimation.measurements.modifiers.AngularRadioRefractionModifier;
@@ -111,8 +112,7 @@ import org.orekit.files.sinex.Sinex;
 import org.orekit.files.sinex.SinexParser;
 import org.orekit.files.sinex.Station;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
-import org.orekit.forces.gravity.potential.GravityFieldFactory;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.radiation.IsotropicRadiationSingleCoefficient;
 import org.orekit.forces.radiation.RadiationSensitive;
 import org.orekit.frames.EOPHistory;
@@ -123,9 +123,7 @@ import org.orekit.gnss.MeasurementType;
 import org.orekit.gnss.SatelliteSystem;
 import org.orekit.gnss.antenna.FrequencyPattern;
 import org.orekit.models.AtmosphericRefractionModel;
-import org.orekit.models.earth.Geoid;
 import org.orekit.models.earth.ITURP834AtmosphericRefraction;
-import org.orekit.models.earth.ReferenceEllipsoid;
 import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.models.earth.atmosphere.DTM2000;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
@@ -149,7 +147,6 @@ import org.orekit.models.earth.troposphere.TroposphereMappingFunction;
 import org.orekit.models.earth.troposphere.TroposphericModel;
 import org.orekit.models.earth.troposphere.TroposphericModelUtils;
 import org.orekit.models.earth.weather.ConstantPressureTemperatureHumidityProvider;
-import org.orekit.models.earth.weather.GlobalPressureTemperature;
 import org.orekit.models.earth.weather.PressureTemperatureHumidity;
 import org.orekit.models.earth.weather.PressureTemperatureHumidityProvider;
 import org.orekit.models.earth.weather.water.CIPM2007;
@@ -158,7 +155,7 @@ import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -174,10 +171,9 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 import org.orekit.utils.units.Unit;
 
 /** Base class for Orekit orbit determination tutorials.
@@ -395,7 +391,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
         final OutlierFilter<Range>        rangeOutliersManager     = createRangeOutliersManager(parser, false);
         final OutlierFilter<RangeRate>    rangeRateOutliersManager = createRangeRateOutliersManager(parser, false);
         final OutlierFilter<AngularAzEl>  azElOutliersManager      = createAzElOutliersManager(parser, false);
-        final OutlierFilter<PV>           pvOutliersManager        = createPVOutliersManager(parser, false);
+        final OutlierFilter<PVMeasurement>           pvOutliersManager        = createPVOutliersManager(parser, false);
 
         // measurements
         final List<ObservedMeasurement<?>> independentMeasurements = new ArrayList<>();
@@ -609,7 +605,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
     /**
      * Run the Kalman filter estimation.
      * @param input Input configuration file
-     * @param orbitType Orbit type to use (calculation and display)
+     * @param orbitParamsType Orbit type to use (calculation and display)
      * @param print Choose whether the results are printed on console or not
      * @param cartesianOrbitalP Orbital part of the initial covariance matrix in Cartesian formalism
      * @param cartesianOrbitalQ Orbital part of the process noise matrix in Cartesian formalism
@@ -618,7 +614,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
      * @param measurementP Measurement part of the initial covariance matrix
      * @param measurementQ Measurement part of the process noise matrix
      */
-    protected ResultKalman runKalman(final File input, final OrbitType orbitType, final boolean print,
+    protected ResultKalman runKalman(final File input, final OrbitParamsType orbitParamsType, final boolean print,
                                      final RealMatrix cartesianOrbitalP, final RealMatrix cartesianOrbitalQ,
                                      final RealMatrix propagationP, final RealMatrix propagationQ,
                                      final RealMatrix measurementP, final RealMatrix measurementQ,
@@ -645,7 +641,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
         Orbit initialGuess = createOrbit(parser, getMu());
 
         // Convert to desired orbit type
-        initialGuess = orbitType.convertType(initialGuess);
+        initialGuess = orbitParamsType.convertType(initialGuess);
 
         // IERS conventions
         final IERSConventions conventions;
@@ -681,7 +677,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
         final OutlierFilter<Range>        rangeOutliersManager     = createRangeOutliersManager(parser, true);
         final OutlierFilter<RangeRate>    rangeRateOutliersManager = createRangeRateOutliersManager(parser, true);
         final OutlierFilter<AngularAzEl>  azElOutliersManager      = createAzElOutliersManager(parser, true);
-        final OutlierFilter<PV>           pvOutliersManager        = createPVOutliersManager(parser, true);
+        final OutlierFilter<PVMeasurement>           pvOutliersManager        = createPVOutliersManager(parser, true);
 
         // measurements
         final List<ObservedMeasurement<?>> independentMeasurements = new ArrayList<>();
@@ -754,10 +750,10 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
         estimatedMeasurementsParameters.sort();
 
         // Orbital covariance matrix initialization
-        // Jacobian of the orbital parameters w/r to Cartesian
-        final double[][] dYdC = new double[6][6];
-        initialGuess.getJacobianWrtCartesian(propagatorBuilder.getPositionAngleType(), dYdC);
-        final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
+        // Jacobian of the builder parameters w/r to Cartesian. It is asked to the builder
+        // rather than to the orbit, as the builder parameters are not necessarily an orbit
+        // type: TLE and specialized GNSS propagators use their own orbital elements.
+        final RealMatrix Jac = propagatorBuilder.getOrbitalStateFactory().getJacobianWrtCartesian();
         RealMatrix orbitalP = Jac.multiply(cartesianOrbitalP.multiply(Jac.transpose()));
 
         // Orbital process noise matrix
@@ -883,14 +879,14 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
       * And run the propagation until the last measurement to get the reference orbit at the same date
       * as the Kalman filter
       * @param input Input configuration file
-      * @param orbitType Orbit type to use (calculation and display)
+      * @param orbitParamsType Orbit type to use (calculation and display)
       * @param refPosition Initial reference position
       * @param refVelocity Initial reference velocity
       * @param refPropagationParameters Reference propagation parameters
       * @param finalDate The final date to usefinal dateame date as the Kalman filter
       * @throws IOException Input file cannot be opened
       */
-     protected Orbit runReference(final File input, final OrbitType orbitType,
+     protected Orbit runReference(final File input, final OrbitParamsType orbitParamsType,
                                   final Vector3D refPosition, final Vector3D refVelocity,
                                   final ParameterDriversList refPropagationParameters,
                                   final AbsoluteDate finalDate) throws IOException {
@@ -910,7 +906,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                                                     getMu());
 
          // Convert to desired orbit type
-         initialRefOrbit = orbitType.convertType(initialRefOrbit);
+         initialRefOrbit = orbitParamsType.convertType(initialRefOrbit);
 
          // IERS conventions
          final IERSConventions conventions;
@@ -932,10 +928,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
              for (DelegatingDriver refDriver : refPropagationParameters.getDrivers()) {
                  for (DelegatingDriver driver : propagatorBuilder.getPropagationParametersDrivers().getDrivers()) {
                      if (driver.getName().equals(refDriver.getName())) {
-                         for (Span<Double> span = driver.getValueSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                             driver.setValue(refDriver.getValue(initialRefOrbit.getDate()), span.getStart());
-                         }
+                         driver.setValue(refDriver.getValue());
                      }
                  }
              }
@@ -1056,7 +1049,8 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                             new MarshallSolarActivityFutureEstimation(MarshallSolarActivityFutureEstimation.DEFAULT_SUPPORTED_NAMES,
                                                                       MarshallSolarActivityFutureEstimation.StrengthLevel.AVERAGE);
             final Atmosphere atmosphere = new DTM2000(msafe, CelestialBodyFactory.getSun(), body);
-            final List<ParameterDriver> drivers = setDrag(propagatorBuilder, atmosphere, new IsotropicDrag(area, cd));
+            final List<ParameterDriver> drivers = setDrag(propagatorBuilder, atmosphere,
+                                                          new IsotropicDragBuilder(area).addDragCoeff(cd).build());
             if (cdEstimated) {
                 for (final ParameterDriver driver : drivers) {
                     if (driver.getName().equals(DragSensitive.DRAG_COEFFICIENT)) {
@@ -1439,9 +1433,6 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
         }
 
         final EOPHistory eopHistory = FramesFactory.findEOP(body.getBodyFrame());
-        Geoid geoid = new Geoid(GravityFieldFactory.getNormalizedProvider(9, 9),
-                                ReferenceEllipsoid.getWgs84(body.getBodyFrame()));
-        final GlobalPressureTemperature gpt = new GlobalPressureTemperature(geoid, TimeScalesFactory.getUTC());
         for (int i = 0; i < stationNames.length; ++i) {
 
             // displacements
@@ -1482,12 +1473,12 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
             final TopocentricFrame topo = new TopocentricFrame(body, position, stationNames[i]);
             final PressureTemperatureHumidityProvider pth0Provider =
                             TroposphericModelUtils.STANDARD_ATMOSPHERE_PROVIDER;
-            final GroundStation station = new GroundStation(topo, eopHistory, displacements);
-            station.getClockBiasDriver().setReferenceValue(stationClockOffsets[i]);
-            station.getClockBiasDriver().setValue(stationClockOffsets[i]);
-            station.getClockBiasDriver().setMinValue(stationClockOffsetsMin[i]);
-            station.getClockBiasDriver().setMaxValue(stationClockOffsetsMax[i]);
-            station.getClockBiasDriver().setSelected(stationClockOffsetEstimated[i]);
+            final GroundStation station = new EarthBasedStation(topo, eopHistory, displacements);
+            station.getClockModel().getBiasDriver().setReferenceValue(stationClockOffsets[i]);
+            station.getClockModel().getBiasDriver().setValue(stationClockOffsets[i]);
+            station.getClockModel().getBiasDriver().setMinValue(stationClockOffsetsMin[i]);
+            station.getClockModel().getBiasDriver().setMaxValue(stationClockOffsetsMax[i]);
+            station.getClockModel().getBiasDriver().setSelected(stationClockOffsetEstimated[i]);
             station.getEastOffsetDriver().setSelected(stationPositionEstimated[i]);
             station.getNorthOffsetDriver().setSelected(stationPositionEstimated[i]);
             station.getZenithOffsetDriver().setSelected(stationPositionEstimated[i]);
@@ -1766,7 +1757,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
      * @param isDynamic if true, the filter should have adjustable standard deviation
      * @return outliers manager (null if none configured)
      */
-    private OutlierFilter<PV> createPVOutliersManager(final KeyValueFileParser<ParameterKey> parser, boolean isDynamic) {
+    private OutlierFilter<PVMeasurement> createPVOutliersManager(final KeyValueFileParser<ParameterKey> parser, boolean isDynamic) {
         needsBothOrNeither(parser,
                            ParameterKey.PV_OUTLIER_REJECTION_MULTIPLIER,
                            ParameterKey.PV_OUTLIER_REJECTION_STARTING_ITERATION);
@@ -1796,7 +1787,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
     private ObservableSatellite createObservableSatellite(final KeyValueFileParser<ParameterKey> parser)
         throws NoSuchElementException {
         final ObservableSatellite obsSat = new ObservableSatellite(0);
-        final ParameterDriver clockBiasDriver = obsSat.getClockBiasDriver();
+        final ParameterDriver clockBiasDriver = obsSat.getClockModel().getBiasDriver(); // TODO this is not a good long term solution
         if (parser.containsKey(ParameterKey.ON_BOARD_CLOCK_OFFSET)) {
         	// date = null okay if validity period is infinite = only 1 estimation over the all period
             clockBiasDriver.setReferenceValue(parser.getDouble(ParameterKey.ON_BOARD_CLOCK_OFFSET));
@@ -1921,12 +1912,10 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
      * @param parser input file parser
      * @param key name of the file
      * @return container for sinex data or null if key does not exist
-     * @throws IOException if file is not read properly
      */
     private Sinex readSinexFile(final File input,
                                 final KeyValueFileParser<ParameterKey> parser,
-                                final ParameterKey key)
-        throws IOException {
+                                final ParameterKey key) {
 
         // Verify if the key is defined
         if (parser.containsKey(key)) {
@@ -1980,7 +1969,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                                                           final OutlierFilter<Range> rangeOutliersManager,
                                                           final OutlierFilter<RangeRate> rangeRateOutliersManager,
                                                           final OutlierFilter<AngularAzEl> azElOutliersManager,
-                                                          final OutlierFilter<PV> pvOutliersManager)
+                                                          final OutlierFilter<PVMeasurement> pvOutliersManager)
         throws IOException {
 
         final List<ObservedMeasurement<?>> measurements = new ArrayList<>();
@@ -2032,7 +2021,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                             addIfNonZeroWeight(angular, measurements);
                             break;
                         case "PV" :
-                            final PV pv = new PVParser().parseFields(fields, stations, pvData, satellite,
+                            final PVMeasurement pv = new PVParser().parseFields(fields, stations, pvData, satellite,
                                                                      satRangeBias, weights,
                                                                      line, lineNumber, source.getName());
                             if (pvOutliersManager != null) {
@@ -2187,7 +2176,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
          for (final CPFCoordinate coordinates : ephemeris.getCoordinates()) {
              AbsoluteDate date = coordinates.getDate();
              final Vector3D posInertial = ephFrame.getStaticTransformTo(initialGuess.getFrame(), date).transformPosition(coordinates.getPosition());
-             measurements.add(new Position(date, posInertial, 1, 1, satellite));
+             measurements.add(new PositionMeasurement(date, posInertial, 1, 1, satellite));
          }
 
          // Return
@@ -2421,7 +2410,7 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
         List<ParameterDriver> list = new ArrayList<>(parameters.getDrivers());
         if (sort) {
             // sort the parameters lexicographically
-            list.sort(new Comparator<ParameterDriver>() {
+            list.sort(new Comparator<>() {
 
                 /** {@inheritDoc} */
                 @Override
@@ -2559,9 +2548,9 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                                EvaluationLogger<RangeRate> rangeRateLog,
                                EvaluationLogger<AngularAzEl> azimuthLog,
                                EvaluationLogger<AngularAzEl> elevationLog,
-                               EvaluationLogger<Position> positionOnlyLog,
-                               EvaluationLogger<PV> positionLog,
-                               EvaluationLogger<PV> velocityLog) {
+                               EvaluationLogger<PositionMeasurement> positionOnlyLog,
+                               EvaluationLogger<PVMeasurement> positionLog,
+                               EvaluationLogger<PVMeasurement> velocityLog) {
         
         // Get measurement type and send measurement to proper logger.
         final String measurementType = evaluation.getObservedMeasurement().getMeasurementType();
@@ -2593,17 +2582,17 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                 }
                 break;
             }
-            case Position.MEASUREMENT_TYPE: {
+            case PositionMeasurement.MEASUREMENT_TYPE: {
                 @SuppressWarnings("unchecked")
-                final EstimatedMeasurement<Position> ev = (EstimatedMeasurement<Position>) evaluation;
+                final EstimatedMeasurement<PositionMeasurement> ev = (EstimatedMeasurement<PositionMeasurement>) evaluation;
                 if (positionOnlyLog != null) {
                     positionOnlyLog.log(ev);
                 }
                 break;
             }
-            case PV.MEASUREMENT_TYPE: {
+            case PVMeasurement.MEASUREMENT_TYPE: {
                 @SuppressWarnings("unchecked")
-                final EstimatedMeasurement<PV> ev = (EstimatedMeasurement<PV>) evaluation;
+                final EstimatedMeasurement<PVMeasurement> ev = (EstimatedMeasurement<PVMeasurement>) evaluation;
                 if (positionLog != null) {
                     positionLog.log(ev);
                 }
@@ -2707,10 +2696,10 @@ public abstract class AbstractOrbitDetermination<T extends PropagatorBuilder> {
                     stationName = ((EstimatedMeasurement<AngularAzEl>) estimatedMeasurement).
                             getObservedMeasurement().getStation().getBaseFrame().getName();
                     break;
-                case PV.MEASUREMENT_TYPE:
+                case PVMeasurement.MEASUREMENT_TYPE:
                     measType = "PV";
                     break;
-                case Position.MEASUREMENT_TYPE:
+                case PositionMeasurement.MEASUREMENT_TYPE:
                     measType = "POSITION";
                     break;
             }

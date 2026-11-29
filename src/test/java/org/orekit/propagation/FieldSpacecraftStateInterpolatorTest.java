@@ -50,7 +50,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.FieldOrbitHermiteInterpolator;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.analytical.FieldEcksteinHechlerPropagator;
 import org.orekit.propagation.numerical.FieldNumericalPropagator;
@@ -60,7 +60,6 @@ import org.orekit.time.AbstractTimeInterpolator;
 import org.orekit.time.DateComponents;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeInterpolator;
-import org.orekit.time.FieldTimeStamped;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.time.TimeStampedField;
@@ -345,7 +344,7 @@ class FieldSpacecraftStateInterpolatorTest {
         final FieldNumericalPropagator<Binary64> propagator = new FieldNumericalPropagator<>(integrator);
 
         // Configure propagator
-        propagator.setOrbitType(null);
+        propagator.setOrbitParamsType(null);
 
         // Add forces
         final Frame                                itrf      = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
@@ -375,7 +374,7 @@ class FieldSpacecraftStateInterpolatorTest {
         final Binary64   dP         = new Binary64(1);
         final double     minStep    = 0.001;
         final double     maxStep    = 100;
-        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(dP.getReal()).getTolerances(orbit, OrbitType.CARTESIAN);
+        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(dP.getReal()).getTolerances(orbit, OrbitParamsType.CARTESIAN);
 
         return new DormandPrince853FieldIntegrator<>(field, minStep, maxStep, tolerances[0], tolerances[1]);
     }
@@ -737,6 +736,12 @@ class FieldSpacecraftStateInterpolatorTest {
         @SuppressWarnings("unchecked")
         final FieldTimeInterpolator<FieldOrbit<Binary64>, Binary64> orbitInterpolatorMock =
                 Mockito.mock(FieldTimeInterpolator.class);
+        // Stub so FieldSpacecraftStateInterpolator.getNbInterpolationPoints() can resolve to a positive value
+        // (the empty sample is now rejected by the size-vs-nbInterpolationPoints check).
+        Mockito.when(orbitInterpolatorMock.getSubInterpolators())
+                .thenReturn(Collections.singletonList(orbitInterpolatorMock));
+        Mockito.when(orbitInterpolatorMock.getNbInterpolationPoints())
+                .thenReturn(AbstractTimeInterpolator.DEFAULT_INTERPOLATION_POINTS);
 
         final FieldTimeInterpolator<FieldSpacecraftState<Binary64>, Binary64> interpolator =
                 new FieldSpacecraftStateInterpolator<>(2, 1.0e-3, inertialFrame, orbitInterpolatorMock, null, null, null, null);
@@ -745,8 +750,10 @@ class FieldSpacecraftStateInterpolatorTest {
         OrekitIllegalArgumentException thrown = Assertions.assertThrows(OrekitIllegalArgumentException.class, () ->
                                                                         interpolator.interpolate(interpolationDate, states));
 
-        Assertions.assertEquals(OrekitMessages.NOT_ENOUGH_DATA, thrown.getSpecifier());
+        Assertions.assertEquals(OrekitMessages.NOT_ENOUGH_CACHED_NEIGHBORS, thrown.getSpecifier());
         Assertions.assertEquals(0, ((Integer) thrown.getParts()[0]).intValue());
+        Assertions.assertEquals(AbstractTimeInterpolator.DEFAULT_INTERPOLATION_POINTS,
+                                ((Integer) thrown.getParts()[1]).intValue());
 
     }
 
@@ -766,6 +773,12 @@ class FieldSpacecraftStateInterpolatorTest {
         @SuppressWarnings("unchecked")
         final FieldTimeInterpolator<FieldOrbit<Binary64>, Binary64> orbitInterpolatorMock =
                 Mockito.mock(FieldTimeInterpolator.class);
+        // Stub so FieldSpacecraftStateInterpolator.getNbInterpolationPoints() can resolve to a positive value
+        // (the empty sample is now rejected by the size-vs-nbInterpolationPoints check).
+        Mockito.when(orbitInterpolatorMock.getSubInterpolators())
+                .thenReturn(Collections.singletonList(orbitInterpolatorMock));
+        Mockito.when(orbitInterpolatorMock.getNbInterpolationPoints())
+                .thenReturn(AbstractTimeInterpolator.DEFAULT_INTERPOLATION_POINTS);
 
         final FieldTimeInterpolator<FieldSpacecraftState<Binary64>, Binary64> interpolator =
                 new FieldSpacecraftStateInterpolator<>(AbstractTimeInterpolator.DEFAULT_INTERPOLATION_POINTS,
@@ -777,8 +790,10 @@ class FieldSpacecraftStateInterpolatorTest {
         OrekitIllegalArgumentException thrown = Assertions.assertThrows(OrekitIllegalArgumentException.class, () ->
                                                                         interpolator.interpolate(interpolationDate, states));
 
-        Assertions.assertEquals(OrekitMessages.NOT_ENOUGH_DATA, thrown.getSpecifier());
+        Assertions.assertEquals(OrekitMessages.NOT_ENOUGH_CACHED_NEIGHBORS, thrown.getSpecifier());
         Assertions.assertEquals(0, ((Integer) thrown.getParts()[0]).intValue());
+        Assertions.assertEquals(AbstractTimeInterpolator.DEFAULT_INTERPOLATION_POINTS,
+                                ((Integer) thrown.getParts()[1]).intValue());
 
     }
 
@@ -896,7 +911,7 @@ class FieldSpacecraftStateInterpolatorTest {
         }
 
         @Override
-        public List<FieldTimeInterpolator<? extends FieldTimeStamped<Binary64>, Binary64>> getSubInterpolators() {
+        public List<FieldTimeInterpolator<?, Binary64>> getSubInterpolators() {
             return Collections.emptyList();
         }
 

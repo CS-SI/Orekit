@@ -32,8 +32,10 @@ import org.orekit.estimation.measurements.*;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.TopocentricFrame;
-import org.orekit.models.earth.ReferenceEllipsoid;
-import org.orekit.orbits.*;
+import org.orekit.orbits.KeplerianOrbit;
+import org.orekit.orbits.Orbit;
+import org.orekit.orbits.OrbitParamsType;
+import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
@@ -497,7 +499,7 @@ class IodGoodingTest extends AbstractIodTest {
         Assertions.assertEquals(4.24005580583484E7, orbitGooding.getA(), 0.1);
         Assertions.assertEquals(0.004504568388984429, orbitGooding.getE(), 1.0e-10);
         Assertions.assertEquals(FastMath.toRadians(0.09137634765562494), orbitGooding.getI(), 1.0e-10);
-        Assertions.assertEquals(FastMath.toRadians(170.11608706699448), orbitGooding.getPerigeeArgument(), 1.0e-9);
+        Assertions.assertEquals(FastMath.toRadians(170.11608706699448), orbitGooding.getPeriapsisArgument(), 1.0e-9);
         Assertions.assertEquals(FastMath.toRadians(90.77888177203218),
                                 orbitGooding.getRightAscensionOfAscendingNode(),
                                 1.0e-9);
@@ -510,7 +512,7 @@ class IodGoodingTest extends AbstractIodTest {
         // Generate measurements
         final Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true, 1.0e-6, 60.0, 0.001);
+                context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true, 1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
         final List<ObservedMeasurement<?>> measurements = EstimationTestUtils.createMeasurements(propagator,
                                                                                                  new AngularAzElMeasurementCreator(
@@ -551,7 +553,7 @@ class IodGoodingTest extends AbstractIodTest {
         final Frame frame = context.initialOrbit.getFrame();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                         1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements
@@ -621,7 +623,7 @@ class IodGoodingTest extends AbstractIodTest {
         final Frame frame = context.initialOrbit.getFrame();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                         1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements
@@ -681,7 +683,7 @@ class IodGoodingTest extends AbstractIodTest {
         final Frame frame = context.initialOrbit.getFrame();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                         1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements

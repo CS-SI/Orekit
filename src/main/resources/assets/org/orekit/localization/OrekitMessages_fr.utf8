@@ -61,6 +61,9 @@ UNABLE_TO_FIND_RESOURCE=ressource {0} non trouvée dans le classpath
 # no Earth Orientation Parameters loaded
 NO_EARTH_ORIENTATION_PARAMETERS_LOADED=aucun Paramètre d''Orientation de la Terre n''a été chargé
 
+# cannot combine Earth Orientation Parameters at different dates ({0} and {1})
+INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS=impossible de combiner des paramètres d''orientation de la Terre à des dates différentes ({0} et {1})
+
 # missing Earth Orientation Parameters between {0} and {1}
 MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES=Paramètres d''Orientation de la Terre manquants entre {0} et {1}
 
@@ -190,6 +193,9 @@ NOT_POSITIVE_SPACECRAFT_MASS=la masse du véhicule spatial n''est pas positive 
 # too large eccentricity for propagation model: e = {0}
 TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL=excentricité trop grande pour le modèle de propagation : e = {0}
 
+# too large eccentricity for teardrop motion: e > 1e-4
+TOO_LARGE_ECCENTRICITY_FOR_TEARDROP_MOTION=excentricité trop grande pour un mouvement en forme de goutte d'eau : e > 1e-4
+
 # no solar activity available at {0}, data available only in range [{1}, {2}]
 NO_SOLAR_ACTIVITY_AT_DATE=pas de paramètres d''activité du soleil disponibles le {0}, données disponibles uniquement pour l''intervalle [{1}, {2}]
 
@@ -288,12 +294,6 @@ UNEXPECTED_TWO_ELEVATION_VALUES_FOR_ONE_AZIMUTH=données inattendues, deux valeu
 
 # unsupported parameter name {0}, supported names: {1}
 UNSUPPORTED_PARAMETER_NAME=paramètre {0} inconnu, paramètres connus : {1}
-
-# {0} parameter contains several span in its value TimeSpanMap, the {1} method must be called
-PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES=le paramètre {0} contient plusieurs intervalles dans sa TimeSpanMap de valeurs, il faut utiliser la méthode {1}
-
-# setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed
-PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET=la fonction setPeriod a déjà été utilisée pour le paramètre {0}, il faut créer un nouveau paramètre pour changer à nouveau les intervalles d''estimation
 
 # scale factor for parameter {0} is too small: {1}
 TOO_SMALL_SCALE_FOR_PARAMETER=le facteur d''échelle pour le paramètre {0} est trop petit : {1}
@@ -577,11 +577,17 @@ CCSDS_SENSOR_INDEX_ALREADY_USED=index de capteur {0} déjà utilisé
 # missing sensor index {0}
 CCSDS_MISSING_SENSOR_INDEX=index de capteur {0} manquant
 
+# cannot use optional CCSDS value because not present in file
+CCSDS_MISSING_OPTIONAL_VALUE=la valeur optionnelle ne peut pas être utilisée car non présente dans le fichier
+
 # inconsistent number of elements: expected {0}, got {1}
 INCONSISTENT_NUMBER_OF_ELEMENTS=nombre d''éléments incohérent, {0} attendus pour {1} fournis
 
 # Creating an aggregate propagator requires at least one constituent propagator, but none were provided.
 NOT_ENOUGH_PROPAGATORS=La création d''un propagateur combiné nécessite au moins un propagateur, mais aucun n''a été fourni.
+
+# aggregate propagator requires either all null or all non-null attitude providers
+BOTH_NULL_AND_NON_NULL_ATTITUDE_PROVIDERS=un propagateur combiné nécessite soit tous les fournisseurs d''attitude nuls soit aucun fournisseur d''attitude nul
 
 # Creating an aggregate attitude provider requires at least one constituent attitude provider, but none were provided.
 NOT_ENOUGH_ATTITUDE_PROVIDERS=la création d''un fournisseur d''attitude combiné nécessite au moins un fournisseur d''attitude, mais aucun n''a été fourni.
@@ -750,8 +756,11 @@ NON_COPLANAR_POINTS=les observations ne sont pas dans le même plan
 # invalid parameter {0}: {1} not in range [{2}, {3}]
 INVALID_PARAMETER_RANGE=paramètre invalide {0} : {1} n''est pas dans l''intervalle [{2}, {3}]
 
-# The parameter {0} should not be null in {1}
-PARAMETER_NOT_SET=Le paramètre {0} de {1} est null
+# no reference values have been set
+NO_REFERENCE_VALUES_SET=le coefficient de frottement n''a pas été initialisé
+
+# missing reference value from {0} to {1}
+MISSING_REFERENCE_VALUE=coefficient de frottement manquant entre {0} et {1}
 
 # {0} is not implemented
 FUNCTION_NOT_IMPLEMENTED={0} n''est pas implémenté
@@ -928,10 +937,13 @@ WRONG_EOP_INTERPOLATION_DEGREE=le degré d''interpolation pour les EOP devrait �
 WALKER_INCONSISTENT_PLANES=le nombre {0} de plans est incohérent avec le nombre {1} total de satellites pour une constellation de Walker
 
 # Infinite value appears during computation of atmospheric density in NRLMSISE00 model
-INFINITE_NRLMSISE00_DENSITY=Valeur infinie lors du calcul de la densité atmosphérique dans le modèle NRLMSISE00
+INFINITE_NRLMSISE00_DENSITY=valeur infinie lors du calcul de la densité atmosphérique dans le modèle NRLMSISE00
 
 # Propagator builder cannot be cloned
-PROPAGATOR_BUILDER_NOT_CLONEABLE=Le constructeur de propagateur ne peut pas être cloné
+PROPAGATOR_BUILDER_NOT_CLONEABLE=le constructeur de propagateur ne peut pas être cloné
+
+# Orbital parameter factory cannot be cloned
+ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE=le constructeur de paramètres orbitaux ne peut pas être cloné
 
 # field "{0}" is too long, maximum length is {1} characters
 FIELD_TOO_LONG=le champ « {0} » est trop long, la longueur maximale est de {1} caractères
@@ -972,6 +984,9 @@ WRONG_SATELLITES_NUMBER=nombre de satellites erroné dans le fichier {0}, {1} at
 # invalid format: width = {0}, precision = {1}
 INVALID_FORMAT=format invalide : taille = {0}, précision = {1}
 
+# width exceeded: value {0} cannot fit in a field {1} characters wide
+WIDTH_EXCEEDED=dépassement de capacité : la valeur {0} ne peut pas tenir dans un champ limité à {1} caractères
+
 # output {0} has already been closed
 OUTPUT_ALREADY_CLOSED=la sortie {0} a déjà été fermée
 
@@ -988,109 +1003,124 @@ LAMBERT_INVALID_NUMBER_OF_REVOLUTIONS=nombre de révolutions {0} invalide, le no
 NUMBER_OF_FACETS_NOT_ODD={0} facettes est un nombre invalide, le nombre de facettes doit être impair
 
 # Invalid DAF FTP string found in DAF file {0}
-INVALID_DAF_FTPSTR = <MISSING TRANSLATION>
+INVALID_DAF_FTPSTR =
 
 # Incomplete DAF comment record found
-INCOMPLETE_DAF_COMMENT_RECORD = <MISSING TRANSLATION>
+INCOMPLETE_DAF_COMMENT_RECORD =
 
 # Incomplete DAF summary record found
-INCOMPLETE_DAF_SUMMARY_RECORD = <MISSING TRANSLATION>
+INCOMPLETE_DAF_SUMMARY_RECORD =
 
 # DAF endianness string must be BIG-IEEE or LTL-IEEE, got {0}
-INVALID_DAF_ENDIANNESS = <MISSING TRANSLATION>
+INVALID_DAF_ENDIANNESS =
 
 # DAF file type string must be of the format DAF/XXXX, got {0}
-INVALID_DAF_FILETYPE_STRING = <MISSING TRANSLATION>
+INVALID_DAF_FILETYPE_STRING =
 
 # Incomplete DAF name record found
-INCOMPLETE_DAF_NAME_RECORD = <MISSING TRANSLATION>
+INCOMPLETE_DAF_NAME_RECORD =
 
 # DAF object cannot be null
-NULL_DAF = <MISSING TRANSLATION>
+NULL_DAF =
 
 # Initial position for two-body propagator is zero
-TWOBODY_ZERO_INITIAL_DISTANCE = <MISSING TRANSLATION>
+TWOBODY_ZERO_INITIAL_DISTANCE =
 
 # Initial velocity for two-body propagator is zero
-TWOBODY_ZERO_INITIAL_VELOCITY = <MISSING TRANSLATION>
+TWOBODY_ZERO_INITIAL_VELOCITY =
 
 # Rectilinear motion detected in two-body propagator
-TWOBODY_RECTILINEAR_MOTION = <MISSING TRANSLATION>
+TWOBODY_RECTILINEAR_MOTION =
 
 # Two-body propagation numerically unstable
-TWOBODY_UNSTABLE_PROPAGATION = <MISSING TRANSLATION>
+TWOBODY_UNSTABLE_PROPAGATION =
 
 # GM value cannot be negative
-NEGATIVE_GM = <MISSING TRANSLATION>
+NEGATIVE_GM =
 
 # Stumpff function order cannot be negative
-STUMPFF_NEGATIVE_ORDER = <MISSING TRANSLATION>
+STUMPFF_NEGATIVE_ORDER =
 
 # Semilatus rectum cannot be negative
-NEGATIVE_SEMILATUS_RECTUM = <MISSING TRANSLATION>
+NEGATIVE_SEMILATUS_RECTUM =
 
 # Eccentricity cannot be negative
-NEGATIVE_ECCENTRICITY = <MISSING TRANSLATION>
+NEGATIVE_ECCENTRICITY =
 
 # Central body radius cannot be negative
-NEGATIVE_CENTRAL_BODY_RADIUS = <MISSING TRANSLATION>
+NEGATIVE_CENTRAL_BODY_RADIUS =
 
 # Norm of trajectory pole vector is zero
-ZERO_NORM_TRAJECTORY_POLE_VECTOR = <MISSING TRANSLATION>
+ZERO_NORM_TRAJECTORY_POLE_VECTOR =
 
 # Norm of periapsis vector is zero
-ZERO_NORM_PERIAPSIS_VECTOR = <MISSING TRANSLATION>
+ZERO_NORM_PERIAPSIS_VECTOR =
 
 # Norm of central body pole vector is zero
-ZERO_NORM_CENTRAL_BODY_POLE_VECTOR = <MISSING TRANSLATION>
+ZERO_NORM_CENTRAL_BODY_POLE_VECTOR =
 
 # Trajectory pole and periapsis vectors are not orthogonal
-NON_ORTHOGONAL_TRAJECTORY_POLE_PERIAPSIS = <MISSING TRANSLATION>
+NON_ORTHOGONAL_TRAJECTORY_POLE_PERIAPSIS =
 
 # Semimajor axis cannot be negative
-NEGATIVE_SEMIMAJOR_AXIS = <MISSING TRANSLATION>
+NEGATIVE_SEMIMAJOR_AXIS =
 
 # Unknown SPK type {0}
-UNKNOWN_SPK_TYPE = <MISSING TRANSLATION>
+UNKNOWN_SPK_TYPE =
 
 # Unknown SPK subtype code found for SPK segment of type {0}
-UNKNOWN_SPK_SUBTYPE = <MISSING TRANSLATION>
+UNKNOWN_SPK_SUBTYPE =
 
 # Unexpected number of metadata items in type {0} SPK
-SPK_UNEXPECTED_NUMBER_METADATA = <MISSING TRANSLATION>
+SPK_UNEXPECTED_NUMBER_METADATA =
 
 # Unexpected number of constants in type {0} SPK
-SPK_UNEXPECTED_NUMBER_CONSTANTS = <MISSING TRANSLATION>
+SPK_UNEXPECTED_NUMBER_CONSTANTS =
 
 # Unexpected data packet size in type {0} SPK"
-SPK_UNEXPECTED_DATA_PACKET_SIZE = <MISSING TRANSLATION>
+SPK_UNEXPECTED_DATA_PACKET_SIZE =
 
 # Target date {0} is outside the interval covered by the SPK segment
-SPK_TARGET_DATE_OUTSIDE_INTERVAL = <MISSING TRANSLATION>
+SPK_TARGET_DATE_OUTSIDE_INTERVAL =
 
 # Segment does not contain enough data records to perform {0} interpolation ({1} available, at least {2} needed)
-SPK_INTERPOLATION_SEGMENT_TOO_SHORT = <MISSING TRANSLATION>
+SPK_INTERPOLATION_SEGMENT_TOO_SHORT =
 
 # Unknown PCK segment type {0}.
-UNKNOWN_PCK_TYPE = <MISSING TRANSLATION>
+UNKNOWN_PCK_TYPE =
 
 # Unexpected number of metadata items in type {0} PCK segment
-PCK_UNEXPECTED_NUMBER_METADATA = <MISSING TRANSLATION>
+PCK_UNEXPECTED_NUMBER_METADATA =
 
 # Unexpected number of constants in type {0} PCK segment
-PCK_UNEXPECTED_NUMBER_CONSTANTS = <MISSING TRANSLATION>
+PCK_UNEXPECTED_NUMBER_CONSTANTS =
 
 # Unexpected data packet size in type {0} PCK segment
-PCK_UNEXPECTED_DATA_PACKET_SIZE = <MISSING TRANSLATION>
+PCK_UNEXPECTED_DATA_PACKET_SIZE =
 
 # Target date {0} is outside the interval covered by the PCK segment
-PCK_TARGET_DATE_OUTSIDE_INTERVAL = <MISSING TRANSLATION>
+PCK_TARGET_DATE_OUTSIDE_INTERVAL =
 
 # PCK segment does not contain enough data records to perform {0} interpolation ({1} available, at least {2} needed)
-PCK_INTERPOLATION_SEGMENT_TOO_SHORT = <MISSING TRANSLATION>
+PCK_INTERPOLATION_SEGMENT_TOO_SHORT =
 
 # Comments require {0} records but DAF file record specifies only {1} reserved records
-DAF_INSUFFICIENT_COMMENT_RECORDS = <MISSING TRANSLATION>
+DAF_INSUFFICIENT_COMMENT_RECORDS =
 
 # File description string is {0} characters long but should be at most 60 characters
-DAF_TOO_LONG_FILEDESCRIPTION_STRING = <MISSING TRANSLATION>
+DAF_TOO_LONG_FILEDESCRIPTION_STRING =
+
+# missing unit for {0} record (line {1} of file {2})
+MISSING_ORBEX_UNIT=unité manquante pour l''enregistrement {0} (ligne {1}, fichier {2})
+
+# expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})
+INCOMPLETE_ORBEX_DATA={0} satellites étaient attendus pour la date {1}, mais {2} ont été vus (ligne {3}, fichier {4})
+
+# wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record
+ORBEX_WRONG_COLUMNS=nombre de colonnes erroné à la ligne {0} du fichier {1} ; les enregistrements {3} n''autorisent pas {2} colonnes
+
+# duplicated satellite {0} (line {1}, file {2})
+DUPLICATED_SATELLITE=satellite {0} dupliqué (ligne {1}, fichier {2})
+
+# out of range index: {0} is not in [{1}, {2}]
+INVALID_INDEX=index invalide : {0} n''est pas dans l''intervalle [{1}, {2}]

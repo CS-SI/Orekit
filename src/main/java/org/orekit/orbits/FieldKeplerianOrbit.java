@@ -49,7 +49,7 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  *     Ω
  *     v
  *   </pre>
- * where ω stands for the Perigee Argument, Ω stands for the
+ * where ω stands for the Periapsis Argument, Ω stands for the
  * Right Ascension of the Ascending Node and v stands for the true anomaly.
  * <p>
  * This class supports hyperbolic orbits, using the convention that semi major
@@ -92,7 +92,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
     /** Inclination (rad). */
     private final T i;
 
-    /** Perigee Argument (rad). */
+    /** Periapsis Argument (rad). */
     private final T pa;
 
     /** Right Ascension of Ascending Node (rad). */
@@ -110,7 +110,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
     /** Inclination derivative (rad/s). */
     private final T iDot;
 
-    /** Perigee Argument derivative (rad/s). */
+    /** Periapsis Argument derivative (rad/s). */
     private final T paDot;
 
     /** Right Ascension of Ascending Node derivative (rad/s). */
@@ -152,7 +152,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      * @param a  semi-major axis (m), negative for hyperbolic orbits
      * @param e eccentricity (positive or equal to 0)
      * @param i inclination (rad)
-     * @param pa perigee argument (ω, rad)
+     * @param pa periapsis argument (ω, rad)
      * @param raan right ascension of ascending node (Ω, rad)
      * @param anomaly mean, eccentric or true anomaly (rad)
      * @param type type of anomaly
@@ -177,7 +177,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      * @param aDot  semi-major axis derivative, null if unknown (m/s)
      * @param eDot eccentricity derivative, null if unknown
      * @param iDot inclination derivative, null if unknown (rad/s)
-     * @param paDot perigee argument derivative, null if unknown (rad/s)
+     * @param paDot periapsis argument derivative, null if unknown (rad/s)
      * @param raanDot right ascension of ascending node derivative, null if unknown (rad/s)
      * @param anomalyDot mean, eccentric or true anomaly derivative, null if unknown (rad/s)
      * @param cachedPositionAngleType type of cached anomaly
@@ -242,13 +242,13 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      * @param a  semi-major axis (m), negative for hyperbolic orbits
      * @param e eccentricity (positive or equal to 0)
      * @param i inclination (rad)
-     * @param pa perigee argument (ω, rad)
+     * @param pa periapsis argument (ω, rad)
      * @param raan right ascension of ascending node (Ω, rad)
      * @param anomaly mean, eccentric or true anomaly (rad)
      * @param aDot  semi-major axis derivative, null if unknown (m/s)
      * @param eDot eccentricity derivative, null if unknown
      * @param iDot inclination derivative, null if unknown (rad/s)
-     * @param paDot perigee argument derivative, null if unknown (rad/s)
+     * @param paDot periapsis argument derivative, null if unknown (rad/s)
      * @param raanDot right ascension of ascending node derivative, null if unknown (rad/s)
      * @param anomalyDot mean, eccentric or true anomaly derivative, null if unknown (rad/s)
      * @param type type of anomaly
@@ -414,7 +414,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
                 field.getZero().newInstance(op.getADot()),
                 field.getZero().newInstance(op.getEDot()),
                 field.getZero().newInstance(op.getIDot()),
-                field.getZero().newInstance(op.getPerigeeArgumentDot()),
+                field.getZero().newInstance(op.getPeriapsisArgumentDot()),
                 field.getZero().newInstance(op.getRightAscensionOfAscendingNodeDot()),
                 field.getZero().newInstance(op.getAnomalyDot(op.getCachedPositionAngleType())),
                 op.getCachedPositionAngleType(), op.getFrame(),
@@ -428,13 +428,13 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      * @since 12.0
      */
     public FieldKeplerianOrbit(final Field<T> field, final Orbit op) {
-        this(field, (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(op));
+        this(field, (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(op));
     }
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getType() {
-        return OrbitType.KEPLERIAN;
+    public OrbitParamsType getType() {
+        return OrbitParamsType.KEPLERIAN;
     }
 
     /** {@inheritDoc} */
@@ -473,17 +473,17 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
         return iDot;
     }
 
-    /** Get the perigee argument.
-     * @return perigee argument (rad)
+    /** Get the periapsis argument.
+     * @return periapsis argument (rad)
      */
-    public T getPerigeeArgument() {
+    public T getPeriapsisArgument() {
         return pa;
     }
 
-    /** Get the perigee argument derivative.
-     * @return perigee argument derivative (rad/s)
+    /** Get the periapsis argument derivative.
+     * @return periapsis argument derivative (rad/s)
      */
-    public T getPerigeeArgumentDot() {
+    public T getPeriapsisArgumentDot() {
         return paDot;
     }
 
@@ -948,13 +948,18 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
     /** {@inheritDoc} */
     @Override
     public FieldKeplerianOrbit<T> shiftedBy(final T dt) {
+        if (dt.isZero()) {  // for performance
+            return new FieldKeplerianOrbit<>(a, e, i, pa, raan, cachedAnomaly, aDot, eDot, iDot, paDot, raanDot,
+                    cachedAnomalyDot, cachedPositionAngleType, getFrame(), getDate(), getMu());
+        }
 
         // use Keplerian-only motion
-        final FieldKeplerianOrbit<T> keplerianShifted = shiftWithKeplerianMotion(dt);
+        final FieldKeplerianOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
-        if (!dt.isZero() && hasNonKeplerianRates()) {
-            return keplerianShifted.applyNonKeplerianAcceleration(nonKeplerianAcceleration(), dt);
+        if (hasNonKeplerianRates()) {
+            return new FieldKeplerianOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dt),
+                    getFrame(), getDate().shiftedBy(dt), getMu());
         }
         // Keplerian-only motion is all we can do
         else {
@@ -972,11 +977,12 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
         final T        dtValue = field.getOne().newInstance(dt.toDouble());
 
         // use Keplerian-only motion
-        final FieldKeplerianOrbit<T> keplerianShifted = shiftWithKeplerianMotion(dt);
+        final FieldKeplerianOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
-        if (!dtValue.isZero() && hasNonKeplerianRates()) {
-            return keplerianShifted.applyNonKeplerianAcceleration(nonKeplerianAcceleration(), dtValue);
+        if (hasNonKeplerianRates()) {
+            return new FieldKeplerianOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dtValue),
+                    getFrame(), getDate().shiftedBy(dt), getMu());
         }
         // Keplerian-only motion is all we can do
         else {
@@ -991,11 +997,10 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      * @param dt time delta
      * @return shifted orbit
      */
-    private FieldKeplerianOrbit<T> shiftWithKeplerianMotion(final T dt) {
+    protected FieldKeplerianOrbit<T> keplerianShiftedBy(final T dt) {
         final FieldKeplerianParameters<T> shiftedElements = new FieldKeplerianParameters<>(a, e, i, pa, raan,
                 getKeplerianMeanMotion().multiply(dt).add(getMeanAnomaly()), PositionAngleType.MEAN);
-        return new FieldKeplerianOrbit<>(shiftedElements.withPositionAngleType(cachedPositionAngleType), getFrame(),
-                getDate().shiftedBy(dt), getMu());
+        return new FieldKeplerianOrbit<>(shiftedElements, getFrame(), getDate().shiftedBy(dt), getMu());
     }
 
     /**
@@ -1005,43 +1010,10 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      * @param dt time delta
      * @return shifted orbit
      */
-    private FieldKeplerianOrbit<T> shiftWithKeplerianMotion(final TimeOffset dt) {
+    private FieldKeplerianOrbit<T> keplerianShiftedBy(final TimeOffset dt) {
         final FieldKeplerianParameters<T> shiftedElements = new FieldKeplerianParameters<>(a, e, i, pa, raan,
                 getKeplerianMeanMotion().multiply(dt.toDouble()).add(getMeanAnomaly()), PositionAngleType.MEAN);
-        return new FieldKeplerianOrbit<>(shiftedElements.withPositionAngleType(cachedPositionAngleType), getFrame(),
-                getDate().shiftedBy(dt), getMu());
-    }
-
-    /**
-     * Shifts the current orbit with consideration of non-Keplerian acceleration by including the quadratic effects of
-     * the acceleration into the position, velocity, and acceleration calculations.
-     *
-     * @param nonKeplerianAcceleration non-Keplerian acceleration vector to apply
-     * @param dt                       the time shift in seconds for which the orbit is to be shifted.
-     * @return a new {@link FieldCircularOrbit} representing the shifted orbit, factoring in non-Keplerian acceleration
-     * effects.
-     */
-    private FieldKeplerianOrbit<T> applyNonKeplerianAcceleration(final FieldVector3D<T> nonKeplerianAcceleration,
-                                                                 final T dt) {
-        // extract non-Keplerian acceleration from first time derivatives
-
-        // add quadratic effect of non-Keplerian acceleration to Keplerian-only shift
-        this.computePVWithoutA();
-        final FieldVector3D<T> fixedP = new FieldVector3D<>(getOne(), this.partialPV.getPosition(),
-                                                            dt.square().multiply(0.5), nonKeplerianAcceleration);
-        final T fixedR2 = fixedP.getNorm2Sq();
-        final T fixedR  = fixedR2.sqrt();
-        final FieldVector3D<T> fixedV = new FieldVector3D<>(getOne(), this.partialPV.getVelocity(),
-                                                            dt, nonKeplerianAcceleration);
-        final FieldVector3D<T> fixedA =
-                new FieldVector3D<>(fixedR2.multiply(fixedR).reciprocal().multiply(getMu().negate()),
-                                    this.partialPV.getPosition(),
-                                    getOne(), nonKeplerianAcceleration);
-
-        // build a new orbit, taking non-Keplerian acceleration into account
-        return new FieldKeplerianOrbit<>(new TimeStampedFieldPVCoordinates<>(this.getDate(),
-                                                                             fixedP, fixedV, fixedA),
-                                         this.getFrame(), this.getMu());
+        return new FieldKeplerianOrbit<>(shiftedElements, getFrame(), getDate().shiftedBy(dt), getMu());
     }
 
     /** {@inheritDoc} */

@@ -17,6 +17,7 @@
 package org.orekit.estimation.sequential;
 
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -33,7 +34,19 @@ import org.orekit.errors.OrekitMessages;
 import org.orekit.estimation.Context;
 import org.orekit.estimation.EstimationTestUtils;
 import org.orekit.estimation.Force;
-import org.orekit.estimation.measurements.*;
+import org.orekit.estimation.measurements.AngularAzElMeasurementCreator;
+import org.orekit.estimation.measurements.AngularRaDecMeasurementCreator;
+import org.orekit.estimation.measurements.InterSatellitesRangeMeasurementCreator;
+import org.orekit.estimation.measurements.MultiplexedMeasurement;
+import org.orekit.estimation.measurements.ObservableSatellite;
+import org.orekit.estimation.measurements.ObservedMeasurement;
+import org.orekit.estimation.measurements.PVMeasurement;
+import org.orekit.estimation.measurements.PVMeasurementCreator;
+import org.orekit.estimation.measurements.PositionMeasurement;
+import org.orekit.estimation.measurements.PositionMeasurementCreator;
+import org.orekit.estimation.measurements.Range;
+import org.orekit.estimation.measurements.RangeRateMeasurementCreator;
+import org.orekit.estimation.measurements.TwoWayRangeMeasurementCreator;
 import org.orekit.estimation.measurements.modifiers.Bias;
 import org.orekit.estimation.measurements.modifiers.PhaseCentersRangeModifier;
 import org.orekit.frames.LOFType;
@@ -41,7 +54,7 @@ import org.orekit.gnss.antenna.FrequencyPattern;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.EphemerisGenerator;
@@ -53,10 +66,10 @@ import org.orekit.propagation.analytical.tle.generation.FixedPointTleGenerationA
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.propagation.conversion.TLEPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 class KalmanEstimatorTest {
 
@@ -67,9 +80,11 @@ class KalmanEstimatorTest {
         String line1 = "1 07276U 74026A   00055.48318287  .00000000  00000-0  22970+3 0  9994";
         String line2 = "2 07276  71.6273  78.7838 1248323  14.0598   3.8405  4.72707036231812";
         final TLE tle = new TLE(line1, line2);
-        final TLEPropagatorBuilder propagatorBuilder = new TLEPropagatorBuilder(tle,
-                PositionAngleType.TRUE, 1., new FixedPointTleGenerationAlgorithm());
-        for (final ParameterDriver driver: propagatorBuilder.getOrbitalParametersDrivers().getDrivers()) {
+        final TLEPropagatorBuilder propagatorBuilder =
+            new TLEPropagatorBuilder(new FixedPointTleGenerationAlgorithm(tle));
+        final ParameterDriversList drivers =
+            propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers();
+        for (final ParameterDriver driver: drivers.getDrivers()) {
             driver.setSelected(false);
         }
         propagatorBuilder.getPropagationParametersDrivers().getDrivers().getFirst().setSelected(true);
@@ -79,7 +94,7 @@ class KalmanEstimatorTest {
         final KalmanEstimator estimator = builder.build();
         final AbsoluteDate measurementDate = tle.getDate().shiftedBy(1.0);
         final TLEPropagator propagator = TLEPropagator.selectExtrapolator(tle);
-        final Position positionMeasurement = new Position(measurementDate, propagator.getPosition(measurementDate,
+        final PositionMeasurement positionMeasurement = new PositionMeasurement(measurementDate, propagator.getPosition(measurementDate,
                 propagator.getFrame()), 1., 1., new ObservableSatellite(0));
         // WHEN & THEN
         Assertions.assertDoesNotThrow(() -> estimator.estimationStep(positionMeasurement));
@@ -92,32 +107,33 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType orbitType = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean perfectStart = true;
         final double minStep = 1.e-6;
         final double maxStep = 60.;
         final double dP = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(orbitType, positionAngleType, perfectStart,
+                context.createNumerical(orbitParamsType, positionAngleType, perfectStart,
                         minStep, maxStep, dP);
 
         // Create an imperfect PV measurement
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
         final AbsoluteDate measurementDate = context.initialOrbit.getDate().shiftedBy(600.0);
         final SpacecraftState state = propagator.propagate(measurementDate);
-        final ObservedMeasurement<?> measurement = new PV(measurementDate,
+        final ObservedMeasurement<?> measurement = new PVMeasurement(measurementDate,
                 state.getPosition().add(new Vector3D(10.0, -10.0, 5.0)),
                 state.getVelocity().add(new Vector3D(-10.0, 5.0, -5.0)),
                 5.0, 5.0, 1.0, new ObservableSatellite(0));
 
         // Unselect all orbital propagation parameters
-        propagatorBuilder.getOrbitalParametersDrivers().getDrivers()
-                .forEach(driver -> driver.setSelected(false));
+        final ParameterDriversList drivers =
+            propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers();
+        drivers.getDrivers().forEach(driver -> driver.setSelected(false));
 
         // Select eccentricity and anomaly
-        propagatorBuilder.getOrbitalParametersDrivers().findByName("e").setSelected(true);
-        propagatorBuilder.getOrbitalParametersDrivers().findByName("v").setSelected(true);
+        drivers.findByName("e").setSelected(true);
+        drivers.findByName("v").setSelected(true);
 
         // Covariance matrix initialization
         final RealMatrix initialP = MatrixUtils.createRealDiagonalMatrix(new double[]{
@@ -139,20 +155,14 @@ class KalmanEstimatorTest {
 
         // Unchanged orbital parameters (two-body propagation)
         final KeplerianOrbit initialOrbit = (KeplerianOrbit) context.initialOrbit;
-        Assertions.assertEquals(initialOrbit.getA(),
-                propagatorBuilder.getOrbitalParametersDrivers().findByName("a").getValue());
-        Assertions.assertEquals(initialOrbit.getI(),
-                propagatorBuilder.getOrbitalParametersDrivers().findByName("i").getValue());
-        Assertions.assertEquals(initialOrbit.getRightAscensionOfAscendingNode(),
-                propagatorBuilder.getOrbitalParametersDrivers().findByName("Ω").getValue());
-        Assertions.assertEquals(initialOrbit.getPerigeeArgument(),
-                propagatorBuilder.getOrbitalParametersDrivers().findByName("ω").getValue());
+        Assertions.assertEquals(initialOrbit.getA(), drivers.findByName("a").getValue());
+        Assertions.assertEquals(initialOrbit.getI(), drivers.findByName("i").getValue());
+        Assertions.assertEquals(initialOrbit.getRightAscensionOfAscendingNode(), drivers.findByName("Ω").getValue());
+        Assertions.assertEquals(initialOrbit.getPeriapsisArgument(), drivers.findByName("ω").getValue());
 
         // Changed orbital parameters
-        Assertions.assertNotEquals(initialOrbit.getE(),
-                propagatorBuilder.getOrbitalParametersDrivers().findByName("e").getValue());
-        Assertions.assertNotEquals(initialOrbit.getTrueAnomaly(),
-                propagatorBuilder.getOrbitalParametersDrivers().findByName("v").getValue());
+        Assertions.assertNotEquals(initialOrbit.getE(), drivers.findByName("e").getValue());
+        Assertions.assertNotEquals(initialOrbit.getTrueAnomaly(), drivers.findByName("v").getValue());
     }
 
     @Test
@@ -162,29 +172,29 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builders
-        final OrbitType orbitType = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean perfectStart = true;
         final double minStep = 1.e-6;
         final double maxStep = 60.;
         final double dP = 1.;
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                context.createNumerical(orbitType, positionAngleType, perfectStart,
+                context.createNumerical(orbitParamsType, positionAngleType, perfectStart,
                         minStep, maxStep, dP, Force.POTENTIAL);
 
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                context.createNumerical(orbitType, positionAngleType, perfectStart,
+                context.createNumerical(orbitParamsType, positionAngleType, perfectStart,
                         minStep, maxStep, dP, Force.POTENTIAL, Force.SOLAR_RADIATION_PRESSURE);
 
         // Create imperfect PV measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder1);
         final AbsoluteDate measurementDate = context.initialOrbit.getDate().shiftedBy(600.0);
         final SpacecraftState state = propagator.propagate(measurementDate);
-        final ObservedMeasurement<?> measurement1 = new PV(measurementDate,
+        final ObservedMeasurement<?> measurement1 = new PVMeasurement(measurementDate,
                 state.getPosition().add(new Vector3D(10.0, -10.0, 5.0)),
                 state.getVelocity().add(new Vector3D(-10.0, 5.0, -5.0)),
                 5.0, 5.0, 1.0, new ObservableSatellite(0));
-        final ObservedMeasurement<?> measurement2 = new PV(measurementDate,
+        final ObservedMeasurement<?> measurement2 = new PVMeasurement(measurementDate,
                 state.getPosition().add(new Vector3D(-10.0, 20.0, -1.0)),
                 state.getVelocity().add(new Vector3D(10.0, 50.0, -10.0)),
                 5.0, 5.0, 1.0, new ObservableSatellite(1));
@@ -192,17 +202,19 @@ class KalmanEstimatorTest {
                 new MultiplexedMeasurement(Arrays.asList(measurement1, measurement2));
 
         // Unselect all orbital propagation parameters
-        propagatorBuilder1.getOrbitalParametersDrivers().getDrivers()
-                .forEach(driver -> driver.setSelected(false));
-        propagatorBuilder2.getOrbitalParametersDrivers().getDrivers()
-                .forEach(driver -> driver.setSelected(false));
+        final ParameterDriversList oDrivers1 =
+            propagatorBuilder1.getOrbitalStateFactory().getOrbitalParametersDrivers();
+        final ParameterDriversList oDrivers2 =
+            propagatorBuilder2.getOrbitalStateFactory().getOrbitalParametersDrivers();
+        oDrivers1.getDrivers().forEach(driver -> driver.setSelected(false));
+        oDrivers2.getDrivers().forEach(driver -> driver.setSelected(false));
 
         // Select eccentricity and anomaly
-        propagatorBuilder1.getOrbitalParametersDrivers().findByName("e").setSelected(true);
-        propagatorBuilder1.getOrbitalParametersDrivers().findByName("v").setSelected(true);
+        oDrivers1.findByName("e").setSelected(true);
+        oDrivers1.findByName("v").setSelected(true);
 
-        propagatorBuilder2.getOrbitalParametersDrivers().findByName("e").setSelected(true);
-        propagatorBuilder2.getOrbitalParametersDrivers().findByName("v").setSelected(true);
+        oDrivers2.findByName("e").setSelected(true);
+        oDrivers2.findByName("v").setSelected(true);
 
         // Select reflection coefficient for second sat
         propagatorBuilder2.getPropagationParametersDrivers().findByName("reflection coefficient").setSelected(true);
@@ -249,46 +261,34 @@ class KalmanEstimatorTest {
         kalman.estimationStep(combinedMeasurement);
 
         // Unchanged orbital parameters
-        Assertions.assertEquals(refOrbit1.getA(),
-                propagatorBuilder1.getOrbitalParametersDrivers().findByName("a[0]").getValue());
-        Assertions.assertEquals(refOrbit1.getI(),
-                propagatorBuilder1.getOrbitalParametersDrivers().findByName("i[0]").getValue());
-        Assertions.assertEquals(refOrbit1.getRightAscensionOfAscendingNode(),
-                propagatorBuilder1.getOrbitalParametersDrivers().findByName("Ω[0]").getValue());
-        Assertions.assertEquals(refOrbit1.getPerigeeArgument(),
-                propagatorBuilder1.getOrbitalParametersDrivers().findByName("ω[0]").getValue());
+        Assertions.assertEquals(refOrbit1.getA(), oDrivers1.findByName("a[0]").getValue());
+        Assertions.assertEquals(refOrbit1.getI(), oDrivers1.findByName("i[0]").getValue());
+        Assertions.assertEquals(refOrbit1.getRightAscensionOfAscendingNode(), oDrivers1.findByName("Ω[0]").getValue());
+        Assertions.assertEquals(refOrbit1.getPeriapsisArgument(), oDrivers1.findByName("ω[0]").getValue());
 
-        Assertions.assertEquals(refOrbit2.getA(),
-                propagatorBuilder2.getOrbitalParametersDrivers().findByName("a[1]").getValue());
-        Assertions.assertEquals(refOrbit2.getI(),
-                propagatorBuilder2.getOrbitalParametersDrivers().findByName("i[1]").getValue());
-        Assertions.assertEquals(refOrbit2.getRightAscensionOfAscendingNode(),
-                propagatorBuilder2.getOrbitalParametersDrivers().findByName("Ω[1]").getValue());
-        Assertions.assertEquals(refOrbit2.getPerigeeArgument(),
-                propagatorBuilder2.getOrbitalParametersDrivers().findByName("ω[1]").getValue());
+        Assertions.assertEquals(refOrbit2.getA(), oDrivers2.findByName("a[1]").getValue());
+        Assertions.assertEquals(refOrbit2.getI(), oDrivers2.findByName("i[1]").getValue());
+        Assertions.assertEquals(refOrbit2.getRightAscensionOfAscendingNode(), oDrivers2.findByName("Ω[1]").getValue());
+        Assertions.assertEquals(refOrbit2.getPeriapsisArgument(), oDrivers2.findByName("ω[1]").getValue());
 
         // Changed orbital parameters
-        Assertions.assertNotEquals(refOrbit1.getE(),
-                propagatorBuilder1.getOrbitalParametersDrivers().findByName("e[0]").getValue());
-        Assertions.assertNotEquals(refOrbit1.getTrueAnomaly(),
-                propagatorBuilder1.getOrbitalParametersDrivers().findByName("v[0]").getValue());
+        Assertions.assertNotEquals(refOrbit1.getE(), oDrivers1.findByName("e[0]").getValue());
+        Assertions.assertNotEquals(refOrbit1.getTrueAnomaly(), oDrivers1.findByName("v[0]").getValue());
 
-        Assertions.assertNotEquals(refOrbit2.getE(),
-                propagatorBuilder2.getOrbitalParametersDrivers().findByName("e[1]").getValue());
-        Assertions.assertNotEquals(refOrbit2.getTrueAnomaly(),
-                propagatorBuilder2.getOrbitalParametersDrivers().findByName("v[1]").getValue());
+        Assertions.assertNotEquals(refOrbit2.getE(), oDrivers2.findByName("e[1]").getValue());
+        Assertions.assertNotEquals(refOrbit2.getTrueAnomaly(), oDrivers2.findByName("v[1]").getValue());
 
         // Propagation parameters
-        final List<DelegatingDriver> drivers1 = propagatorBuilder1.getPropagationParametersDrivers().getDrivers();
+        final List<DelegatingDriver> pDrivers1 = propagatorBuilder1.getPropagationParametersDrivers().getDrivers();
         for (int i = 0; i < parameterValues1.length; ++i) {
-            double postEstimation = drivers1.get(i).getValue();
+            double postEstimation = pDrivers1.get(i).getValue();
             Assertions.assertEquals(parameterValues1[i], postEstimation);
         }
 
-        final List<DelegatingDriver> drivers2 = propagatorBuilder2.getPropagationParametersDrivers().getDrivers();
+        final List<DelegatingDriver> pDrivers2 = propagatorBuilder2.getPropagationParametersDrivers().getDrivers();
         for (int i = 0; i < parameterValues2.length; ++i) {
-            double postEstimation = drivers2.get(i).getValue();
-            if (drivers2.get(i).getName().equals("reflection coefficient")) {
+            double postEstimation = pDrivers2.get(i).getValue();
+            if (pDrivers2.get(i).getName().equals("reflection coefficient")) {
                 Assertions.assertNotEquals(parameterValues2[i], postEstimation);
             } else {
                 Assertions.assertEquals(parameterValues2[i], postEstimation);
@@ -302,31 +302,31 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType orbitType = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean perfectStart = true;
         final double minStep = 1.e-6;
         final double maxStep = 60.;
         final double dP = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create an imperfect PV measurement
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
         final AbsoluteDate measurementDate = context.initialOrbit.getDate().shiftedBy(600.0);
         final SpacecraftState state = propagator.propagate(measurementDate);
-        final ObservedMeasurement<PV> measurement = new PV(measurementDate,
+        final ObservedMeasurement<PVMeasurement> measurement = new PVMeasurement(measurementDate,
                 state.getPosition().add(new Vector3D(10.0, -10.0, 5.0)),
                 state.getVelocity().add(new Vector3D(-10.0, 5.0, -5.0)),
                5.0, 5.0, 1.0, new ObservableSatellite(0));
 
         // Unselect all orbital propagation parameters
-        propagatorBuilder.getOrbitalParametersDrivers().getDrivers()
-                .forEach(driver -> driver.setSelected(false));
+        final ParameterDriversList drivers =propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers();
+        drivers.getDrivers().forEach(driver -> driver.setSelected(false));
 
         // Select eccentricity and anomaly
-        propagatorBuilder.getOrbitalParametersDrivers().findByName("e").setSelected(true);
-        propagatorBuilder.getOrbitalParametersDrivers().findByName("v").setSelected(true);
+        drivers.findByName("e").setSelected(true);
+        drivers.findByName("v").setSelected(true);
 
         // Covariance matrix initialization
         final RealMatrix initialP = MatrixUtils.createRealDiagonalMatrix(new double[]{
@@ -380,18 +380,18 @@ class KalmanEstimatorTest {
         Assertions.assertEquals(3, thrown.getParts()[1]);
 
         // Add a measurement parameter
-        final Bias<PV> pvBias = new Bias<>(new String[]{"x bias"},
+        final Bias<PVMeasurement> pvBias = new Bias<>(new String[]{"x bias"},
                 new double[]{0.0}, new double[]{1.0},
                 new double[]{1.0}, new double[]{1.0});
         pvBias.getParameterDriver("x bias").setSelected(true);
         measurement.addModifier(pvBias);
 
         // Initialize the Kalman builder
-        ParameterDriversList drivers = new ParameterDriversList();
-        drivers.add(pvBias.getParameterDriver("x bias"));
+        ParameterDriversList pDrivers = new ParameterDriversList();
+        pDrivers.add(pvBias.getParameterDriver("x bias"));
         final KalmanEstimator estimatorBadMeasurementNoise = new KalmanEstimatorBuilder()
                 .addPropagationConfiguration(propagatorBuilder, new ConstantProcessNoise(initialP, badQ))
-                .estimatedMeasurementsParameters(drivers, new ConstantProcessNoise(measQ, measQ)).build();
+                .estimatedMeasurementsParameters(pDrivers, new ConstantProcessNoise(measQ, measQ)).build();
 
         // Run the filter (should not succeed)
         thrown = Assertions.assertThrows(OrekitException.class, () -> estimatorBadMeasurementNoise.estimationStep(measurement));
@@ -408,14 +408,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -434,7 +434,8 @@ class KalmanEstimatorTest {
         measurementParameters.add(rangeBias.getParameterDriver("range bias"));
 
         // Change semi-major axis of 1.2m as in the batch test
-        ParameterDriver aDriver = propagatorBuilder.getOrbitalParametersDrivers().getDrivers().getFirst();
+        ParameterDriver aDriver =
+            propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers().getFirst();
         aDriver.setValue(aDriver.getValue() + 1.2);
         aDriver.setReferenceDate(AbsoluteDate.GALILEO_EPOCH);
 
@@ -445,7 +446,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -540,14 +541,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect PV measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -588,8 +589,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {9.478853e-4, 9.910788e-4, 5.0438709e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedsigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -606,14 +606,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -630,7 +630,8 @@ class KalmanEstimatorTest {
                         propagate(measurements.getLast().getDate()).getOrbit();
 
         // Change semi-major axis of 1.2m as in the batch test
-        ParameterDriver aDriver = propagatorBuilder.getOrbitalParametersDrivers().getDrivers().getFirst();
+        ParameterDriver aDriver =
+            propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers().getFirst();
         aDriver.setValue(aDriver.getValue() + 1.2);
         aDriver.setReferenceDate(AbsoluteDate.GALILEO_EPOCH);
 
@@ -641,7 +642,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -667,8 +668,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {2.206636e-4, 1.306656e-4, 1.293981e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -685,15 +685,17 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
-        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getFrame(), LOFType.LVLH));
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart,
+                                              minStep, maxStep, dP);
+        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getOrbitalStateFactory().getFrame(),
+                                                            LOFType.LVLH));
 
         // Antenna phase center definition
         final Vector3D antennaPhaseCenter = new Vector3D(-1.2, 2.3, -0.7);
@@ -724,7 +726,8 @@ class KalmanEstimatorTest {
                         propagate(measurements.getLast().getDate()).getOrbit();
 
         // Change semi-major axis of 1.2m as in the batch test
-        ParameterDriver aDriver = propagatorBuilder.getOrbitalParametersDrivers().getDrivers().getFirst();
+        ParameterDriver aDriver =
+            propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers().getFirst();
         aDriver.setValue(aDriver.getValue() + 1.2);
         aDriver.setReferenceDate(AbsoluteDate.GALILEO_EPOCH);
 
@@ -735,7 +738,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = OrbitType.KEPLERIAN.convertType(context.initialOrbit);
+        final Orbit initialOrbit = OrbitParamsType.KEPLERIAN.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -761,8 +764,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {6.193757e-4, 4.088798e-4, 3.299140e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -779,14 +781,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.CARTESIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.CARTESIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -809,7 +811,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -838,8 +840,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {2.85688e-4,  5.765933e-4, 5.056124e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -856,14 +857,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.CIRCULAR;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.CIRCULAR;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -885,7 +886,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -914,8 +915,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {2.468745e-4, 5.810027e-4, 3.887394e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -932,14 +932,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.EQUINOCTIAL;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -961,7 +961,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(positionAngleType, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -990,8 +990,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {2.468746e-4, 5.810028e-4, 3.887394e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -1008,14 +1007,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder measPropagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range measurements
         final Propagator rangePropagator = EstimationTestUtils.createPropagator(context.initialOrbit, measPropagatorBuilder);
@@ -1052,7 +1051,7 @@ class KalmanEstimatorTest {
 
         // Biased propagator for the Kalman
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, false,
+                        context.createNumerical(orbitParamsType, positionAngleType, false,
                                               minStep, maxStep, dP);
 
         // Cartesian covariance matrix initialization
@@ -1062,7 +1061,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(positionAngleType, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -1091,8 +1090,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {5.413689e-4, 4.088394e-4, 4.315366e-4};
         final double   sigmaVelEps       = 1e-10;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -1108,14 +1106,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart, minStep, maxStep, dP);
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart, minStep, maxStep, dP);
 
         // Create perfect range & range rate measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit, propagatorBuilder);
@@ -1148,7 +1146,7 @@ class KalmanEstimatorTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = orbitType.convertType(context.initialOrbit);
+        final Orbit initialOrbit = orbitParamsType.convertType(context.initialOrbit);
         final double[][] dYdC = new double[6][6];
         initialOrbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -1177,8 +1175,7 @@ class KalmanEstimatorTest {
         final double[] expectedSigmasVel = {1.167859e-3, 1.036492e-3, 2.834413e-3};
         final double   sigmaVelEps       = 1e-9;
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                                   refOrbit, positionAngleType,
-                                                   expectedDeltaPos, posEps,
+                                                   refOrbit, expectedDeltaPos, posEps,
                                                    expectedDeltaVel, velEps,
                                                    expectedSigmasPos, sigmaPosEps,
                                                    expectedSigmasVel, sigmaVelEps);
@@ -1190,20 +1187,21 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
-        final AbsoluteDate referenceDate = propagatorBuilder1.getInitialOrbitDate();
+        final AbsoluteDate referenceDate = propagatorBuilder1.getOrbitalStateFactory().getDate();
 
         // Create perfect inter-satellites range measurements
         final TimeStampedPVCoordinates original = context.initialOrbit.getPVCoordinates();
-        final Orbit closeOrbit = new CartesianOrbit(new TimeStampedPVCoordinates(context.initialOrbit.getDate(),
-                                                                                 original.getPosition().add(new Vector3D(1000, 2000, 3000)),
-                                                                                 original.getVelocity().add(new Vector3D(-0.03, 0.01, 0.02))),
-                                                    context.initialOrbit.getFrame(),
-                                                    context.initialOrbit.getMu());
+        final Orbit closeOrbit =
+            new CartesianOrbit(new TimeStampedPVCoordinates(context.initialOrbit.getDate(),
+                                                            original.getPosition().add(new Vector3D(1000, 2000, 3000)),
+                                                            original.getVelocity().add(new Vector3D(-0.03, 0.01, 0.02))),
+                               context.initialOrbit.getFrame(),
+                               context.initialOrbit.getMu());
         final Propagator closePropagator = EstimationTestUtils.createPropagator(closeOrbit,
                                                                                 propagatorBuilder2);
         final EphemerisGenerator generator = closePropagator.getEphemerisGenerator();
@@ -1272,8 +1270,7 @@ class KalmanEstimatorTest {
             propagatorBuilder2.buildPropagator().propagate(measurements.getLast().getDate()).getOrbit()
         };
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                           refOrbits, new PositionAngleType[] { PositionAngleType.TRUE, PositionAngleType.TRUE },
-                                           new double[] { 38.3,  172.3 }, new double[] { 0.1,  0.1 },
+                                           refOrbits, new double[] { 38.3,  172.3 }, new double[] { 0.1,  0.1 },
                                            new double[] { 0.015, 0.068 }, new double[] { 1.0e-3, 1.0e-3 },
                                            new double[][] {
                                                { 6.9e5, 6.0e5, 12.5e5 },
@@ -1308,14 +1305,14 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create initial orbit and propagator builder
-        final OrbitType     orbitType     = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType positionAngleType = PositionAngleType.TRUE;
         final boolean       perfectStart  = true;
         final double        minStep       = 1.e-6;
         final double        maxStep       = 60.;
         final double        dP            = 1.;
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(orbitType, positionAngleType, perfectStart,
+                        context.createNumerical(orbitParamsType, positionAngleType, perfectStart,
                                               minStep, maxStep, dP);
 
         // Create perfect range measurements
@@ -1338,8 +1335,7 @@ class KalmanEstimatorTest {
         try {
             // Filter the measurements and expect an exception to occur
             EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                               context.initialOrbit, positionAngleType,
-                                               0., 0.,
+                                               context.initialOrbit, 0., 0.,
                                                0., 0.,
                                                new double[3], 0.,
                                                new double[3], 0.);
@@ -1356,7 +1352,7 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         // Create a position measurement
-        final Position position = new Position(context.initialOrbit.getDate(),
+        final PositionMeasurement position = new PositionMeasurement(context.initialOrbit.getDate(),
                                                new Vector3D(1.0, -1.0, 0.0),
                                                0.5, 1.0, new ObservableSatellite(0));
 
@@ -1385,12 +1381,12 @@ class KalmanEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
-        final AbsoluteDate referenceDate = propagatorBuilder1.getInitialOrbitDate();
+        final AbsoluteDate referenceDate = propagatorBuilder1.getOrbitalStateFactory().getDate();
 
         // Create perfect inter-satellites range measurements
         final TimeStampedPVCoordinates original = context.initialOrbit.getPVCoordinates();
@@ -1424,13 +1420,13 @@ class KalmanEstimatorTest {
         measurements.sort(Comparator.naturalOrder());
 
         // Estimate clock drivers
-        creator.getLocalSatellite().getClockBiasDriver().setSelected(true);
-        creator.getRemoteSatellite().getClockBiasDriver().setSelected(true);
+        creator.getLocalSatellite().getClockModel().getBiasDriver().setSelected(true);
+        creator.getRemoteSatellite().getClockModel().getBiasDriver().setSelected(true);
 
         // Estimated measurement parameter
         final ParameterDriversList estimatedMeasurementParameters = new ParameterDriversList();
-        estimatedMeasurementParameters.add(creator.getLocalSatellite().getClockBiasDriver());
-        estimatedMeasurementParameters.add(creator.getRemoteSatellite().getClockBiasDriver());
+        estimatedMeasurementParameters.add(creator.getLocalSatellite().getClockModel().getBiasDriver());
+        estimatedMeasurementParameters.add(creator.getRemoteSatellite().getClockModel().getBiasDriver());
 
         // create orbit estimator
         final RealMatrix processNoiseMatrix = MatrixUtils.createRealDiagonalMatrix(new double[] {
@@ -1480,8 +1476,7 @@ class KalmanEstimatorTest {
             propagatorBuilder2.buildPropagator().propagate(measurements.getLast().getDate()).getOrbit()
         };
         EstimationTestUtils.checkExtendedKalmanFit(false, kalman, measurements,
-                                           refOrbits, new PositionAngleType[] { PositionAngleType.TRUE, PositionAngleType.TRUE },
-                                           new double[] { 38.3,  172.3 }, new double[] { 0.1,  0.1 },
+                                           refOrbits, new double[] { 38.3,  172.3 }, new double[] { 0.1,  0.1 },
                                            new double[] { 0.015, 0.068 }, new double[] { 1.0e-3, 1.0e-3 },
                                            new double[][] {
                                                { 6.9e5, 6.0e5, 12.5e5 },
@@ -1513,12 +1508,12 @@ class KalmanEstimatorTest {
 
         // Create propagator builder
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
         propagatorBuilder1.getPropagationParametersDrivers().getDrivers().forEach(driver -> driver.setSelected(true));
 
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
         propagatorBuilder2.getPropagationParametersDrivers().getDrivers().forEach(driver -> driver.setSelected(true));
 
@@ -1575,6 +1570,7 @@ class KalmanEstimatorTest {
     }
 
     private static class DummyException extends OrekitException {
+        @Serial
         private static final long serialVersionUID = 1L;
         public DummyException() {
             super(OrekitMessages.INTERNAL_ERROR);

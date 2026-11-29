@@ -263,7 +263,7 @@ class FieldOrbitTest {
         }
 
         @Override
-        public OrbitType getType() {
+        public OrbitParamsType getType() {
             return null;
         }
 
@@ -429,6 +429,10 @@ class FieldOrbitTest {
 
         }
 
+        @Override
+        protected FieldOrbit<Complex> keplerianShiftedBy(Complex dt) {
+            return shiftedBy(dt.getReal());
+        }
     }
     
 }

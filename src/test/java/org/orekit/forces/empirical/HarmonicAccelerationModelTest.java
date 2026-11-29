@@ -46,7 +46,7 @@ import org.orekit.errors.OrekitException;
 import org.orekit.estimation.leastsquares.BatchLSEstimator;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.PV;
+import org.orekit.estimation.measurements.PVMeasurement;
 import org.orekit.forces.AbstractForceModelTest;
 import org.orekit.forces.maneuvers.ConstantThrustManeuver;
 import org.orekit.frames.Frame;
@@ -56,7 +56,7 @@ import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldBoundedPropagator;
 import org.orekit.propagation.FieldEphemerisGenerator;
@@ -76,7 +76,7 @@ import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
 
@@ -165,7 +165,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
             new DormandPrince853Integrator(0.001, 100, tolerance[0], tolerance[1]);
         integrator0.setInitialStepSize(60);
         final NumericalPropagator propagator0 = new NumericalPropagator(integrator0);
-        propagator0.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator0.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator0.setPositionAngleType(PositionAngleType.TRUE);
         propagator0.setInitialState(initialState);
         propagator0.setAttitudeProvider(maneuverLaw);
@@ -176,7 +176,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                         new DormandPrince853Integrator(0.001, 100, tolerance[0], tolerance[1]);
         integrator1.setInitialStepSize(60);
         final NumericalPropagator propagator1 = new NumericalPropagator(integrator1);
-        propagator1.setOrbitType(propagator0.getOrbitType());
+        propagator1.setOrbitParamsType(propagator0.getOrbitParamsType());
         propagator1.setPositionAngleType(propagator0.getPositionAngleType());
         propagator1.setInitialState(initialState);
         propagator1.setAttitudeProvider(accelerationLaw);
@@ -283,7 +283,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
             new DormandPrince853FieldIntegrator<>(field, 0.001, 100, tolerance[0], tolerance[1]);
         integrator0.setInitialStepSize(60);
         final FieldNumericalPropagator<T> propagator0 = new FieldNumericalPropagator<>(integrator0);
-        propagator0.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator0.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator0.setPositionAngleType(PositionAngleType.TRUE);
         propagator0.setInitialState(initialState);
         propagator0.setAttitudeProvider(maneuverLaw);
@@ -297,7 +297,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                         new DormandPrince853FieldIntegrator<>(field, 0.001, 100, tolerance[0], tolerance[1]);
         integrator1.setInitialStepSize(60);
         final FieldNumericalPropagator<T> propagator1 = new FieldNumericalPropagator<>(integrator1);
-        propagator1.setOrbitType(propagator0.getOrbitType());
+        propagator1.setOrbitParamsType(propagator0.getOrbitParamsType());
         propagator1.setPositionAngleType(propagator0.getPositionAngleType());
         propagator1.setInitialState(initialState);
         propagator1.setAttitudeProvider(accelerationLaw);
@@ -384,7 +384,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
             new DormandPrince853Integrator(minStep, maxStep, tolerance[0], tolerance[1]);
         integrator0.setInitialStepSize(60);
         final NumericalPropagator propagator0 = new NumericalPropagator(integrator0);
-        propagator0.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator0.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator0.setPositionAngleType(PositionAngleType.TRUE);
         propagator0.setInitialState(initialState);
         propagator0.setAttitudeProvider(maneuverLaw);
@@ -407,16 +407,15 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         final List<ObservedMeasurement<?>> measurements = new ArrayList<>();
         propagator0.setStepHandler(10.0,
                                    state ->
-                                   measurements.add(new PV(state.getDate(),
+                                   measurements.add(new PVMeasurement(state.getDate(),
                                                            state.getPosition(), state.getVelocity(),
                                                            1.0e-3, 1.0e-6, 1.0, sat0)));
         propagator0.propagate(orbit.getDate().shiftedBy(900));
 
         // set up an estimator to retrieve the maneuver as several harmonic accelerations in inertial frame
         final NumericalPropagatorBuilder propagatorBuilder =
-                        new NumericalPropagatorBuilder(orbit,
-                                                       new DormandPrince853IntegratorBuilder(minStep, maxStep, dP),
-                                                       PositionAngleType.TRUE, dP);
+                        new NumericalPropagatorBuilder(orbit.factory(PositionAngleType.TRUE, dP),
+                                                       new DormandPrince853IntegratorBuilder(minStep, maxStep, dP));
         propagatorBuilder.addForceModel(new ParametricAcceleration(Vector3D.PLUS_I, true,
                                                                    new HarmonicAccelerationModel("X1", null, period, 1)));
         propagatorBuilder.addForceModel(new ParametricAcceleration(Vector3D.PLUS_J, true,

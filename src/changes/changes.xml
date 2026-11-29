@@ -20,14 +20,145 @@
   </properties>
   <body>
       <release version="14.0" date="TBD" description="TBD">
+          <action dev="serrof" type="add" issue="2038">
+              Introduced common interface for PVCoordinates and AbsolutePVCoordinates.
+          </action>
+          <action dev="jtabeaud" type="fix" issue="2033">
+              Fix precision problem with KeplerianExtendedPositionProvider.
+          </action>
+          <action dev="serrof" type="update" issue="2031">
+              Append Measurement to Position and PV classes' name.
+          </action>
+          <action dev="nlowing" type="fix" issue="2026">
+              Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
+          </action>
+          <action dev="evan" type="update">
+            Update PropagatorBuilder and OrbitStateFactory to not need type casts.
+          </action>
+          <action dev="serrof" type="update" issue="2024">
+              Generalized JacobianPropagatorConverter to non fully numerical.
+          </action>
+          <action dev="afossa" type="add" issue="2021">
+            Implemented field version of LocalProvider.getTransform in LocalOrbitalFrame.
+          </action>
+          <action dev="luc" type="add" issue="2020">
+              Improved performance of Global Pressure Temperature models.
+          </action>
+          <action dev="nlowing" type="update" issue="2017">
+              Disable CT_CONSTRUCTOR_THROW code smells from SpotBugs analysis.
+          </action>
+          <action dev="nlowing" type="fix" issue="2015">
+              Fix issue with locking in FieldTimeSpanMap resetDate method.
+          </action>
+          <action dev="maxime" type="fix" issue="2014">
+              Silence code smells in SpotBugs for SonarQube.
+          </action>
+          <action dev="serrof" type="update" issue="2013">
+              Disable EI_EXPOSE_REP and EI_EXPOSE_REP2 code smells from SpotBugs analysis.
+          </action>
+          <action dev="luc" type="add" issue="2012">
+              Fixed spurious non-zero velocity appearing when transforming
+              SP3 files between Earth and inertial frames.
+          </action>
+          <action dev="serrof" type="update" issue="2009">
+              Added more default implementations in ForceModel.
+          </action>
+          <action dev="luc" type="add" issue="2007">
+              Generalized clock models implementations, with both field and non-field
+              versions, as well as conversions between the two.
+          </action>
+          <action dev="luc" type="add" issue="2005">
+              Added an allowNonChronological boolean parameter to TimeInterval.of.
+          </action>
+          <action dev="luc" type="add" >
+              Added validity interval for ParameterDrivers.
+          </action>
+          <action dev="ltafur" type="update" issue="2003">
+              Use MEAN as default solar time mode.
+          </action>
+          <action dev="ltafur" type="fix" issue="2003">
+              Added in NRLMSISE00 withLocalSolarTimeMode to select apparent time.
+          </action>
+          <action dev="ltafur" type="fix" issue="2003">
+              Fixed NRLMSISE00 withSwitch overwriting the main switches with the cross-terms array, and made the helium and oxygen turbopause cutoffs inclusive.
+          </action>
+          <action dev="luc" type="add" issue="2002">
+              Added index-based access to spans in TimeSpanMap.
+          </action>
+          <action dev="luc" type="add" issue="2000">
+              Added field version of parameter driver and associated features.
+          </action>
+          <action dev="evan" type="update">
+              Fix generics in TimeInterpolator so it can be used without casts.
+          </action>
+          <action dev="afossa" type="fix" issue="1999">
+              Remove redundant OsculatingToMeanConverter and DataContext arguments in TLE.stateToTLE.
+          </action>
+          <action dev="serrof" type="update" issue="1998">
+              Improve performance of getPosition(date, frame) in (Field)Orbit.
+          </action>
+          <action dev="serrof" type="add" issue="1997">
+              Added Record for two-body problem orbital elements.
+          </action>
+          <action dev="luc" type="update" issue="1995">
+              Added support for ORBEX format.
+          </action>
+          <action dev="ltafur" type="fix" issue="1993">
+              Fixed NRLMSISE00 local solar time to be computed in the Earth-fixed body frame.
+          </action>
+          <action dev="luc" type="update" issue="1992">
+              Allow controlled loading of EOP data.
+          </action>
+          <action dev="luc" type="update" issue="1992">
+              Use DataSource in EopHistoryLoader.Parser interface.
+          </action>
+          <action dev="rodrigomarcelino" type="fix" issue="1990">
+              Removed "missing translation" markers from localization files.
+          </action>
+          <action dev="serrof" type="add" issue="1988">
+              Add parallactic refraction modifier.
+          </action>
+          <action dev="serrof" type="update" issue="1987">
+              Rename getPerigeeArgument into getPeriapsisArgument.
+          </action>
+          <action dev="serrof" type="add" issue="1981">
+              Add native RMS convergence checker.
+          </action>
+          <action dev="luc" type="fix" issue="1980">
+              Use EOPFittedModel instead of EOPFitter to build PredictedEOPHistory.
+          </action>
+          <action dev="luc" type="fix" issue="1979">
+              Added getInverse() method to UnitsConverter.
+          </action>
+          <action dev="luc" type="fix" issue="1978">
+              Removed IOException from DataFilter.filter(DataSource).
+          </action>
+          <action dev="luc" type="fix" issue="1975">
+              Added width check to FastLongFormatter.
+          </action>
+          <action dev="luc" type="fix" issue="1974">
+              Added getBaseInitialState to Propagator and FieldPropagator.
+          </action>
+          <action dev="serrof" type="update" issue="1973">
+              Introduce flag for performance in measurement modifier and use it when possible .
+          </action>
+          <action dev="luc" type="fix" issue="1971">
+              Allow to use object name as a key in OEM and AEM messages.
+          </action>
+          <action dev="serrof" type="fix" issue="1970">
+              Made MeasurementFilter compatible with inter-satellite observations.
+          </action>
+          <action dev="bryan" type="fix" issue="1969">
+              Fixed writing of DOPPLER_COUNT_ROLLOVER key in TDM format.
+          </action>
+          <action dev="serrof" type="update" issue="1966">
+              Introduced EarthBasedStation and updated GroundStation.
+          </action>
           <action dev="luc" type="add" issue="1960" due-to="Nathan Schiffmacher">
               Added support for RTCM MSM7 messages.
           </action>
           <action dev="serrof" type="add" issue="1956">
               Add stand-alone Keplerian element converter.
-          </action>
-          <action dev="luc" type="fix" issue="1961">
-              Fixed parsing of DateComponents.MIN_EPOCH and DateComponents.MAX_EPOCH.
           </action>
           <action dev="vcucchie" type="fix" issue="1955">
               Fix IntelliJ compilation issue.
@@ -43,6 +174,13 @@
           </action>
           <action dev="rafa" type="fix" issue="1950">
               Implement logic from Algorithm 2 from Izzo's 2014 paper to correct nMax in LambertSolver.
+          </action>
+          <action dev="rodrigomarcelino" type="add" issue="1936">
+              Allowed configuring the TLE generation algorithm used when resetting
+              TLE from state in (Field)TLEPropagator and TLEGradientConverter.
+          </action>
+          <action dev="Nicolas Kaikati" type="add" issue="1935">
+          Added an Observer for LeastSquaresConverter.
           </action>
           <action dev="evan" type="fix" issue="1914">
               Account for central body in CCSDS NDM when ModifiedFrame is used.
@@ -74,9 +212,6 @@
           <action dev="luc" type="fix" due-to="q_wertz">
               Fixed documentation of Saastamoinen tropospheric model.
           </action>
-          <action dev="rafa" type="add" issue="1925">
-              Add constructors with custom Love numbers in SolidTides.
-          </action>
           <action dev="bryan" type="add" issue="1928">
               Added IAU 2015 nominal equatorial and polar radius constants for
               all solar system planets (Mercury, Venus, Mars, Saturn, Uranus, Neptune).
@@ -86,6 +221,9 @@
           </action>
           <action dev="vcucchie" type="add" issue="1926">
               Add .puml diagram specific to SpacecraftState.
+          </action>
+          <action dev="brian.carter" type="update" issue="1924">
+              Generalize quadratic to polynomial clock in measurements.
           </action>
           <action dev="serrof" type="update" issue="1923">
               Use crossed terms from covariance matrix in any non-scalar measurements with Kalman filters.
@@ -162,6 +300,9 @@
           </action>
           <action dev="serrof" type="add" issue="issue-1870">
               Add FieldEphemeris.
+          </action>
+          <action dev="luc" type="add" issue="1867">
+              Replaced template orbits by orbital parameters factory.
           </action>
           <action dev="xiaozhongguo" type="add" issue="1865">
               Add a method of loadLibration in JPLEphemerisLoader and an new JPLLibration class.
@@ -246,6 +387,9 @@
           </action>
           <action dev="serrof" type="add" issue="1825">
               Add getVelocity in ExtendedPositionProvider.
+          </action>
+          <action dev="rocuv, jtabeaud" type="add" issue="1823">
+              Add analytical relative motion classes and RendezVous and Proximity operations maneuvers.
           </action>
           <action dev="afossa" type="fix" issue="1822">
               Change algorithm in KeplerianMotionCartesianUtility.predictPVElliptic(), fixing high order terms with Field.
@@ -334,9 +478,6 @@
           <action dev="vcucchie" type="add" issue="1502">
               Added GitLab issue templates for bug reports and feature requests.
           </action>
-          <action dev="rodrigomarcelino" type="add" issue="1103">
-              Exposed Alpha-5 satellite number parsing in TLE class.
-          </action>
           <action dev="serrof" type="update" issue="1462">
               Add option to use other atmospheric model for derivatives computation.
           </action>
@@ -346,43 +487,188 @@
           <action dev="bryan" type="fix" issue="1162">
               Throw OrekitException with clear message when getBody() is called with an unknown celestial body name.
           </action>
-      </release>
-      <release version="13.1.5" date="2026-05-02" description="Orekit 13.1.5 is a patch release. It solves various bugs including the proper handling of central body in CCSDS frames">
-        <action dev="evan" type="fix" issue="1914">
-            Account for central body in CCSDS NDM when ModifiedFrame is used.
-            When parsing a CCSDS file Earth-centered ICRF is GCRF.
+          <action dev="bryan" type="update" issue="1103">
+              Used Optional for not-mandatory fields in CCSDS messages.
+          </action>
+          <action dev="bryan" type="fix" issue="1054">
+              Fixed default value of optional parameters in ODParameters by using Java Optional.
+          </action>
+          <action dev="xiaozhongguo" type="update" issue="778">
+              Update PredefinedIAUPoles to WGCCRE 2015 report
+          </action>
+    </release>
+    <release version="13.1.10" date="2026-11-17" description="Orekit 13.1.10 is a patch release. It solves a few bugs including a long-standing one with the L1 Lagrange point.">
+        <action dev="serrof" type="fix" issue="2042">
+            Fixed non-Keplerian acceleration in (Field)Orbit shiftedBy with zero.
         </action>
-        <action dev="evan" type="add" issue="1914">
-            Add CcsdsFrameMapper interface to improve consistency and allow
-            users to provide their own mapping.
+        <action dev="v.montal" type="add" issue="2036">
+            Allow interrupting EllipsoidTessellator computations.
         </action>
-        <action dev="serrof" type="fix" issue="1949">
-            Fixed wrong getVelocity in FieldOrbit.
+        <action dev="sepoma" type="fix" issue="2035">
+            Fixed wrong sign in L1TransformProvider.
         </action>
-        <action dev="ShippingEnjoyer" type="fix" issue="1943">
-            Fixed peer cache performance regression on high contention.
+        <action dev="soaringred" type="fix" issue="2027">
+            Fixed SGP4/SDP4 compatibility with Vallado's reference implementation by using
+            the full-precision Earth rotation rate and the same low-eccentricity threshold.
         </action>
-        <action dev="benoitpremy" type="fix" issue="1942">
-            Fixed local dependency in JPL ephemeris loader test.
+    </release>
+    <release version="13.1.9" date="2026-10-03" description="Orekit 13.1.9 is a patch release. It solves a range of bugs including some related to Albedo and EOPs.">
+        <action dev="luc" type="fix" issue="2028" due-to="LordRaptor">
+            Fixed power computation of units containing a current part.
         </action>
-        <action dev="pkoch" type="fix" issue="1939">
-            Fixed broken links in documentation.
+        <action dev="rodrigomarcelino" type="fix" issue="2025">
+            Fix wrong term in Coppola's encounter duration.
         </action>
-        <action dev="vcucchie" type="fix" issue="1938">
-            Updated supported names for JPL DE files to support new file naming convention.
+        <action dev="nlowing" type="fix" issue="2026">
+            Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
         </action>
-        <action dev="serrof" type="fix" issue="1933">
-            Fixed confusion between covariance reference time and initial propagation time in StateCovarianceProvider.
+        <action dev="luc" type="fix" issue="2023">
+            Fixed EOP fitting when leap seconds are present.
         </action>
-        <action dev="maxime" type="fix" issue="1930">
-            Fixed parsing DistanceUnit keyword in STK ephemeris file parser.
+        <action dev="scottshambaugh" type="fix" issue="2022">
+            Fixed area calculations leading to too-high albedo flux in KnockeRediffusedForceModel.
         </action>
-        <action dev="markrutten" type="fix" issue="1929">
-            Fixed Gooding convergence issue.
+        <action dev="luc" type="fix" issue="2019">
+            Improved tidal displacement performance.
         </action>
-        <action dev="serrof" type="fix" issue="1903">
-            Use actual station position in ionospheric angular correction.
+        <action dev="luc" type="fix" issue="2018">
+            Avoid unnecessary recomputation in Vienna 3 tropospheric model.
         </action>
+        <action dev="nlowing" type="fix" issue="2016">
+            Fix implementation of OrekitCcsdsFrameMapper equals method.
+        </action>
+        <action dev="marconugnes" type="fix" issue="2008">
+            Replaced geocentric position vector with relative position vector in KnockeRediffusedForceModel.
+        </action>
+        <action dev="luc" type="fix" issue="1965" due-to="Julian Rengstorf">
+            Align OpsStatus enum with the SANA Operational Status registry.
+        </action>
+        <action dev="vcucchie" type="fix" issue="1738">
+            Fixed date indexing in GenericTimeStampedCache, which used a 1 microsecond
+            quantization. Exact time offsets are now used instead (attosecond accuracy).
+        </action>
+    </release>
+    <release version="13.1.8" date="2026-08-30" description="Orekit 13.1.8 is a patch release. It solves bugs related to NRLMSISE, numerical state transition matrix and rates in pseudo-inertial frames.">
+        <action dev="serrof" type="fix" issue="2006">
+            Keep additional data in NumericalGradientConverter if force does not just depend on position.
+        </action>
+        <action dev="ltafur" type="fix" issue="2003">
+            Fixed NRLMSISE00 withSwitch overwriting the main switches with the cross-terms array, and made the helium and oxygen turbopause cutoffs inclusive.
+        </action>
+        <action dev="ltafur" type="fix" issue="2003">
+            Fixed NRLMSISE00 withSwitch overwriting the main switches with the cross-terms array, and made the helium and oxygen turbopause cutoffs inclusive.
+        </action>
+        <action dev="serrof" type="fix" issue="2004">
+            Added angular derivatives to JPL inertial frames.
+        </action>
+        <action dev="DDega" type="fix" issue="1996">
+            Added angular derivatives to MOD, TOD and Ecliptic scalar and field transforms
+            and optimized their kinematic transforms.
+        </action>
+        <action dev="ltafur" type="fix" issue="1993">
+            Fixed NRLMSISE00 local solar time to be computed in the Earth-fixed body frame.
+        </action>
+    </release>
+    <release version="13.1.7" date="2026-07-03" description="Orekit 13.1.7 is a patch release. It solves various bugs related to propagators, solid tides and Alpha-5 parsing.">
+        <action dev="luc" type="fix" issue="1977">
+            Fixed AbstractPropagatorConverter.getRMS().
+        </action>
+        <action dev="luc" type="fix" issue="1976">
+            Fixed initial warm-up fitting in AbstractPropagatorConverter.
+        </action>
+        <action dev="luc" type="fix" issue="1972">
+            Allow Ephemeris with null attitude providers to be used in AggregateBoundedPropagator.
+        </action>
+        <action dev="rafa" type="add" issue="1925">
+            Add constructors with custom Love numbers in SolidTides.
+        </action>
+        <action dev="rodrigomarcelino" type="add" issue="1159">
+            Exposed Alpha-5 satellite number parsing in TLE class.
+        </action>
+    </release>
+    <release version="13.1.6" date="2026-06-03" description="Orekit 13.1.6 is a patch release.
+                                                             It solves various bugs related to CCSDS parsing and writing, DSST
+                                                             propagation, and GNSS combination of measurements. This version
+                                                             also includes performance improvements in interpolation.">
+      <action dev="bryan" type="fix" issue="1964">
+          Fixed empty NDM generation to include mandatory ndm tags.
+      </action>
+      <action dev="bryan" type="fix" issue="1963">
+          Fixed missing ndm end tag when generating NDM file with NdmWriter.
+      </action>
+      <action dev="vcucchie" type="fix" issue="1962">
+          Fixed ULP drift during CCSDS file writing.
+      </action>
+      <action dev="luc" type="fix" issue="1961">
+          Fixed parsing of DateComponents.MIN_EPOCH and DateComponents.MAX_EPOCH.
+      </action>
+      <action dev="vcucchie" type="fix" issue="1958">
+          Reduced per-call overhead in (Field)TimeInterpolator.interpolate(...) by removing
+          the defensive copy, cache wrapper, and Stream pipeline. The sample must now be in
+          chronological order (previously copied and sorted silently).
+      </action>
+      <action dev="bryan" type="fix" issue="1957">
+          Fixed computation of resetted integration state for DSST propagation
+      </action>
+      <action dev="bryan" type="fix" issue="1513">
+          Fixed OPM parser silently skipping maneuvers with missing optional fields (duration and delta mass).
+      </action>
+      <action dev="bryan" type="fix" issue="1348">
+          Fixed FieldDSSTPropagator.afterIntegration() which was not preserving user-added
+          step handlers after osculating propagation.
+      </action>
+      <action dev="bryan" type="fix" issue="1076">
+          Corrected CombinationType returned by AbstractSingleFrequencyCombination
+          (was always PHASE_MINUS_CODE instead of the actual type).
+      </action>
+      <action dev="bryan" type="fix" issue="1076">
+          Fixed unit inconsistency in MelbourneWubbenaCombination
+          (wide-lane phase was in cycles instead of meters).
+      </action>
+      <action dev="vcucchie" type="fix" issue="1025">
+          Fixed frame alignement mistake in the Frames webpage.
+      </action>
+      <action dev="bryan" type="fix" issue="852">
+          Fixed Earth horizon angle computation in KnockeRediffusedForceModel for correct
+          visibility cone calculation.
+      </action>
+    </release>
+    <release version="13.1.5" date="2026-05-02" description="Orekit 13.1.5 is a patch release. It solves various bugs including the proper handling of central body in CCSDS frames">
+      <action dev="evan" type="fix" issue="1914">
+          Account for central body in CCSDS NDM when ModifiedFrame is used.
+          When parsing a CCSDS file Earth-centered ICRF is GCRF.
+      </action>
+      <action dev="evan" type="add" issue="1914">
+          Add CcsdsFrameMapper interface to improve consistency and allow
+          users to provide their own mapping.
+      </action>
+      <action dev="serrof" type="fix" issue="1949">
+          Fixed wrong getVelocity in FieldOrbit.
+      </action>
+      <action dev="ShippingEnjoyer" type="fix" issue="1943">
+          Fixed peer cache performance regression on high contention.
+      </action>
+      <action dev="benoitpremy" type="fix" issue="1942">
+          Fixed local dependency in JPL ephemeris loader test.
+      </action>
+      <action dev="pkoch" type="fix" issue="1939">
+          Fixed broken links in documentation.
+      </action>
+      <action dev="vcucchie" type="fix" issue="1938">
+          Updated supported names for JPL DE files to support new file naming convention.
+      </action>
+      <action dev="serrof" type="fix" issue="1933">
+          Fixed confusion between covariance reference time and initial propagation time in StateCovarianceProvider.
+      </action>
+      <action dev="maxime" type="fix" issue="1930">
+          Fixed parsing DistanceUnit keyword in STK ephemeris file parser.
+      </action>
+      <action dev="markrutten" type="fix" issue="1929">
+          Fixed Gooding convergence issue.
+      </action>
+      <action dev="serrof" type="fix" issue="1903">
+          Use actual station position in ionospheric angular correction.
+      </action>
     </release>
     <release version="13.1.4" date="2026-02-08" description="Orekit 13.1.4 is a patch release. It fixes bugs related to DSST, parsing, time and interpolation">
       <action dev="lebihanbastien" type="fix" issue="1907">
@@ -1099,6 +1385,8 @@
         </action>
         <action dev="serrof" type="add" issue="1440">
             Add some getters in PropagatorBuilder.
+        </action>
+        <action dev="maxime" type="update" issue="1430">
             Changed methods visibility in (Field)Abstract(Analytical)Propagator.
         </action>
         <action dev="serrof" type="update" issue="1241">
@@ -1161,7 +1449,7 @@
             Added clearing method for ephemeris generators in integrator-based propagators.
         </action>
     </release>
-    <release version="12.2.1" date="18/12/2024" description="Version 12.2.1 is a patch release of Orekit.              It fixes bugs related to performance in TLEPropagator, mass update between measurements in Kalman models,              longitude normalization in DSST, missing use of clock offsets in bi-static measurements, and wrong use              of Kalman models in case of propagation parameters estimated together with 1 to 5 orbital parameters.">
+    <release version="12.2.1" date="2024-12-18" description="Version 12.2.1 is a patch release of Orekit.              It fixes bugs related to performance in TLEPropagator, mass update between measurements in Kalman models,              longitude normalization in DSST, missing use of clock offsets in bi-static measurements, and wrong use              of Kalman models in case of propagation parameters estimated together with 1 to 5 orbital parameters.">
         <action dev="gegout" type="fix" issue="1624">
             Fix deprecated abstract method in 12.2
         </action>
@@ -1190,7 +1478,7 @@
             Fixed ClockOffsetDriver not modifying the value of BistaticRange.
         </action>
     </release>
-    <release version="12.2" date="18/10/2024" description="Version 12.2 is a minor release of Orekit.              It includes both fixes and new features. Version 12.2 specifically introduces a new package dedicated to              optimal control (indirect). It implements several methods that were missing in field              equivalent classes. Also, new quality of life methods are introduced to improve code conciseness and              readability. It is worth mentioning that a long standing bug regarding the Brouwer-Lyddane analytical              propagator has been fixed. See the list below for a full description of the changes.">
+    <release version="12.2" date="2024-10-18" description="Version 12.2 is a minor release of Orekit.              It includes both fixes and new features. Version 12.2 specifically introduces a new package dedicated to              optimal control (indirect). It implements several methods that were missing in field              equivalent classes. Also, new quality of life methods are introduced to improve code conciseness and              readability. It is worth mentioning that a long standing bug regarding the Brouwer-Lyddane analytical              propagator has been fixed. See the list below for a full description of the changes.">
       <action dev="serrof" type="add" issue="1555">
         Add init methods in LightFluxModel.
       </action>
@@ -1337,7 +1625,7 @@
         Fix negative eccentricity issue with Brouwer-Lyddane propagator.
       </action>
     </release>
-    <release version="12.1.3" date="04/09/2024" description="Version 12.1.3 is a patch release of Orekit.              It fixes bugs related to thread-safety, measurements status in UKF, inter-satellite measurements              and GNSS ambiguity solver, DSST osculating propagation, NeQuick ionospheric model,              numerical noises in covariance transformation and parsing of RINEX and CCSDS files.              Version 12.1.3 also include Checkstyle fixes.">
+    <release version="12.1.3" date="2024-09-04" description="Version 12.1.3 is a patch release of Orekit.              It fixes bugs related to thread-safety, measurements status in UKF, inter-satellite measurements              and GNSS ambiguity solver, DSST osculating propagation, NeQuick ionospheric model,              numerical noises in covariance transformation and parsing of RINEX and CCSDS files.              Version 12.1.3 also include Checkstyle fixes.">
       <action dev="luc" type="fix" issue="643">
         Removed non thread-safe use of DecimalFormat.
       </action>
@@ -1375,7 +1663,7 @@
         Fixed update of initial state's prop type after a propagation in DSST.
       </action>
     </release>
-    <release version="12.1.2" date="13/07/2024" description="Version 12.1.2 is a patch release of Orekit.              It fixes multiple issues related to the parsing of CCSDS CDM, the generation of              IntelsatElevenElements, the initialization of the IntervalEventTrigger, and the              parsing of IGS related files.              Version 12.1.2 also include multiple JavaDoc fixes.">
+    <release version="12.1.2" date="2024-07-13" description="Version 12.1.2 is a patch release of Orekit.              It fixes multiple issues related to the parsing of CCSDS CDM, the generation of              IntelsatElevenElements, the initialization of the IntervalEventTrigger, and the              parsing of IGS related files.              Version 12.1.2 also include multiple JavaDoc fixes.">
       <action dev="bryan" type="fix" issue="1459">
         Fixed JavaDoc typo in WalkerConstellationSlot.
       </action>
@@ -1413,12 +1701,12 @@
         Add finish method in (Field)EventDetector and call it in propagators.
       </action>
     </release>
-    <release version="12.1.1" date="25/06/2024" description="Version 12.1.1 is a patch release of Orekit.              It fixes one incompatible change introduced in 12.1 on ModifiedSaastamoinenModel.">
+    <release version="12.1.1" date="2024-06-25" description="Version 12.1.1 is a patch release of Orekit.              It fixes one incompatible change introduced in 12.1 on ModifiedSaastamoinenModel.">
       <action dev="luc" type="fix" issue="1446">
         Fixed API incompatible change introduced in 12.1.
       </action>
     </release>
-    <release version="12.1" date="24/06/2024" description="Version 12.1 is a minor release of Orekit.              It includes both fixes and new features. Version 12.1 also includes major              performance improvements in Orekit features related to orbit propagation,              orbit determination, frame transformations, etc. New features introduced              in 12.1 are new implementations of AdaptableInterval for elevation detector              and apside detector, support for post-seismic deformation available in              Sinex files, splicing of Rinex clock files, major improvements in GNSS clock              modelling, new detectors for the relative distance between two objects              and the beta angle, support for Walker constellations handling, a new              propagation model for Intelsat 11 elements, a new solar radiation pressure              model with cylindrical shadow model, a new architecture for tropospheric              models etc. Finally, since version 12.1 support for Ant has been removed.              See the list below for a full description of the changes.">
+    <release version="12.1" date="2024-06-24" description="Version 12.1 is a minor release of Orekit.              It includes both fixes and new features. Version 12.1 also includes major              performance improvements in Orekit features related to orbit propagation,              orbit determination, frame transformations, etc. New features introduced              in 12.1 are new implementations of AdaptableInterval for elevation detector              and apside detector, support for post-seismic deformation available in              Sinex files, splicing of Rinex clock files, major improvements in GNSS clock              modelling, new detectors for the relative distance between two objects              and the beta angle, support for Walker constellations handling, a new              propagation model for Intelsat 11 elements, a new solar radiation pressure              model with cylindrical shadow model, a new architecture for tropospheric              models etc. Finally, since version 12.1 support for Ant has been removed.              See the list below for a full description of the changes.">
       <action dev="serrof" type="update" issue="1441">
         Use automatic differentiation when possible in nadir pointing.
       </action>
@@ -1845,7 +2133,7 @@
         Added EventDetector implementations for detecting beta angle crossing events.
       </action>
     </release>
-    <release version="12.0.2" date="15/03/2024" description="Version 12.0.2 is a patch release of Orekit.            It fixes issues related to SP3 files, interpolation, measurements, multi-threading            and DSST jacobian setup. Copyright year has been updated.">
+    <release version="12.0.2" date="2024-03-15" description="Version 12.0.2 is a patch release of Orekit.            It fixes issues related to SP3 files, interpolation, measurements, multi-threading            and DSST jacobian setup. Copyright year has been updated.">
       <action dev="luc" type="fix" issue="1347">
         Change visibility of InertiaAxis and Inertia constructors to public.
       </action>
@@ -1882,7 +2170,7 @@
         Fix DSST Jacobian setup.
       </action>
     </release>
-    <release version="12.0.1" date="31/12/2023" description="Version 12.0.1 is a patch release of Orekit.            It fixes several issues related to the Ephemeris class, interpolation and caching behaviours.            Checkstyle configuration for IntelliJ is added and some javadocs have been updated. Finally, missing            contributions have been added to the changes.">
+    <release version="12.0.1" date="2023-12-31" description="Version 12.0.1 is a patch release of Orekit.            It fixes several issues related to the Ephemeris class, interpolation and caching behaviours.            Checkstyle configuration for IntelliJ is added and some javadocs have been updated. Finally, missing            contributions have been added to the changes.">
       <action dev="luc" type="add" issue="1286">
         Fixed parsing of SP3 files with partly missing standard deviations.
       </action>

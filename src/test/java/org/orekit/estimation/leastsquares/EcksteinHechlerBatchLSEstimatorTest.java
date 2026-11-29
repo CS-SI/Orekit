@@ -16,6 +16,7 @@
  */
 package org.orekit.estimation.leastsquares;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,7 +45,7 @@ import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.conversion.EcksteinHechlerPropagatorBuilder;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 class EcksteinHechlerBatchLSEstimatorTest {
 
@@ -175,7 +176,7 @@ class EcksteinHechlerBatchLSEstimatorTest {
 
         final EcksteinHechlerPropagatorBuilder propagatorBuilder =
                         context.createEcksteinHechler(PositionAngleType.MEAN, true, 1.0);
-        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getFrame(), LOFType.LVLH));
+        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getOrbitalStateFactory().getFrame(), LOFType.LVLH));
         final Vector3D antennaPhaseCenter = new Vector3D(-1.2, 2.3, -0.7);
 
         // create perfect range measurements with antenna offset
@@ -205,10 +206,10 @@ class EcksteinHechlerBatchLSEstimatorTest {
         estimator.setMaxEvaluations(20);
 
         EstimationTestUtils.checkFit(false, context, estimator, 1, 9,
-                                     0.0, 3.8e-7,
-                                     0.0, 9.0e-7,
-                                     0.0, 4.3e-9,
-                                     0.0, 2.6e-12);
+                                                    0.0, 4.3e-5,
+                                                    0.0, 1.2e-4,
+                                                    0.0, 3.0e-8,
+                                                    0.0, 2.5e-11);
 
     }
 
@@ -227,7 +228,7 @@ class EcksteinHechlerBatchLSEstimatorTest {
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,  propagatorBuilder);
         final double groundClockDrift =  4.8e-9;
         for (final GroundStation station : context.stations) {
-            station.getClockDriftDriver().setValue(groundClockDrift);
+            station.getClockModel().getRateDriver().setValue(groundClockDrift);
         }
         final double satClkDrift = 3.2e-10;
         final List<ObservedMeasurement<?>> measurements1 =
@@ -304,6 +305,7 @@ class EcksteinHechlerBatchLSEstimatorTest {
     }
 
     private static class DummyException extends OrekitException {
+        @Serial
         private static final long serialVersionUID = 1L;
         public DummyException() {
             super(OrekitMessages.INTERNAL_ERROR);

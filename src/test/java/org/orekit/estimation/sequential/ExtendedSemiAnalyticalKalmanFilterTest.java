@@ -19,7 +19,6 @@ package org.orekit.estimation.sequential;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,15 +42,15 @@ import org.orekit.data.UnixCompressFilter;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.Position;
+import org.orekit.estimation.measurements.PositionMeasurement;
 import org.orekit.files.ilrs.CPF;
 import org.orekit.files.ilrs.CPF.CPFCoordinate;
 import org.orekit.files.ilrs.CPF.CPFEphemeris;
-import org.orekit.files.rinex.HatanakaCompressFilter;
 import org.orekit.files.ilrs.CPFParser;
+import org.orekit.files.rinex.HatanakaCompressFilter;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.ICGEMFormatReader;
 import org.orekit.forces.gravity.potential.SphericalHarmonicsProvider;
@@ -65,8 +64,9 @@ import org.orekit.models.earth.atmosphere.NRLMSISE00;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
+import org.orekit.orbits.EquinoctialOrbitFactory;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.PropagationType;
@@ -84,8 +84,8 @@ import org.orekit.propagation.semianalytical.dsst.forces.DSSTZonal;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /**
  * Validation against real data of the ESKF. This test is a short version of the one presented in:
@@ -105,7 +105,7 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
     private static final String DATA_LINE = "%-25s\t%16.9f\t%16.9f\t%16.9f";
 
     @Test
-    public void testLageos() throws URISyntaxException, IOException {
+    public void testLageos() throws URISyntaxException {
 
         // Print
         print = false;
@@ -153,7 +153,7 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
         });
 
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit orbit = OrbitType.EQUINOCTIAL.convertType(initialOrbit);
+        final Orbit orbit = OrbitParamsType.EQUINOCTIAL.convertType(initialOrbit);
         final double[][] dYdC = new double[6][6];
         orbit.getJacobianWrtCartesian(PositionAngleType.TRUE, dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
@@ -170,13 +170,13 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
         final StreamingStatistics statX = observer.getXStatistics();
         final StreamingStatistics statY = observer.getYStatistics();
         final StreamingStatistics statZ = observer.getZStatistics();
-        Assertions.assertEquals(0.0, statX.getMean(), 1.26e-4);
-        Assertions.assertEquals(0.0, statY.getMean(), 1.18e-4);
+        Assertions.assertEquals(0.0, statX.getMean(), 2.64e-4);
+        Assertions.assertEquals(0.0, statY.getMean(), 1.31e-4);
         Assertions.assertEquals(0.0, statZ.getMean(), 1.29e-4);
         Assertions.assertEquals(0.0, statX.getMin(),  0.019); // It's a negative value
-        Assertions.assertEquals(0.0, statY.getMin(),  0.018); // It's a negative value
+        Assertions.assertEquals(0.0, statY.getMin(),  0.044); // It's a negative value
         Assertions.assertEquals(0.0, statX.getMin(),  0.020); // It's a negative value
-        Assertions.assertEquals(0.0, statX.getMax(),  0.031);
+        Assertions.assertEquals(0.0, statX.getMax(),  0.033);
         Assertions.assertEquals(0.0, statY.getMax(),  0.029);
         Assertions.assertEquals(0.0, statX.getMax(),  0.033);
 
@@ -194,10 +194,9 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
      * Initialize the Position/Velocity observations.
      * @param fileName measurement file name
      * @return the ephemeris contained in the input file
-     * @throws IOException if observations file cannot be read properly
      * @throws URISyntaxException if URI syntax is wrong
      */
-    private CPFEphemeris initializeObservations(final String fileName) throws URISyntaxException, IOException {
+    private CPFEphemeris initializeObservations(final String fileName) throws URISyntaxException {
 
         // Input in tutorial resources directory
         final String inputPath = ExtendedSemiAnalyticalKalmanFilterTest.class.getClassLoader().
@@ -311,10 +310,12 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
         final PropagatorBuilder builder;
 
         // Convert initial orbit in equinoctial elements
-        final EquinoctialOrbit equinoctial = (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(orbit);
+        final EquinoctialOrbit equinoctial = (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(orbit);
 
         // Initialize the numerical builder
-        final DSSTPropagatorBuilder propagator = new DSSTPropagatorBuilder(equinoctial, integrator, 1.0, PropagationType.MEAN, initialStateType);
+        final DSSTPropagatorBuilder propagator =
+            new DSSTPropagatorBuilder(new EquinoctialOrbitFactory(equinoctial, 1.0, PositionAngleType.ECCENTRIC),
+                                      integrator, PropagationType.MEAN, initialStateType);
 
         // Add the force models to the DSST propagator
         addDSSTForceModels(propagator, centralBody, gravityField, surface, useDrag, useSrp, useSun, useMoon);
@@ -362,7 +363,9 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
 
             // Drag force
             // Assuming spherical satellite
-            final DSSTForceModel drag = new DSSTAtmosphericDrag(new DragForce(atmosphere, new IsotropicDrag(surface, 1.0)), gravityField.getMu());
+            final DSSTForceModel drag = new DSSTAtmosphericDrag(new DragForce(atmosphere,
+                                                                              new IsotropicDragBuilder(surface).addDragCoeff(1.0).build()),
+                                                                gravityField.getMu());
             for (final ParameterDriver driver : drag.getParametersDrivers()) {
                 if (driver.getName().equals(DragSensitive.DRAG_COEFFICIENT)) {
                     driver.setSelected(true);
@@ -438,7 +441,7 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
                             transformPosition(coordinate.getPosition());
 
             // Initialize measurement
-            final Position measurement = new Position(coordinate.getDate(), posInertial, sigma, 1.0, satellite);
+            final PositionMeasurement measurement = new PositionMeasurement(coordinate.getDate(), posInertial, sigma, 1.0, satellite);
 
             // Add the measurement to the list
             measurements.add(measurement);
@@ -496,9 +499,9 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
     public static class Observer implements KalmanObserver {
 
         /** Statistics. */
-        private StreamingStatistics statX;
-        private StreamingStatistics statY;
-        private StreamingStatistics statZ;
+        private final StreamingStatistics statX;
+        private final StreamingStatistics statY;
+        private final StreamingStatistics statZ;
 
         /** Kalman estimation. */
         private KalmanEstimation estimation;
@@ -525,7 +528,7 @@ public class ExtendedSemiAnalyticalKalmanFilterTest {
             final EstimatedMeasurement<?> estimatedMeasurement = estimation.getCorrectedMeasurement();
 
             // Check
-            if (estimatedMeasurement.getObservedMeasurement().getMeasurementType().equals(Position.MEASUREMENT_TYPE)) {
+            if (estimatedMeasurement.getObservedMeasurement().getMeasurementType().equals(PositionMeasurement.MEASUREMENT_TYPE)) {
 
                 if (estimatedMeasurement.getStatus() == EstimatedMeasurement.Status.REJECTED) {
                     if (print) {

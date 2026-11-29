@@ -40,7 +40,7 @@ import org.orekit.gnss.PredefinedGnssSignal;
 import org.orekit.gnss.RadioWave;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.EphemerisGenerator;
@@ -48,12 +48,11 @@ import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.time.clocks.QuadraticClockModel;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 class OneWayGNSSPhaseTest {
@@ -135,7 +134,7 @@ class OneWayGNSSPhaseTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites range measurements
@@ -268,7 +267,7 @@ class OneWayGNSSPhaseTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect one-way GNSS range measurements
@@ -333,7 +332,7 @@ class OneWayGNSSPhaseTest {
                         s[index] = state;
                         return measurement.estimateWithoutDerivatives(s).getEstimatedValue();
                     }, measurement.getDimension(), propagator.getAttitudeProvider(),
-                       OrbitType.CARTESIAN, PositionAngleType.TRUE, 8.0, 5).value(states[index]);
+                       OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 8.0, 5).value(states[index]);
 
                     Assertions.assertEquals(jacobianRef.length, jacobian.length);
                     Assertions.assertEquals(jacobianRef[0].length, jacobian[0].length);
@@ -423,7 +422,7 @@ class OneWayGNSSPhaseTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect one-way GNSS range measurements
@@ -443,7 +442,7 @@ class OneWayGNSSPhaseTest {
         final double localClockOffset  = 0.137e-6;
         final double remoteClockOffset = 469.0e-6;
         final OneWayGNSSPhaseCreator creator = new OneWayGNSSPhaseCreator(ephemeris, "remote", RADIO_WAVE, ambiguity, localClockOffset, remoteClockOffset);
-        creator.getLocalSatellite().getClockBiasDriver().setSelected(true);
+        creator.getLocalSatellite().getClockModel().getBiasDriver().setSelected(true);
 
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -476,35 +475,32 @@ class OneWayGNSSPhaseTest {
                         ephemeris.propagate(date)
                     };
                     final ParameterDriver[] drivers = new ParameterDriver[] {
-                        measurement.getSatellites().getFirst().getClockBiasDriver(),
+                        measurement.getSatellites().getFirst().getClockModel().getBiasDriver(),
                     };
 
                     for (ParameterDriver driver : drivers) {
-                        for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                            final double[] gradient = measurement.estimate(0, 0, states).getParameterDerivatives(driver, span.getStart());
-                            Assertions.assertEquals(1, measurement.getDimension());
-                            Assertions.assertEquals(1, gradient.length);
+                        final double[] gradient = measurement.estimate(0, 0, states).getParameterDerivatives(driver);
+                        Assertions.assertEquals(1, measurement.getDimension());
+                        Assertions.assertEquals(1, gradient.length);
 
-                            // Compute a reference value using finite differences
-                            final ParameterFunction dMkdP =
-                                    Differentiation.differentiate(new ParameterFunction() {
-                                        /** {@inheritDoc} */
-                                        @Override
-                                        public double value(final ParameterDriver parameterDriver, final AbsoluteDate date) {
-                                            return measurement.
-                                                    estimateWithoutDerivatives(states).
-                                                    getEstimatedValue()[0];
-                                        }
-                                    }, 5, 10.0 * driver.getScale());
-                            final double ref = dMkdP.value(driver, date);
+                        // Compute a reference value using finite differences
+                        final ParameterFunction dMkdP =
+                                Differentiation.differentiate(new ParameterFunction() {
+                                    /** {@inheritDoc} */
+                                    @Override
+                                    public double value(final ParameterDriver parameterDriver, final AbsoluteDate date) {
+                                        return measurement.estimateWithoutDerivatives(states).getEstimatedValue()[0];
+                                    }
+                                }, 5, 10.0 * driver.getScale());
+                        final double ref = dMkdP.value(driver, date);
 
-                            if (printResults) {
-                                System.out.format(Locale.US, "%10.3e  %10.3e  ", gradient[0] - ref, FastMath.abs((gradient[0] - ref) / ref));
-                            }
-
-                            final double relError = FastMath.abs((ref - gradient[0]) / ref);
-                            relErrorList.add(relError);
+                        if (printResults) {
+                            System.out.format(Locale.US, "%10.3e  %10.3e  ", gradient[0] - ref, FastMath.abs((gradient[0] - ref) / ref));
                         }
+
+                        final double relError = FastMath.abs((ref - gradient[0]) / ref);
+                        relErrorList.add(relError);
+
                     }
                     if (printResults) {
                         System.out.format(Locale.US, "%n");
@@ -522,13 +518,16 @@ class OneWayGNSSPhaseTest {
 
         // Check number of parameter drivers attached to measurement
         List<ParameterDriver> paramDrivers = measurements.getFirst().getParametersDrivers();
-        Assertions.assertEquals(4, paramDrivers.size());
+        Assertions.assertEquals(7, paramDrivers.size());
 
         // Check the parameter names
-        Assertions.assertEquals("sat-0-clock-bias", paramDrivers.getFirst().getName());
+        Assertions.assertEquals("sat-0-clock-bias", paramDrivers.get(0).getName());
         Assertions.assertEquals("sat-0-clock-drift", paramDrivers.get(1).getName());
         Assertions.assertEquals("sat-0-clock-acceleration", paramDrivers.get(2).getName());
-        Assertions.assertEquals("ambiguity-remote-sat-0-154.00", paramDrivers.get(3).getName());
+        Assertions.assertEquals("remote-clock-bias", paramDrivers.get(3).getName());
+        Assertions.assertEquals("remote-clock-drift", paramDrivers.get(4).getName());
+        Assertions.assertEquals("remote-clock-acceleration", paramDrivers.get(5).getName());
+        Assertions.assertEquals("ambiguity-remote-sat-0-154.00", paramDrivers.get(6).getName());
 
         // Print results ? Header
         if (printResults) {
@@ -572,8 +571,9 @@ class OneWayGNSSPhaseTest {
         Utils.setDataRoot("regular-data");
 
         // Create a phase measurement. Remote is set to null since it not used by the test
-        final ObserverSatellite gnssSatellite = new ObserverSatellite("", null, 
-                                                                      new QuadraticClockModel(AbsoluteDate.J2000_EPOCH, 635.0e-6, 0.0, 0.0));
+        final ObserverSatellite gnssSatellite =
+            new ObserverSatellite("", null,
+                                  new PolynomialClockModel(AbsoluteDate.J2000_EPOCH, "no-name", 635.0e-6));
         final OneWayGNSSPhase phase = new OneWayGNSSPhase(gnssSatellite,
                                                           AbsoluteDate.J2000_EPOCH, 467614.701,
                                                           PredefinedGnssSignal.G01.getWavelength(), 0.02, 1.0,

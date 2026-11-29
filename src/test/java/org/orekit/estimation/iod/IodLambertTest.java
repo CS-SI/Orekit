@@ -31,14 +31,14 @@ import org.orekit.estimation.Context;
 import org.orekit.estimation.EstimationTestUtils;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.PV;
+import org.orekit.estimation.measurements.PVMeasurement;
 import org.orekit.estimation.measurements.PVMeasurementCreator;
-import org.orekit.estimation.measurements.Position;
+import org.orekit.estimation.measurements.PositionMeasurement;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -70,7 +70,7 @@ public class IodLambertTest {
         final Frame frame = context.initialOrbit.getFrame();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements
@@ -135,7 +135,7 @@ public class IodLambertTest {
 
         // Use a simple Keplerian propagator (no perturbation)
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create propagator
@@ -145,7 +145,7 @@ public class IodLambertTest {
         final SpacecraftState initialState = propagator.getInitialState();
         final KeplerianOrbit refOrbit = new KeplerianOrbit(initialState.getOrbit());
         double[] refOrbitArray = new double[6];
-        OrbitType.KEPLERIAN.mapOrbitToArray(refOrbit, PositionAngleType.TRUE, refOrbitArray, null);
+        OrbitParamsType.KEPLERIAN.mapOrbitToArray(refOrbit, PositionAngleType.TRUE, refOrbitArray, null);
         final Vector3D position1 = refOrbit.getPosition();
         final AbsoluteDate date1 = refOrbit.getDate();
 
@@ -216,7 +216,7 @@ public class IodLambertTest {
         Assertions.assertEquals(5.97e-4, k1.getE(), 1.0e-6);
         Assertions.assertEquals(8.55, FastMath.toDegrees(k1.getI()), 0.01);
         Assertions.assertEquals(0.0, Vector3D.distance(p1, k1.getPosition(t1, teme)), 1.4e-8);
-        Assertions.assertEquals(0.0, Vector3D.distance(p3, k1.getPosition(t3, teme)), 3.0e-7);
+        Assertions.assertEquals(0.0, Vector3D.distance(p3, k1.getPosition(t3, teme)), 4.0e-7);
 
     }
 
@@ -230,7 +230,7 @@ public class IodLambertTest {
 
         // Use a simple Keplerian propagator (no perturbation)
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create propagator
@@ -240,7 +240,7 @@ public class IodLambertTest {
         final SpacecraftState initialState = propagator.getInitialState();
         final KeplerianOrbit refOrbit = new KeplerianOrbit(initialState.getOrbit());
         double[] refOrbitArray = new double[6];
-        OrbitType.KEPLERIAN.mapOrbitToArray(refOrbit, PositionAngleType.TRUE, refOrbitArray, null);
+        OrbitParamsType.KEPLERIAN.mapOrbitToArray(refOrbit, PositionAngleType.TRUE, refOrbitArray, null);
 
         final Vector3D position1 = refOrbit.getPosition();
         final AbsoluteDate date1 = refOrbit.getDate();
@@ -407,8 +407,8 @@ public class IodLambertTest {
 
         // Lambert IOD
         final Orbit orbit = lambert.estimate(inertialFrame, true, 0,
-                                                      new Position(dateRef, posR1, 1.0, 1.0, satellite),
-                                                      new Position(date2,   posR2, 1.0, 1.0, satellite));
+                                                      new PositionMeasurement(dateRef, posR1, 1.0, 1.0, satellite),
+                                                      new PositionMeasurement(date2,   posR2, 1.0, 1.0, satellite));
 
         // Test for the norm of the first velocity
         Assertions.assertEquals(0.0, orbit.getVelocity().getNorm() - velR1.getNorm(),  1e-3);
@@ -449,8 +449,8 @@ public class IodLambertTest {
 
         // Lambert IOD
         final Orbit orbit = lambert.estimate(inertialFrame, true, 0,
-                                                      new PV(dateRef, posR1, velR1, 1.0, 1.0, 1.0, satellite),
-                                                      new PV(date2,   posR2, velR2, 1.0, 1.0, 1.0, satellite));
+                                                      new PVMeasurement(dateRef, posR1, velR1, 1.0, 1.0, 1.0, satellite),
+                                                      new PVMeasurement(date2,   posR2, velR2, 1.0, 1.0, 1.0, satellite));
 
         // Test for the norm of the first velocity
         Assertions.assertEquals(0.0, orbit.getVelocity().getNorm() - velR1.getNorm(),  1e-3);

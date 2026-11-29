@@ -16,6 +16,12 @@
  */
 package org.orekit.time.clocks;
 
+import org.hipparchus.CalculusFieldElement;
+import org.hipparchus.analysis.differentiation.Gradient;
+
+import java.util.Map;
+import java.util.function.DoubleFunction;
+
 /** Clock model for perfect clock with constant zero offset.
  * @author Luc Maisonobe
  * @since 12.1
@@ -26,6 +32,18 @@ public class PerfectClockModel extends ConstantClockModel {
      */
     public PerfectClockModel() {
         super(0.0);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public <T extends CalculusFieldElement<T>> PerfectFieldClockModel<T> toField(final DoubleFunction<T> converter) {
+        return new PerfectFieldClockModel<>(converter.apply(0.0).getField());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public PerfectFieldClockModel<Gradient> toGradient(final int freeParameters, final Map<String, Integer> indices) {
+        return toField(v -> Gradient.constant(freeParameters, v));
     }
 
 }

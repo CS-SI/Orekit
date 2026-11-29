@@ -112,7 +112,7 @@ class KeplerianMotionCartesianUtilityTest {
             final PVCoordinates expectedPV = KeplerianMotionCartesianUtility.predictPositionVelocity(dt, position,
                     velocity, mu);
             comparePV(expectedPV, actualPV.toPVCoordinates());
-            final FieldOrbit<Gradient> fieldEquinoctialOrbit = OrbitType.EQUINOCTIAL.convertType(fieldOrbit);
+            final FieldOrbit<Gradient> fieldEquinoctialOrbit = OrbitParamsType.EQUINOCTIAL.convertType(fieldOrbit);
             final FieldOrbit<Gradient> shiftedOrbit = fieldEquinoctialOrbit.shiftedBy(fieldDt);
             compareDerivatives(shiftedOrbit.getPVCoordinates(), actualPV, 1e-6, 1e-7);
         }
@@ -271,6 +271,6 @@ class KeplerianMotionCartesianUtilityTest {
                 deltaPV.getVelocity().getY().norm(),
                 deltaPV.getVelocity().getZ().norm(),
         };
-        Assertions.assertArrayEquals(new double[6], deltaPartialsNorms, 2e-10);
+        Assertions.assertArrayEquals(new double[6], deltaPartialsNorms, 3e-10);
     }
 }

@@ -44,6 +44,7 @@ import org.orekit.data.DataSource;
 import org.orekit.errors.OrekitException;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.models.earth.atmosphere.Atmosphere;
@@ -54,7 +55,7 @@ import org.orekit.models.earth.atmosphere.NRLMSISE00InputParameters;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation.StrengthLevel;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.numerical.NumericalPropagator;
@@ -236,11 +237,11 @@ public class MarshallSolarActivityFutureEstimationTest {
         NumericalPropagator propagator = new NumericalPropagator(integrator);
         DTM2000InputParameters flux = getFlux();
         final Atmosphere atmosphere = new DTM2000(flux, sun, earth);
-        final IsotropicDrag satellite = new IsotropicDrag(1, 3.2);
+        final IsotropicDrag satellite = new IsotropicDragBuilder(1).addDragCoeff(3.2).build();
         propagator.addForceModel(new DragForce(atmosphere, satellite));
 
         propagator.setInitialState(ic);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
         return propagator;
     }
@@ -262,11 +263,11 @@ public class MarshallSolarActivityFutureEstimationTest {
         NumericalPropagator propagator = new NumericalPropagator(integrator);
         NRLMSISE00InputParameters flux = getFlux();
         final Atmosphere atmosphere = new NRLMSISE00(flux, sun, earth);
-        final IsotropicDrag satellite = new IsotropicDrag(1, 3.2);
+        final IsotropicDrag satellite = new IsotropicDragBuilder(1).addDragCoeff(3.2).build();
         propagator.addForceModel(new DragForce(atmosphere, satellite));
 
         propagator.setInitialState(ic);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
         return propagator;
     }

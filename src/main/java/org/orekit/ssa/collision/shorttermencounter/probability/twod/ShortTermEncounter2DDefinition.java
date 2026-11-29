@@ -35,7 +35,7 @@ import org.orekit.frames.Transform;
 import org.orekit.frames.encounter.EncounterLOF;
 import org.orekit.frames.encounter.EncounterLOFType;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.covariance.StateCovariance;
 import org.orekit.time.AbsoluteDate;
@@ -429,13 +429,13 @@ public class ShortTermEncounter2DDefinition {
 
         // Recurrent term in Coppola's paper : bᵀb
         final RealMatrix b             = offPlaneCrossTermMatrix.transposeMultiply(probabilityDensityInverse).transpose();
-        final double     recurrentTerm = b.multiplyTransposed(b).getEntry(0, 0);
+        final double     recurrentTerm = b.transposeMultiply(b).getEntry(0, 0);
 
         // Position uncertainty normal to collision plane
         final double sigmaSqNormalToPlan = axisNormalToCollisionPlane.transposeMultiply(
                 combinedPositionalCovarianceMatrix.multiply(axisNormalToCollisionPlane)).getEntry(0, 0);
         final double sigmaV = FastMath.sqrt(
-                sigmaSqNormalToPlan - b.multiplyTransposed(offPlaneCrossTermMatrix).getEntry(0, 0));
+                sigmaSqNormalToPlan - b.transposeMultiply(offPlaneCrossTermMatrix).getEntry(0, 0));
 
         final double relativeVelocity = computeOtherRelativeToReferencePVInReferenceInertial().getVelocity().getNorm();
 
@@ -548,7 +548,7 @@ public class ShortTermEncounter2DDefinition {
 
         final StateCovariance otherCovarianceInReferenceInertial = new StateCovariance(
                 otherCovarianceMatrixInReferenceInertial, tca, referenceAtTCA.getFrame(),
-                OrbitType.CARTESIAN, PositionAngleType.MEAN);
+                OrbitParamsType.CARTESIAN, PositionAngleType.MEAN);
 
         // Express other covariance in reference TNW local orbital frame
         final RealMatrix otherCovarianceMatrixInReferenceTNW = otherCovarianceInReferenceInertial.changeCovarianceFrame(

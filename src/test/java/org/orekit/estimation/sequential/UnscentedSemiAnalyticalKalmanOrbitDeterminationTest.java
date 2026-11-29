@@ -18,7 +18,6 @@ package org.orekit.estimation.sequential;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,7 +44,7 @@ import org.orekit.data.UnixCompressFilter;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.Position;
+import org.orekit.estimation.measurements.PositionMeasurement;
 import org.orekit.files.ilrs.CPF;
 import org.orekit.files.ilrs.CPF.CPFCoordinate;
 import org.orekit.files.ilrs.CPF.CPFEphemeris;
@@ -53,7 +52,7 @@ import org.orekit.files.ilrs.CPFParser;
 import org.orekit.files.rinex.HatanakaCompressFilter;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.ICGEMFormatReader;
 import org.orekit.forces.gravity.potential.SphericalHarmonicsProvider;
@@ -67,8 +66,10 @@ import org.orekit.models.earth.atmosphere.NRLMSISE00;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
+import org.orekit.orbits.EquinoctialOrbitFactory;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
+import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.conversion.ClassicalRungeKuttaIntegratorBuilder;
@@ -84,8 +85,8 @@ import org.orekit.propagation.semianalytical.dsst.forces.DSSTZonal;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
 
@@ -106,7 +107,7 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
      * </p>
      */
     @Test
-    public void testLageos() throws URISyntaxException, IOException {
+    public void testLageos() throws URISyntaxException {
 
         // Print
         print = false;
@@ -165,15 +166,15 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
         final StreamingStatistics statX      = observer.getXStatistics();
         final StreamingStatistics statY      = observer.getYStatistics();
         final StreamingStatistics statZ      = observer.getZStatistics();
-        Assertions.assertEquals(0.0, statX.getMean(), 1.365e-4);
+        Assertions.assertEquals(0.0, statX.getMean(), 4.133e-4);
         Assertions.assertEquals(0.0, statY.getMean(), 4.931e-4);
         Assertions.assertEquals(0.0, statZ.getMean(), 3.80e-4);
-        Assertions.assertEquals(0.0, statX.getMin(),  0.027); // Value is negative
-        Assertions.assertEquals(0.0, statY.getMin(),  0.028); // Value is negative
-        Assertions.assertEquals(0.0, statZ.getMin(),  0.026); // Value is negative
+        Assertions.assertEquals(0.0, statX.getMin(),  0.032); // Value is negative
+        Assertions.assertEquals(0.0, statY.getMin(),  0.030); // Value is negative
+        Assertions.assertEquals(0.0, statZ.getMin(),  0.027); // Value is negative
         Assertions.assertEquals(0.0, statX.getMax(),  0.029);
-        Assertions.assertEquals(0.0, statY.getMax(),  0.027);
-        Assertions.assertEquals(0.0, statZ.getMax(),  0.026);
+        Assertions.assertEquals(0.0, statY.getMax(),  0.033);
+        Assertions.assertEquals(0.0, statZ.getMax(),  0.028);
 
         // Check that "physical" matrices are not null
         Assertions.assertNotNull(estimation.getPhysicalInnovationCovarianceMatrix());
@@ -189,10 +190,9 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
      * Initialize the Position/Velocity observations.
      * @param fileName measurement file name
      * @return the ephemeris contained in the input file
-     * @throws IOException if observations file cannot be read properly
      * @throws URISyntaxException if URI syntax is wrong
      */
-    private CPFEphemeris initializeObservations(final String fileName) throws URISyntaxException, IOException {
+    private CPFEphemeris initializeObservations(final String fileName) throws URISyntaxException {
 
         // Input in tutorial resources directory
         final String inputPath = UnscentedSemiAnalyticalKalmanOrbitDeterminationTest.class.getClassLoader().
@@ -303,10 +303,12 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
         final ODEIntegratorBuilder integrator = new ClassicalRungeKuttaIntegratorBuilder(step);
 
         // Convert initial orbit in equinoctial elements
-        final EquinoctialOrbit equinoctial = (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(orbit);
+        final EquinoctialOrbit equinoctial = (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(orbit);
 
         // Initialize the numerical builder
-        final DSSTPropagatorBuilder propagator = new DSSTPropagatorBuilder(equinoctial, integrator, 1.0, PropagationType.MEAN, PropagationType.OSCULATING);
+        final DSSTPropagatorBuilder propagator =
+            new DSSTPropagatorBuilder(new EquinoctialOrbitFactory(equinoctial, 1.0, PositionAngleType.ECCENTRIC),
+                                      integrator, PropagationType.MEAN, PropagationType.OSCULATING);
 
         // Add force models to the numerical propagator
         addDSSTForceModels(propagator, orbit, centralBody, gravityField, convention, simpleEop, surface, useDrag, useSrp, useSun, useMoon);
@@ -359,7 +361,9 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
 
             // Drag force
             // Assuming spherical satellite
-            final DSSTForceModel drag = new DSSTAtmosphericDrag(new DragForce(atmosphere, new IsotropicDrag(surface, 1.0)), gravityField.getMu());
+            final DSSTForceModel drag = new DSSTAtmosphericDrag(new DragForce(atmosphere,
+                                                                              new IsotropicDragBuilder(surface).addDragCoeff(1.0).build()),
+                                                                              gravityField.getMu());
             for (final ParameterDriver driver : drag.getParametersDrivers()) {
                 if (driver.getName().equals(DragSensitive.DRAG_COEFFICIENT)) {
                     driver.setSelected(true);
@@ -436,7 +440,7 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
                                                               transformPosition(coordinate.getPosition());
 
             // Initialize measurement
-            final Position measurement = new Position(coordinate.getDate(), posInertial, sigma, 1.0, satellite);
+            final PositionMeasurement measurement = new PositionMeasurement(coordinate.getDate(), posInertial, sigma, 1.0, satellite);
 
             // Add the measurement to the list
             measurements.add(measurement);
@@ -489,12 +493,15 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
      * @param orbit initial orbit
      * @return the covariance matrix provider
      */
-    private static CovarianceMatrixProvider buildCovarianceProvider(final RealMatrix initialNoiseMatrix, final RealMatrix processNoiseMatrix,
-                                                                    final DSSTPropagatorBuilder propagatorBuilder, final Orbit orbit)  {
+    private static CovarianceMatrixProvider buildCovarianceProvider(final RealMatrix initialNoiseMatrix,
+                                                                    final RealMatrix processNoiseMatrix,
+                                                                    final DSSTPropagatorBuilder propagatorBuilder,
+                                                                    final Orbit orbit)  {
         // Jacobian of the orbital parameters w/r to Cartesian
-        final Orbit initialOrbit = OrbitType.EQUINOCTIAL.convertType(orbit);
+        final Orbit initialOrbit = OrbitParamsType.EQUINOCTIAL.convertType(orbit);
         final double[][] dYdC = new double[6][6];
-        initialOrbit.getJacobianWrtCartesian(propagatorBuilder.getPositionAngleType(), dYdC);
+        initialOrbit.getJacobianWrtCartesian(propagatorBuilder.getOrbitalStateFactory().getPositionAngleType(),
+                                             dYdC);
         final RealMatrix Jac = MatrixUtils.createRealMatrix(dYdC);
 
         // Keplerian initial covariance matrix
@@ -508,13 +515,13 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
     public static class Observer implements KalmanObserver {
 
         /** Statistics on X position residuals. */
-        private StreamingStatistics statX;
+        private final StreamingStatistics statX;
 
         /** Statistics on Y position residuals. */
-        private StreamingStatistics statY;
+        private final StreamingStatistics statY;
 
         /** Statistics on Z position residuals. */
-        private StreamingStatistics statZ;
+        private final StreamingStatistics statZ;
 
         /** Kalman estimation. */
         private KalmanEstimation estimation;
@@ -544,7 +551,7 @@ public class UnscentedSemiAnalyticalKalmanOrbitDeterminationTest {
             final EstimatedMeasurement<?> estimatedMeasurement = estimation.getCorrectedMeasurement();
 
             // Check
-            if (estimatedMeasurement.getObservedMeasurement() instanceof Position) {
+            if (estimatedMeasurement.getObservedMeasurement() instanceof PositionMeasurement) {
 
                 if (estimatedMeasurement.getStatus() == EstimatedMeasurement.Status.REJECTED) {
                     if (print) {

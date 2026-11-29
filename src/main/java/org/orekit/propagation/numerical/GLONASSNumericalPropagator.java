@@ -30,7 +30,7 @@ import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.SpacecraftState;
@@ -180,7 +180,7 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
         initMapper();
         setInitialState();
         setAttitudeProvider(provider);
-        setOrbitType(OrbitType.CARTESIAN);
+        setOrbitParamsType(OrbitParamsType.CARTESIAN);
         // It is not meaningful for propagation in Cartesian parameters
         setPositionAngleType(PositionAngleType.TRUE);
         setMu(GNSSConstants.GLONASS_MU);
@@ -267,7 +267,7 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
         final double t2 = t * t;
         // Mean inclination of Earth equator to ecliptic (rad)
         final double eps = 0.4090926006 - 0.0002270711 * t;
-        // Mean longitude of the Moon's orbit perigee (rad)
+        // Mean longitude of the Moon's orbit periapsis (rad)
         final double gammaM = 1.4547885346 + 71.0176852437 * t - 0.0001801481 * t2;
         // Mean longitude of the ascending node of the Moon (rad)
         final double omegaM = 2.1824391966 - 33.7570459536 * t + 0.0000362262 * t2;
@@ -346,7 +346,7 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
         final double t2 = t * t;
         // Mean inclination of Earth equator to ecliptic (rad)
         final double eps = 0.4090926006 - 0.0002270711 * t;
-        // Mean tropic longitude of the Sun orbit perigee (rad)
+        // Mean tropic longitude of the Sun orbit periapsis (rad)
         final double ws = -7.6281824375 + 0.0300101976 * t + 0.0000079741 * t2;
         // Mean anomaly of the Sun (rad)
         final double qs = 6.2400601269 + 628.3019551714 * t - 0.0000026820 * t2;
@@ -573,9 +573,9 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
 
     @Override
     protected StateMapper createMapper(final AbsoluteDate referenceDate, final double mu,
-                                       final OrbitType orbitType, final PositionAngleType positionAngleType,
+                                       final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
                                        final AttitudeProvider attitudeProvider, final Frame frame) {
-        return new Mapper(referenceDate, mu, orbitType, positionAngleType, attitudeProvider, frame);
+        return new Mapper(referenceDate, mu, orbitParamsType, positionAngleType, attitudeProvider, frame);
     }
 
     /** Internal mapper. */
@@ -586,15 +586,15 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
          *
          * @param referenceDate reference date
          * @param mu central attraction coefficient (m³/s²)
-         * @param orbitType orbit type to use for mapping
+         * @param orbitParamsType orbit type to use for mapping
          * @param positionAngleType angle type to use for propagation
          * @param attitudeProvider attitude provider
          * @param frame inertial frame
          */
         Mapper(final AbsoluteDate referenceDate, final double mu,
-               final OrbitType orbitType, final PositionAngleType positionAngleType,
+               final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
                final AttitudeProvider attitudeProvider, final Frame frame) {
-            super(referenceDate, mu, orbitType, positionAngleType, attitudeProvider, frame);
+            super(referenceDate, mu, orbitParamsType, positionAngleType, attitudeProvider, frame);
         }
 
         @Override
@@ -606,7 +606,7 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
                 throw new OrekitException(OrekitMessages.NOT_POSITIVE_SPACECRAFT_MASS, mass);
             }
 
-            final Orbit orbit       = getOrbitType().mapArrayToOrbit(y, yDot, getPositionAngleType(), date, getMu(), getFrame());
+            final Orbit orbit       = getOrbitParamsType().mapArrayToOrbit(y, yDot, getPositionAngleType(), date, getMu(), getFrame());
             final Attitude attitude = getAttitudeProvider().getAttitude(orbit, date, getFrame());
 
             return new SpacecraftState(orbit, attitude).withMass(mass);
@@ -615,7 +615,7 @@ public class GLONASSNumericalPropagator extends AbstractIntegratedPropagator {
         @Override
         public void mapStateToArray(final SpacecraftState state, final double[] y,
                                     final double[] yDot) {
-            getOrbitType().mapOrbitToArray(state.getOrbit(), getPositionAngleType(), y, yDot);
+            getOrbitParamsType().mapOrbitToArray(state.getOrbit(), getPositionAngleType(), y, yDot);
             y[6] = state.getMass();
         }
 

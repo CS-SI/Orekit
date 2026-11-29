@@ -26,7 +26,7 @@ import org.hipparchus.util.MathArrays;
 import org.hipparchus.util.MathUtils;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -35,7 +35,7 @@ import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.semianalytical.dsst.utilities.AuxiliaryElements;
 import org.orekit.propagation.semianalytical.dsst.utilities.FieldAuxiliaryElements;
 import org.orekit.utils.Constants;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Atmospheric drag contribution to the
  *  {@link org.orekit.propagation.semianalytical.dsst.DSSTPropagator DSSTPropagator}.
@@ -81,7 +81,9 @@ public class DSSTAtmosphericDrag extends AbstractGaussianContribution {
      */
     public DSSTAtmosphericDrag(final Atmosphere atmosphere, final double cd,
                                final double area, final double mu) {
-        this(atmosphere, new IsotropicDrag(area, cd), mu);
+        this(atmosphere,
+             new IsotropicDragBuilder(area).addDragCoeff(cd).build(),
+             mu);
     }
 
     /** Simple constructor with custom spacecraft.
@@ -138,15 +140,15 @@ public class DSSTAtmosphericDrag extends AbstractGaussianContribution {
     @Override
     protected double[] getLLimits(final SpacecraftState state, final AuxiliaryElements auxiliaryElements) {
 
-        final double perigee = auxiliaryElements.getSma() * (1. - auxiliaryElements.getEcc());
+        final double periapsis = auxiliaryElements.getSma() * (1. - auxiliaryElements.getEcc());
 
         // Trajectory entirely out of the atmosphere
-        if (perigee > rbar) {
+        if (periapsis > rbar) {
             return new double[2];
         }
-        final double apogee  = auxiliaryElements.getSma() * (1. + auxiliaryElements.getEcc());
+        final double apoapsis  = auxiliaryElements.getSma() * (1. + auxiliaryElements.getEcc());
         // Trajectory entirely within of the atmosphere
-        if (apogee < rbar) {
+        if (apoapsis < rbar) {
             return new double[] { -FastMath.PI + MathUtils.normalizeAngle(state.getOrbit().getLv(), 0),
                                   FastMath.PI + MathUtils.normalizeAngle(state.getOrbit().getLv(), 0) };
         }
@@ -165,14 +167,14 @@ public class DSSTAtmosphericDrag extends AbstractGaussianContribution {
 
         final T[] tab = MathArrays.buildArray(field, 2);
 
-        final T perigee = auxiliaryElements.getSma().multiply(auxiliaryElements.getEcc().negate().add(1.));
+        final T periapsis = auxiliaryElements.getSma().multiply(auxiliaryElements.getEcc().negate().add(1.));
         // Trajectory entirely out of the atmosphere
-        if (perigee.getReal() > rbar) {
+        if (periapsis.getReal() > rbar) {
             return tab;
         }
-        final T apogee  = auxiliaryElements.getSma().multiply(auxiliaryElements.getEcc().add(1.));
+        final T apoapsis  = auxiliaryElements.getSma().multiply(auxiliaryElements.getEcc().add(1.));
         // Trajectory entirely within of the atmosphere
-        if (apogee.getReal() < rbar) {
+        if (apoapsis.getReal() < rbar) {
             final T zero = field.getZero();
             final T pi   = zero.getPi();
             tab[0] = MathUtils.normalizeAngle(state.getOrbit().getLv(), zero).subtract(pi);

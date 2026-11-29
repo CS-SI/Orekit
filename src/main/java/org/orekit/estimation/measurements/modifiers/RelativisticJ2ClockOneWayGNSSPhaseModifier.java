@@ -17,14 +17,10 @@
 
 package org.orekit.estimation.measurements.modifiers;
 
-import java.util.Collections;
-import java.util.List;
-
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.EstimationModifier;
 import org.orekit.estimation.measurements.gnss.OneWayGNSSPhase;
 import org.orekit.utils.Constants;
-import org.orekit.utils.ParameterDriver;
 
 /**
  * Class modifying theoretical one-way phase measurements with relativistic J2 clock correction.
@@ -60,12 +56,6 @@ public class RelativisticJ2ClockOneWayGNSSPhaseModifier extends AbstractRelativi
 
     /** {@inheritDoc} */
     @Override
-    public List<ParameterDriver> getParametersDrivers() {
-        return Collections.emptyList();
-    }
-
-    /** {@inheritDoc} */
-    @Override
     public void modifyWithoutDerivatives(final EstimatedMeasurementBase<OneWayGNSSPhase> estimated) {
         // Relativistic clock correction
         final double dtJ2 = relativisticJ2Correction(estimated);
@@ -80,4 +70,9 @@ public class RelativisticJ2ClockOneWayGNSSPhaseModifier extends AbstractRelativi
         estimated.modifyEstimatedValue(this, newValue);
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public boolean dependsOnParticipantsStates() {
+        return true;
+    }
 }

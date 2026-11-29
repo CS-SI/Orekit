@@ -52,7 +52,7 @@ import org.orekit.time.DateComponents;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeInterpolator;
 import org.orekit.time.TimeScalesFactory;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 public class EphemerisKalmanEstimatorTest {
 
@@ -176,14 +176,13 @@ public class EphemerisKalmanEstimatorTest {
 
         final double refClockBias = 653.47e-11;
         final RangeRateMeasurementCreator creator = new RangeRateMeasurementCreator(context, false, refClockBias);
-        creator.getSatellite().getClockDriftDriver().setSelected(true);
+        creator.getSatellite().getClockModel().getRateDriver().setSelected(true);
         final List<ObservedMeasurement<?>> measurements =
                 EstimationTestUtils.createMeasurements(ephemeris, creator, 1.0, 5.0, 10.0);
 
-
         // List of estimated measurement parameters
         final ParameterDriversList drivers = new ParameterDriversList();
-        drivers.add(creator.getSatellite().getClockDriftDriver());
+        drivers.add(creator.getSatellite().getClockModel().getRateDriver());
 
         // Propagator builder
         final EphemerisPropagatorBuilder builder = new EphemerisPropagatorBuilder(states, interpolator);

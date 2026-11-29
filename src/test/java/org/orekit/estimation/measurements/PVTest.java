@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.orekit.errors.OrekitException;
 import org.orekit.estimation.Context;
 import org.orekit.estimation.EstimationTestUtils;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -47,7 +47,7 @@ public class PVTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect right-ascension/declination measurements
@@ -93,7 +93,7 @@ public class PVTest {
         }
 
         // Test measurement type
-        Assertions.assertEquals(PV.MEASUREMENT_TYPE, measurements.getFirst().getMeasurementType());
+        Assertions.assertEquals(PVMeasurement.MEASUREMENT_TYPE, measurements.getFirst().getMeasurementType());
     }
 
     /** Test the values of the state derivatives using a numerical.
@@ -105,7 +105,7 @@ public class PVTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements
@@ -132,7 +132,7 @@ public class PVTest {
                 Differentiation.differentiate(state1 -> measurement.
                        estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                        getEstimatedValue(), measurement.getDimension(),
-                                              propagator.getAttitudeProvider(), OrbitType.CARTESIAN,
+                                              propagator.getAttitudeProvider(), OrbitParamsType.CARTESIAN,
                                               PositionAngleType.TRUE, 1.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
@@ -190,16 +190,16 @@ public class PVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 1e-20; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
             Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex());
@@ -263,18 +263,18 @@ public class PVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[4];
-        pvs[0] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
-        pvs[2] = new PV(date, position, velocity, sigmaPV, baseWeight, sats[2]);
-        pvs[3] = new PV(date, position, velocity, sigmaPV, baseWeight, sats[3]);
+        final PVMeasurement[] pvs = new PVMeasurement[4];
+        pvs[0] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
+        pvs[2] = new PVMeasurement(date, position, velocity, sigmaPV, baseWeight, sats[2]);
+        pvs[3] = new PVMeasurement(date, position, velocity, sigmaPV, baseWeight, sats[3]);
 
         // Tolerance
         final double eps = 1e-20; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
             Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex());
@@ -351,16 +351,16 @@ public class PVTest {
         final double[] sigmaV = {0.1, 0.2, 0.3};
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, positionP, velocityP, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, positionP, velocityP, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, positionP, velocityP, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, positionP, velocityP, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 6.7e-16; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
             Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex());
@@ -430,16 +430,16 @@ public class PVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, Pref, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, Pref, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, Pref, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, Pref, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 1.8e-15; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
             Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex());
@@ -481,7 +481,7 @@ public class PVTest {
 
         // Build with two 3-sized vectors
         try {
-            new PV(date, position, velocity, new double[] {0., 0., 0.}, new double[] {1.}, weight, new ObservableSatellite(0));
+            new PVMeasurement(date, position, velocity, new double[] {0., 0., 0.}, new double[] {1.}, weight, new ObservableSatellite(0));
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here
@@ -489,7 +489,7 @@ public class PVTest {
 
         // Build with one 6-sized vector
         try {
-            new PV(date, position, velocity, new double[] {0., 0., 0.}, weight, new ObservableSatellite(0));
+            new PVMeasurement(date, position, velocity, new double[] {0., 0., 0.}, weight, new ObservableSatellite(0));
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here
@@ -497,7 +497,7 @@ public class PVTest {
 
         // Build with two 3x3 matrices
         try {
-            new PV(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}},
+            new PVMeasurement(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}},
                    new double[][] {{0., 0.}, {0., 0.}}, weight, new ObservableSatellite(0));
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
@@ -506,7 +506,7 @@ public class PVTest {
 
         // Build with one 6x6 matrix
         try {
-            new PV(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}}, weight, new ObservableSatellite(0));
+            new PVMeasurement(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}}, weight, new ObservableSatellite(0));
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here

@@ -30,7 +30,7 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriversProvider;
+import org.orekit.utils.drivers.ParameterDriversProvider;
 
 /** Defines a ionospheric model, used to calculate the path delay imposed to
  * electro-magnetic signals between an orbital satellite and a ground station.
@@ -51,13 +51,22 @@ public interface IonosphericModel extends ParameterDriversProvider {
      */
     @FunctionalInterface
     interface DelayCalculator {
+        /** Apply delay calculation.
+         * @param pos position in Earth frame
+         * @return path delay
+         */
         Double apply(Vector3D pos);
     }
 
     /** Lambda header for calculating the path delay.
+     * @param <T> type of the field element
      */
     @FunctionalInterface
     interface FieldDelayCalculator<T extends CalculusFieldElement<T>> {
+        /** Apply delay calculation.
+         * @param pos position in Earth frame
+         * @return path delay
+         */
         T apply(FieldVector3D<T> pos);
     }
 

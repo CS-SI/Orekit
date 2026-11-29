@@ -45,7 +45,7 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  *     Ω
  *     v
  *   </pre>
- * where ω stands for the Perigee Argument, Ω stands for the
+ * where ω stands for the Periapsis Argument, Ω stands for the
  * Right Ascension of the Ascending Node and v stands for the true anomaly.
  *
  * <p>
@@ -85,7 +85,7 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
     /** Inclination (rad). */
     private final double i;
 
-    /** Perigee Argument (rad). */
+    /** Periapsis Argument (rad). */
     private final double pa;
 
     /** Right Ascension of Ascending Node (rad). */
@@ -103,7 +103,7 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
     /** Inclination derivative (rad/s). */
     private final double iDot;
 
-    /** Perigee Argument derivative (rad/s). */
+    /** periapsis Argument derivative (rad/s). */
     private final double paDot;
 
     /** Right Ascension of Ascending Node derivative (rad/s). */
@@ -141,7 +141,7 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
      * @param a  semi-major axis (m), negative for hyperbolic orbits
      * @param e eccentricity (positive or equal to 0)
      * @param i inclination (rad)
-     * @param pa perigee argument (ω, rad)
+     * @param pa periapsis argument (ω, rad)
      * @param raan right ascension of ascending node (Ω, rad)
      * @param anomaly mean, eccentric or true anomaly (rad)
      * @param type type of anomaly
@@ -165,7 +165,7 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
      * @param aDot  semi-major axis derivative (m/s)
      * @param eDot eccentricity derivative
      * @param iDot inclination derivative (rad/s)
-     * @param paDot perigee argument derivative (rad/s)
+     * @param paDot periapsis argument derivative (rad/s)
      * @param raanDot right ascension of ascending node derivative (rad/s)
      * @param anomalyDot mean, eccentric or true anomaly derivative, with same type than elements (rad/s)
      * @param cachedPositionAngleType type of cached anomaly
@@ -228,13 +228,13 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
      * @param a  semi-major axis (m), negative for hyperbolic orbits
      * @param e eccentricity (positive or equal to 0)
      * @param i inclination (rad)
-     * @param pa perigee argument (ω, rad)
+     * @param pa periapsis argument (ω, rad)
      * @param raan right ascension of ascending node (Ω, rad)
      * @param anomaly mean, eccentric or true anomaly (rad)
      * @param aDot  semi-major axis derivative (m/s)
      * @param eDot eccentricity derivative
      * @param iDot inclination derivative (rad/s)
-     * @param paDot perigee argument derivative (rad/s)
+     * @param paDot periapsis argument derivative (rad/s)
      * @param raanDot right ascension of ascending node derivative (rad/s)
      * @param anomalyDot mean, eccentric or true anomaly derivative (rad/s)
      * @param type type of anomaly
@@ -397,8 +397,15 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getType() {
-        return OrbitType.KEPLERIAN;
+    public OrbitParamsType getType() {
+        return OrbitParamsType.KEPLERIAN;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public AbstractOrbitFactory<KeplerianOrbit> factory(final PositionAngleType positionAngleType,
+                                                        final double positionScale) {
+        return new KeplerianOrbitFactory(this, positionScale, positionAngleType);
     }
 
     /** {@inheritDoc} */
@@ -437,21 +444,21 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
         return iDot;
     }
 
-    /** Get the perigee argument.
-     * @return perigee argument (rad)
+    /** Get the periapsis argument.
+     * @return periapsis argument (rad)
      */
-    public double getPerigeeArgument() {
+    public double getPeriapsisArgument() {
         return pa;
     }
 
-    /** Get the perigee argument derivative.
+    /** Get the periapsis argument derivative.
      * <p>
      * If the orbit was created without derivatives, the value returned is {@link Double#NaN}.
      * </p>
-     * @return perigee argument derivative (rad/s)
+     * @return periapsis argument derivative (rad/s)
      * @since 9.0
      */
-    public double getPerigeeArgumentDot() {
+    public double getPeriapsisArgumentDot() {
         return paDot;
     }
 
@@ -905,41 +912,36 @@ public class KeplerianOrbit extends Orbit implements PositionAngleBased<Kepleria
     /** {@inheritDoc} */
     @Override
     public KeplerianOrbit shiftedBy(final TimeOffset dt) {
+        if (dt.isZero()) {  // for performance
+            return new KeplerianOrbit(a, e, i, pa, raan, cachedAnomaly, aDot, eDot, iDot, paDot, raanDot, cachedAnomalyDot,
+                    cachedPositionAngleType, getFrame(), getDate(), getMu());
+        }
 
         final double dtS = dt.toDouble();
 
         // use Keplerian-only motion
-        final KeplerianParameters shiftedElements = new KeplerianParameters(a, e, i, pa, raan, getMeanAnomaly() + getKeplerianMeanMotion() * dtS,
-                PositionAngleType.MEAN).withPositionAngleType(cachedPositionAngleType);
-        final KeplerianOrbit keplerianShifted = new KeplerianOrbit(shiftedElements, getFrame(),
-                getDate().shiftedBy(dt), getMu());
+        final KeplerianParameters shiftedElements = new KeplerianParameters(a, e, i, pa, raan,
+                getMeanAnomaly() + getKeplerianMeanMotion() * dtS, PositionAngleType.MEAN);
+        final KeplerianOrbit keplerianShifted = new KeplerianOrbit(shiftedElements,
+                getFrame(), getDate().shiftedBy(dt), getMu());
 
-        if (dtS != 0. && hasNonKeplerianAcceleration()) {
-
-            // extract non-Keplerian acceleration from first time derivatives
-            final Vector3D nonKeplerianAcceleration = nonKeplerianAcceleration();
-
-            // add quadratic effect of non-Keplerian acceleration to Keplerian-only shift
-            keplerianShifted.computePVWithoutA();
-            final Vector3D fixedP   = new Vector3D(1, keplerianShifted.partialPV.getPosition(),
-                    0.5 * dtS * dtS, nonKeplerianAcceleration);
-            final double   fixedR2 = fixedP.getNorm2Sq();
-            final double   fixedR  = FastMath.sqrt(fixedR2);
-            final Vector3D fixedV  = new Vector3D(1, keplerianShifted.partialPV.getVelocity(),
-                    dtS, nonKeplerianAcceleration);
-            final Vector3D fixedA  = new Vector3D(-getMu() / (fixedR2 * fixedR), keplerianShifted.partialPV.getPosition(),
-                    1, nonKeplerianAcceleration);
-
+        if (hasNonKeplerianAcceleration()) {
             // build a new orbit, taking non-Keplerian acceleration into account
             return new KeplerianOrbit(new TimeStampedPVCoordinates(keplerianShifted.getDate(),
-                    fixedP, fixedV, fixedA),
-                    keplerianShifted.getFrame(), keplerianShifted.getMu());
+                    shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dtS)), getFrame(), getMu());
 
         } else {
             // Keplerian-only motion is all we can do
             return keplerianShifted;
         }
 
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected KeplerianOrbit keplerianShiftedBy(final double dt) {
+        return new KeplerianOrbit(a, e, i, pa, raan, getMeanAnomaly() + dt * getKeplerianMeanMotion(),
+                PositionAngleType.MEAN, getFrame(), getDate().shiftedBy(dt), getMu());
     }
 
     /** {@inheritDoc} */

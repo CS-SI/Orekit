@@ -17,37 +17,48 @@
 package org.orekit.time.clocks;
 
 import org.hipparchus.CalculusFieldElement;
+import org.hipparchus.analysis.differentiation.Gradient;
 
-/** Clock model computing the sum of two underlying models.
+import java.util.Map;
+import java.util.function.DoubleFunction;
+
+/**
+ * Clock model computing the sum of two underlying models.
+ *
  * @author Luc Maisonobe
  * @since 14.0
  */
 public class ClocksSum extends AbstractCombinedClocksPair {
 
-    /** Simple constructor.
+    /**
+     * Simple constructor.
      * <p>
      * The combined clock is {@code clock1 + clock2}
      * </p>
+     *
      * @param clock1 first underlying clock
      * @param clock2 second underlying clock
      */
-    public  ClocksSum(final ClockModel clock1, final ClockModel clock2) {
+    public ClocksSum(final ClockModel clock1, final ClockModel clock2) {
         super(clock1, clock2);
     }
 
+    @Override
     protected ClockOffset combine(final ClockOffset offset1, final ClockOffset offset2) {
         return offset1.add(offset2);
     }
 
-    /** Combine two offsets.
-     * @param <T> type of the field elements
-     * @param offset1 first offset
-     * @param offset2 second offset
-     * @return combined offset
-     */
-    protected <T extends CalculusFieldElement<T>> FieldClockOffset<T> combine(final FieldClockOffset<T> offset1,
-                                                                              final FieldClockOffset<T> offset2) {
-        return offset1.add(offset2);
+    /** {@inheritDoc} */
+    @Override
+    public <T extends CalculusFieldElement<T>> FieldClocksSum<T> toField(final DoubleFunction<T> converter) {
+        return new FieldClocksSum<>(getClock1().toField(converter), getClock2().toField(converter));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public FieldClocksSum<Gradient> toGradient(final int freeParameters, final Map<String, Integer> indices) {
+        return new FieldClocksSum<>(getClock1().toGradient(freeParameters, indices),
+                                    getClock2().toGradient(freeParameters, indices));
     }
 
 }

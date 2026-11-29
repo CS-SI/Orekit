@@ -24,13 +24,15 @@ import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.KeplerianOrbit;
+import org.orekit.orbits.OrbitalStateFactory;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.Constants;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 /**
  * Unit tests for {@link FiniteDifferencePropagatorConverter}.
@@ -59,13 +61,16 @@ public class FiniteDifferencePropagatorConverterTest {
                 6878137, 0, 0, 0, 0, 0, PositionAngleType.TRUE, eci, date, gm));
         // Create a mock builder that allows us to check the values passed to it
         PropagatorBuilder builder = Mockito.mock(PropagatorBuilder.class);
+        OrbitalStateFactory factory = Mockito.mock(OrbitalStateFactory.class);
         ParameterDriversList list = new ParameterDriversList();
-        list.add(new ParameterDriver("p1", 0, 1e-3, Double.NEGATIVE_INFINITY,
-                Double.POSITIVE_INFINITY));
-        Mockito.when(builder.getOrbitalParametersDrivers()).thenReturn(list);
+        list.add(new ParameterDriver("p1", 0, 1e-3,
+                                     Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
+                                     TimeInterval.UNLIMITED));
+        Mockito.when(builder.getOrbitalStateFactory()).thenReturn(factory);
+        Mockito.when(factory.getOrbitalParametersDrivers()).thenReturn(list);
         Mockito.when(builder.getPropagationParametersDrivers())
                 .thenReturn(new ParameterDriversList());
-        Mockito.when(builder.getFrame()).thenReturn(eci);
+        Mockito.when(builder.getOrbitalStateFactory().getFrame()).thenReturn(eci);
         Mockito.when(builder.getSelectedNormalizedParameters()).thenReturn(new double[1]);
         Mockito.when(builder.buildPropagator(Mockito.any(double[].class)))
                 .thenReturn(source);

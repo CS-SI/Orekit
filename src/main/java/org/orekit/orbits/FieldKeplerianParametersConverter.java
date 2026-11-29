@@ -28,6 +28,7 @@ import org.orekit.utils.FieldPVCoordinates;
 /**
  * Class for converting between Keplerian elements and Cartesian coordinates (Field version).
  * It works for all types of orbits (elliptical or not).
+ * @param <T> type of the field element
  * @author Romain Serra
  * @see FieldKeplerianParameters
  * @see KeplerianParametersConverter
@@ -96,7 +97,7 @@ public class FieldKeplerianParametersConverter<T extends CalculusFieldElement<T>
             eccentricAnomaly = (eCH.add(eSH)).divide(eCH.subtract(eSH)).log().divide(2);
         }
 
-        // compute perigee argument
+        // compute periapsis argument
         final FieldVector3D<T> node = new FieldVector3D<>(raan, field.getZero());
         final T px = FieldVector3D.dotProduct(pvP, node);
         final T py = FieldVector3D.dotProduct(pvP, FieldVector3D.crossProduct(momentum, node)).divide(m2.sqrt());
@@ -167,7 +168,7 @@ public class FieldKeplerianParametersConverter<T extends CalculusFieldElement<T>
     /** Compute reference axes.
      * @param <W> type of the field elements
      * @param i inclination
-     * @param pa perigee argument
+     * @param pa periapsis argument
      * @param raan right ascension of ascending node
      * @return reference axes
      */

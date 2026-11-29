@@ -16,6 +16,14 @@
  */
 package org.orekit.estimation.leastsquares;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.hipparchus.linear.Array2DRowRealMatrix;
 import org.hipparchus.linear.ArrayRealVector;
 import org.hipparchus.linear.MatrixUtils;
@@ -37,19 +45,9 @@ import org.orekit.propagation.conversion.PropagatorBuilder;
 import org.orekit.propagation.sampling.MultiSatStepHandler;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.ChronologicalComparator;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
-import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 /** Bridge between {@link ObservedMeasurement measurements} and {@link
  * org.hipparchus.optim.nonlinear.vector.leastsquares.LeastSquaresProblem
@@ -126,6 +124,16 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
      */
     private final MatricesHarvester[] harvesters;
 
+    /** Initial states of the propagators built at the current iteration.
+     * <p>
+     * These are the states the builder parameters refer to, hence the states at which the
+     * {@link MatricesHarvester#getStateJacobianVsBuilderParameters(SpacecraftState) dY₀/dB₀} Jacobians must be
+     * evaluated.
+     * </p>
+     * @since 14.0
+     */
+    private final SpacecraftState[] initialStates;
+
     /** Model function Jacobian. */
     private final RealMatrix jacobian;
 
@@ -144,12 +152,13 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         this.builders                        = propagatorBuilders.clone();
         this.measurements                    = measurements;
         this.estimatedMeasurementsParameters = estimatedMeasurementsParameters;
-        this.measurementParameterColumns     = new HashMap<>(estimatedMeasurementsParameters.getNbValuesToEstimate());
+        this.measurementParameterColumns     = new HashMap<>(estimatedMeasurementsParameters.getNbParams());
         this.estimatedOrbitalParameters      = new ParameterDriversList[builders.length];
         this.estimatedPropagationParameters  = new ParameterDriversList[builders.length];
         this.evaluations                     = new IdentityHashMap<>(measurements.size());
         this.observer                        = observer;
         this.harvesters                      = new MatricesHarvester[builders.length];
+        this.initialStates                   = new SpacecraftState[builders.length];
 
         // allocate vector and matrix
         int rows = 0;
@@ -165,7 +174,7 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         for (int i = 0; i < builders.length; ++i) {
             this.orbitsStartColumns[i] = columns;
             final List<ParameterDriversList.DelegatingDriver> orbitalParametersDrivers =
-                            builders[i].getOrbitalParametersDrivers().getDrivers();
+                            builders[i].getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers();
             for (int j = 0; j < orbitalParametersDrivers.size(); ++j) {
                 if (orbitalParametersDrivers.get(j).isSelected()) {
                     orbitsJacobianColumns[columns] = j;
@@ -182,19 +191,9 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
             // when the first call to getSelectedPropagationDriversForBuilder(i) is made
             for (final DelegatingDriver delegating : getSelectedPropagationDriversForBuilder(i).getDrivers()) {
 
-                final TimeSpanMap<String> delegatingNameSpanMap = delegating.getNamesSpanMap();
-                // for each span (for each estimated value) corresponding name is added
-                Span<String> currentNameSpan = delegatingNameSpanMap.getFirstSpan();
                 // Add the driver name if it has not been added yet and the number of estimated values for this param
-                if (!estimatedPropagationParametersNames.contains(currentNameSpan.getData())) {
-                    estimatedPropagationParametersNames.add(currentNameSpan.getData());
-                }
-                for (int spanNumber = 1; spanNumber < delegatingNameSpanMap.getSpansNumber(); ++spanNumber) {
-                    currentNameSpan = delegatingNameSpanMap.getSpan(currentNameSpan.getEnd());
-                    // Add the driver name if it has not been added yet and the number of estimated values for this param
-                    if (!estimatedPropagationParametersNames.contains(currentNameSpan.getData())) {
-                        estimatedPropagationParametersNames.add(currentNameSpan.getData());
-                    }
+                if (!estimatedPropagationParametersNames.contains(delegating.getName())) {
+                    estimatedPropagationParametersNames.add(delegating.getName());
                 }
             }
         }
@@ -207,10 +206,8 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         }
         // Populate the map of measurement drivers' columns and update the total number of columns
         for (final ParameterDriver parameter : estimatedMeasurementsParameters.getDrivers()) {
-            for (Span<String> span = parameter.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                measurementParameterColumns.put(span.getData(), columns);
-                columns++;
-            }
+            measurementParameterColumns.put(parameter.getName(), columns);
+            columns++;
         }
 
         // Initialize point and value
@@ -220,7 +217,7 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         // Decide whether the propagation will be done forward or backward.
         // Minimize the duration between first measurement treated and orbit determination date
         // Propagator builder number 0 holds the reference date for orbit determination
-        final AbsoluteDate refDate = builders[0].getInitialOrbitDate();
+        final AbsoluteDate refDate = builders[0].getOrbitalStateFactory().getDate();
 
         // Sort the measurement list chronologically
         measurements.sort(new ChronologicalComparator());
@@ -278,6 +275,9 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         for (int i = 0; i < propagators.length; ++i) {
             harvesters[i] = configureHarvester(propagators[i]);
             orbits[i]     = configureOrbits(harvesters[i], propagators[i]);
+            // base state is used here on purpose: retrieving the full initial state would
+            // trigger the additional data providers, hence the harvester derivatives cache
+            initialStates[i] = propagators[i].getBaseInitialState();
         }
         final PropagatorsParallelizer parallelizer =
                         new PropagatorsParallelizer(Arrays.asList(propagators), configureMeasurements(point));
@@ -317,8 +317,11 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         if (estimatedOrbitalParameters[iBuilder] == null) {
 
             // Gather the drivers
+            final ParameterDriversList drivers = builders[iBuilder].
+                    getOrbitalStateFactory().
+                                                 getOrbitalParametersDrivers();
             final ParameterDriversList selectedOrbitalDrivers = new ParameterDriversList();
-            for (final DelegatingDriver delegating : builders[iBuilder].getOrbitalParametersDrivers().getDrivers()) {
+            for (final DelegatingDriver delegating : drivers.getDrivers()) {
                 if (delegating.isSelected()) {
                     for (final ParameterDriver driver : delegating.getRawDrivers()) {
                         selectedOrbitalDrivers.add(driver);
@@ -380,7 +383,7 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
             // Get the list of selected propagation drivers in the builder and its size
             final ParameterDriversList selectedPropagationDrivers = getSelectedPropagationDriversForBuilder(i);
             final int nbParams = selectedPropagationDrivers.getNbParams();
-            final int nbValuesToEstimate = selectedPropagationDrivers.getNbValuesToEstimate();
+            final int nbValuesToEstimate = selectedPropagationDrivers.getNbParams();
 
             // Init the array of normalized parameters for the builder
             final double[] propagatorArray = new double[nbOrb + nbValuesToEstimate];
@@ -393,18 +396,7 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
             // Add the propagation drivers normalized values
             for (int j = 0; j < nbParams; ++j) {
                 final DelegatingDriver driver = selectedPropagationDrivers.getDrivers().get(j);
-                final TimeSpanMap<String> delegatingNameSpanMap = driver.getNamesSpanMap();
-                // get point entry for each span (for each estimated value), point is sorted
-                // with following parameters values and for each parameter driver
-                // span value are sorted in chronological order
-                Span<String> currentNameSpan = delegatingNameSpanMap.getFirstSpan();
-                propagatorArray[element++] = point.getEntry(propagationParameterColumns.get(currentNameSpan.getData()));
-
-                for (int spanNumber = 1; spanNumber < delegatingNameSpanMap.getSpansNumber(); ++spanNumber) {
-                    currentNameSpan = delegatingNameSpanMap.getSpan(currentNameSpan.getEnd());
-                    propagatorArray[element++] = point.getEntry(propagationParameterColumns.get(currentNameSpan.getData()));
-
-                }
+                propagatorArray[element++] = point.getEntry(propagationParameterColumns.get(driver.getName()));
             }
 
             // Build the propagator
@@ -446,7 +438,8 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
             // partial derivatives of the current Cartesian coordinates with respect to current orbital state
             final double[][] aCY = new double[6][6];
             final Orbit currentOrbit = evaluationStates[k].getOrbit();
-            currentOrbit.getJacobianWrtParameters(builders[p].getPositionAngleType(), aCY);
+            currentOrbit.getJacobianWrtParameters(builders[p].getOrbitalStateFactory().getPositionAngleType(),
+                                                  aCY);
             final RealMatrix dCdY = new Array2DRowRealMatrix(aCY, false);
 
             // Jacobian of the measurement with respect to current orbital state
@@ -462,12 +455,14 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
                     // mass was included in STM propagation, removed it now
                     dYdY0 = dYdY0.getSubMatrix(0, 5, 0, 5);
                 }
-                final RealMatrix dMdY0 = dMdY.multiply(dYdY0);
-                for (int i = 0; i < dMdY0.getRowDimension(); ++i) {
+                final RealMatrix dMdY0  = dMdY.multiply(dYdY0);
+                final RealMatrix dY0dB0 = harvesters[p].getStateJacobianVsBuilderParameters(initialStates[p]);
+                final RealMatrix dMdB0  = dY0dB0 == null ? dMdY0 : dMdY0.multiply(dY0dB0);
+                for (int i = 0; i < dMdB0.getRowDimension(); ++i) {
                     for (int j = orbitsStartColumns[p]; j < orbitsEndColumns[p]; ++j) {
                         final ParameterDriver driver =
                                         selectedOrbitalDrivers.getDrivers().get(j - orbitsStartColumns[p]);
-                        final double partial = dMdY0.getEntry(i, orbitsJacobianColumns[j]);
+                        final double partial = dMdB0.getEntry(i, orbitsJacobianColumns[j]);
                         jacobian.setEntry(index + i, j,
                                           weight[i] * partial / sigma[i] * driver.getScale());
                     }
@@ -491,12 +486,8 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
                     // Add the propagation drivers normalized values
                     for (int j = 0; j < nbParams; ++j) {
                         final ParameterDriver delegating = selectedPropagationDrivers.getDrivers().get(j);
-                        final TimeSpanMap<String> delegatingNameSpanMap = delegating.getNamesSpanMap();
-                        // get point entry for each span (for each estimated value), point is sorted
-                        for (Span<String> currentNameSpan = delegatingNameSpanMap.getFirstSpan(); currentNameSpan != null; currentNameSpan = currentNameSpan.next()) {
-                            jacobian.addToEntry(index + i, propagationParameterColumns.get(currentNameSpan.getData()),
+                        jacobian.addToEntry(index + i, propagationParameterColumns.get(delegating.getName()),
                                     weight[i] * dMdPp.getEntry(i, col++) / sigma[i] * delegating.getScale());
-                        }
                     }
                 }
             }
@@ -504,12 +495,10 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         // Jacobian of the measurement with respect to measurements parameters
         for (final ParameterDriver driver : observedMeasurement.getParametersDrivers()) {
             if (driver.isSelected()) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                    final double[] aMPm = evaluation.getParameterDerivatives(driver, span.getStart());
-                    for (int i = 0; i < aMPm.length; ++i) {
-                        jacobian.setEntry(index + i, measurementParameterColumns.get(span.getData()),
-                                          weight[i] * aMPm[i] / sigma[i] * driver.getScale());
-                    }
+                final double[] aMPm = evaluation.getParameterDerivatives(driver);
+                for (int i = 0; i < aMPm.length; ++i) {
+                    jacobian.setEntry(index + i, measurementParameterColumns.get(driver.getName()),
+                                      weight[i] * aMPm[i] / sigma[i] * driver.getScale());
                 }
             }
         }
@@ -525,10 +514,7 @@ public abstract class AbstractBatchLSModel implements MultivariateJacobianFuncti
         // Set up the measurement parameters
         int index = orbitsEndColumns[builders.length - 1] + propagationParameterColumns.size();
         for (final ParameterDriver parameter : estimatedMeasurementsParameters.getDrivers()) {
-
-            for (Span<Double> span = parameter.getValueSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                parameter.setNormalizedValue(point.getEntry(index++), span.getStart());
-            }
+            parameter.setNormalizedValue(point.getEntry(index++));
         }
 
         // Set up measurements handler

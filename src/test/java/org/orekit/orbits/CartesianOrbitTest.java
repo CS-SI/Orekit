@@ -16,6 +16,10 @@
  */
 package org.orekit.orbits;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.function.Function;
+
 import org.hipparchus.analysis.UnivariateFunction;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.FiniteDifferencesDifferentiator;
@@ -29,6 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
@@ -38,10 +44,6 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.util.function.Function;
 
 
 public class CartesianOrbitTest {
@@ -149,7 +151,7 @@ public class CartesianOrbitTest {
         Assertions.assertEquals(22979265.3030773,  p.getA(), Utils.epsilonTest  * p.getA());
         Assertions.assertEquals(0.743502611664700, p.getE(), Utils.epsilonE     * FastMath.abs(p.getE()));
         Assertions.assertEquals(0.122182096220906, p.getI(), Utils.epsilonAngle * FastMath.abs(p.getI()));
-        double pa = kep.getPerigeeArgument();
+        double pa = kep.getPeriapsisArgument();
         Assertions.assertEquals(MathUtils.normalizeAngle(3.09909041016672, pa), pa,
                      Utils.epsilonAngle * FastMath.abs(pa));
         double raan = kep.getRightAscensionOfAscendingNode();
@@ -201,20 +203,18 @@ public class CartesianOrbitTest {
 
         EquinoctialOrbit p = new EquinoctialOrbit(pvCoordinates, FramesFactory.getEME2000(), date, mu);
 
-        double apogeeRadius  = p.getA() * (1 + p.getE());
-        double perigeeRadius = p.getA() * (1 - p.getE());
+        double apoapsisRadius  = p.getA() * (1 + p.getE());
+        double periapsisRadius = p.getA() * (1 - p.getE());
 
         for (double lv = 0; lv <= 2 * FastMath.PI; lv += 2 * FastMath.PI/100.) {
             p = new EquinoctialOrbit(p.getA(), p.getEquinoctialEx(), p.getEquinoctialEy(),
                                           p.getHx(), p.getHy(), lv, PositionAngleType.TRUE, p.getFrame(), date, mu);
             position = p.getPosition();
 
-            // test if the norm of the position is in the range [perigee radius, apogee radius]
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm() - apogeeRadius)  <= (  apogeeRadius * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm() - perigeeRadius) >= (- perigeeRadius * Utils.epsilonTest));
-            // Assertions.assertTrue(position.getNorm() <= apogeeRadius);
-            // Assertions.assertTrue(position.getNorm() >= perigeeRadius);
+            Assertions.assertTrue((position.getNorm() - apoapsisRadius)  <= (  apoapsisRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - periapsisRadius) >= (- periapsisRadius * Utils.epsilonTest));
 
             position= position.normalize();
             velocity = p.getVelocity().normalize();
@@ -234,8 +234,8 @@ public class CartesianOrbitTest {
                                                                      PositionAngleType.TRUE,
                                                                      FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH,
                                                                      mu));
-        Vector3D perigeeP  = orbit.getPosition();
-        Vector3D u = perigeeP.normalize();
+        Vector3D periapsisP  = orbit.getPosition();
+        Vector3D u = periapsisP.normalize();
         Vector3D focus1 = Vector3D.ZERO;
         Vector3D focus2 = new Vector3D(-2 * orbit.getA() * orbit.getE(), u);
         for (double dt = -5000; dt < 5000; dt += 60) {
@@ -256,9 +256,9 @@ public class CartesianOrbitTest {
                                                                      PositionAngleType.MEAN,
                                                                      FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH,
                                                                      mu));
-        Vector3D perigeeP  = new KeplerianOrbit(-10000000.0, 1.2, 0.3, 0, 0, 0.0, PositionAngleType.TRUE, orbit.getFrame(),
-                                                orbit.getDate(), orbit.getMu()).getPosition();
-        Vector3D u = perigeeP.normalize();
+        Vector3D periapsisP  = new KeplerianOrbit(-10000000.0, 1.2, 0.3, 0, 0, 0.0, PositionAngleType.TRUE, orbit.getFrame(),
+                                                  orbit.getDate(), orbit.getMu()).getPosition();
+        Vector3D u = periapsisP.normalize();
         Vector3D focus1 = Vector3D.ZERO;
         Vector3D focus2 = new Vector3D(-2 * orbit.getA() * orbit.getE(), u);
         for (double dt = -5000; dt < 5000; dt += 60) {
@@ -300,10 +300,10 @@ public class CartesianOrbitTest {
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(0.0101, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             Orbit converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            CartesianOrbit rebuilt = (CartesianOrbit) OrbitType.CARTESIAN.convertType(converted);
+            CartesianOrbit rebuilt = (CartesianOrbit) OrbitParamsType.CARTESIAN.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(0, Vector3D.distance(rebuilt.getPosition(),     position),     2.0e-9);
             Assertions.assertEquals(0, Vector3D.distance(rebuilt.getVelocity(),     velocity),     2.5e-12);
@@ -327,10 +327,10 @@ public class CartesianOrbitTest {
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(4.78e-4, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-6);
 
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         Orbit converted = type.convertType(orbit);
         Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-        CartesianOrbit rebuilt = (CartesianOrbit) OrbitType.CARTESIAN.convertType(converted);
+        CartesianOrbit rebuilt = (CartesianOrbit) OrbitParamsType.CARTESIAN.convertType(converted);
         Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0, Vector3D.distance(rebuilt.getPosition(),     position),     1.0e-15);
         Assertions.assertEquals(0, Vector3D.distance(rebuilt.getVelocity(),     velocity),     1.0e-15);
@@ -408,6 +408,40 @@ public class CartesianOrbitTest {
             Assertions.assertEquals(0, vTested.subtract(vReference).getNorm(), threshold * vReference.getNorm());
 
         }
+    }
+
+    @Test
+    void testKeplerianShiftedBy() {
+        // GIVEN
+        final CartesianOrbit cartOrbit = new CartesianOrbit(new PVCoordinates(Vector3D.PLUS_K, Vector3D.PLUS_I.scalarMultiply(0.1)),
+                FramesFactory.getEME2000(), date, 1.);
+        final double dt = 10;
+        // WHEN
+        final Orbit actual = cartOrbit.keplerianShiftedBy(dt);
+        // THEN
+        final Orbit expected = cartOrbit.shiftedBy(dt);
+        Assertions.assertEquals(expected.getPosition(), actual.getPosition());
+        Assertions.assertEquals(expected.getVelocity(), actual.getVelocity());
+        Assertions.assertEquals(expected.getPVCoordinates().getAcceleration(), actual.getPVCoordinates().getAcceleration());
+        Assertions.assertEquals(expected.getFrame(), actual.getFrame());
+        Assertions.assertEquals(expected.getDate(), actual.getDate());
+        Assertions.assertEquals(expected.getMu(), actual.getMu());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testGetPosition(final boolean keplerian) {
+        // GIVEN
+        final CartesianOrbit cartOrbit = new CartesianOrbit(new PVCoordinates(Vector3D.PLUS_K, Vector3D.PLUS_I.scalarMultiply(0.1),
+                keplerian ? Vector3D.ZERO : Vector3D.PLUS_J), FramesFactory.getEME2000(), date, 1.);
+        final Frame frame = cartOrbit.getFrame();
+        final double dt = 10;
+        final AbsoluteDate shiftedDate = cartOrbit.getDate().shiftedBy(dt);
+        // WHEN
+        final Vector3D position = cartOrbit.getPosition(shiftedDate, frame);
+        // THEN
+        final Orbit expected = cartOrbit.shiftedBy(dt);
+        Assertions.assertArrayEquals(expected.getPosition(frame).toArray(), position.toArray(), 1e-7);
     }
 
     @Test

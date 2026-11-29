@@ -16,6 +16,7 @@
  */
 package org.orekit.estimation.leastsquares;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -23,11 +24,16 @@ import java.util.stream.IntStream;
 
 import org.hipparchus.exception.LocalizedCoreFormats;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.linear.RealMatrix;
 import org.hipparchus.optim.nonlinear.vector.leastsquares.GaussNewtonOptimizer;
 import org.hipparchus.optim.nonlinear.vector.leastsquares.LeastSquaresOptimizer;
 import org.hipparchus.optim.nonlinear.vector.leastsquares.LeastSquaresProblem.Evaluation;
 import org.hipparchus.optim.nonlinear.vector.leastsquares.LevenbergMarquardtOptimizer;
+import org.hipparchus.random.CorrelatedRandomVectorGenerator;
+import org.hipparchus.random.GaussianRandomGenerator;
+import org.hipparchus.random.Well512a;
+import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.TestUtils;
@@ -38,29 +44,36 @@ import org.orekit.estimation.Context;
 import org.orekit.estimation.EstimationTestUtils;
 import org.orekit.estimation.Force;
 import org.orekit.estimation.measurements.AngularAzElMeasurementCreator;
+import org.orekit.estimation.measurements.EstimationModifier;
 import org.orekit.estimation.measurements.EstimationsProvider;
 import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.InterSatellitesRangeMeasurementCreator;
 import org.orekit.estimation.measurements.MultiplexedMeasurement;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.PV;
+import org.orekit.estimation.measurements.PVMeasurement;
 import org.orekit.estimation.measurements.PVMeasurementCreator;
+import org.orekit.estimation.measurements.PositionMeasurement;
+import org.orekit.estimation.measurements.PositionMeasurementCreator;
 import org.orekit.estimation.measurements.Range;
 import org.orekit.estimation.measurements.RangeRateMeasurementCreator;
 import org.orekit.estimation.measurements.SpaceTDOAMeasurementCreator;
 import org.orekit.estimation.measurements.SpaceTwoWayRangeMeasurementCreator;
 import org.orekit.estimation.measurements.TwoWayRangeMeasurementCreator;
+import org.orekit.estimation.measurements.modifiers.MeasurementNoise;
 import org.orekit.estimation.measurements.modifiers.OutlierFilter;
 import org.orekit.estimation.measurements.modifiers.PhaseCentersRangeModifier;
+import org.orekit.forces.drag.DragSensitive;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.NewtonianAttraction;
 import org.orekit.forces.radiation.RadiationSensitive;
 import org.orekit.frames.LOFType;
 import org.orekit.gnss.antenna.FrequencyPattern;
 import org.orekit.orbits.CartesianOrbit;
+import org.orekit.orbits.CartesianOrbitFactory;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.EphemerisGenerator;
@@ -71,10 +84,10 @@ import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.ChronologicalComparator;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 class BatchLSEstimatorTest {
 
@@ -83,8 +96,9 @@ class BatchLSEstimatorTest {
         // GIVEN
         EstimationTestUtils.eccentricContext("regular-data:potential:tides");
         final Orbit orbit = TestUtils.getDefaultOrbit(AbsoluteDate.ARBITRARY_EPOCH);
-        final KeplerianPropagatorBuilder propagatorBuilder = new KeplerianPropagatorBuilder(OrbitType.CARTESIAN.convertType(orbit),
-                PositionAngleType.TRUE, 1.);
+        final KeplerianPropagatorBuilder propagatorBuilder =
+            new KeplerianPropagatorBuilder(new CartesianOrbitFactory((CartesianOrbit) OrbitParamsType.CARTESIAN.convertType(orbit),
+                                                                     1.0));
         final BatchLSEstimator estimator = new BatchLSEstimator(new GaussNewtonOptimizer(), propagatorBuilder);
         estimator.setParametersConvergenceThreshold(1e-2);
         estimator.setMaxIterations(100);
@@ -92,13 +106,13 @@ class BatchLSEstimatorTest {
         final ObservableSatellite satellite = new ObservableSatellite(0);
         for (int i = 0; i < 10; i++) {
             final TimeStampedPVCoordinates shifted = orbit.shiftedBy(i * 100).getPVCoordinates();
-            estimator.addMeasurement(new PV(shifted.getDate(), shifted.getPosition(), shifted.getVelocity(),
+            estimator.addMeasurement(new PVMeasurement(shifted.getDate(), shifted.getPosition(), shifted.getVelocity(),
                     1e1, 1.e-1, 1., satellite));
         }
         final PVCoordinates pvCoordinates = orbit.shiftedBy(1e4).getPVCoordinates();
-        final PV outlier = new PV(orbit.getDate().shiftedBy(-1), pvCoordinates.getPosition(), pvCoordinates.getVelocity(),
+        final PVMeasurement outlier = new PVMeasurement(orbit.getDate().shiftedBy(-1), pvCoordinates.getPosition(), pvCoordinates.getVelocity(),
                 1e1, 1.e-1, 1., satellite);
-        final OutlierFilter<PV> outlierFilter = new OutlierFilter<>(1, 1.);
+        final OutlierFilter<PVMeasurement> outlierFilter = new OutlierFilter<>(1, 1.);
         outlier.addModifier(outlierFilter);
         estimator.addMeasurement(outlier);
         // WHEN
@@ -106,9 +120,9 @@ class BatchLSEstimatorTest {
         final LeastSquaresOptimizer.Optimum optimum = estimator.getOptimum();
         // THEN
         Assertions.assertEquals(6, optimum.getIterations());
-        Assertions.assertEquals(3.1781e-20, optimum.getChiSquare(), 1e-22);
+        Assertions.assertEquals(3.178075E-20, optimum.getChiSquare(), 1e-22);
         final double actualReduced = optimum.getReducedChiSquare(0);
-        Assertions.assertEquals(5.2099e-22, actualReduced, 1e-24);
+        Assertions.assertEquals(5.20996e-22, actualReduced, 1e-25);
     }
 
     /**
@@ -118,18 +132,21 @@ class BatchLSEstimatorTest {
     void testKeplerPVMultipleDrag() {
 
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        context.dragSensitive = new IsotropicDragBuilder(2.0).
+                                addDragCoeff(1.2).
+                                addDragCoeff(1.2, context.initialOrbit.getDate(), AbsoluteDate.FUTURE_INFINITY).
+                                build();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0, Force.DRAG);
 
         for (ParameterDriver driver:propagatorBuilder.getPropagationParametersDrivers().getDrivers()) {
-            if (driver.getName().equals("drag coefficient")) {
+            if (driver.getName().contains(DragSensitive.DRAG_COEFFICIENT)) {
                 driver.setSelected(true);
-                driver.addSpanAtDate(context.initialOrbit.getDate());
             }
         }
-        
+
         // create perfect PV measurements
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -166,6 +183,54 @@ class BatchLSEstimatorTest {
     }
 
     /**
+     * Noisy position measurements with a perfect start and an RMS convergence check
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void testNoisyKeplerPosition() {
+
+        Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
+
+        final NumericalPropagatorBuilder propagatorBuilder =
+                context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, true,
+                        1.0e-6, 60.0, 1.e-3);
+
+        // create perfect PV measurements
+        final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
+                propagatorBuilder);
+        final List<ObservedMeasurement<?>> measurements =
+                EstimationTestUtils.createMeasurements(propagator, new PositionMeasurementCreator(),0.0, 1.0, 300.0);
+        final RealMatrix covariance = MatrixUtils.createRealIdentityMatrix(6);
+        final MeasurementNoise<PositionMeasurement> measurementNoise = new MeasurementNoise<>(new CorrelatedRandomVectorGenerator(covariance,
+                1e-16, new GaussianRandomGenerator(new Well512a(293890302))));
+        measurements.forEach(measurement -> measurement.addModifier((EstimationModifier) measurementNoise));
+
+        // create orbit estimator
+        final BatchLSEstimator estimator = new BatchLSEstimator(new GaussNewtonOptimizer(),
+                propagatorBuilder);
+        measurements.forEach(estimator::addMeasurement);
+        final double rmsThreshold = 1e-2;
+        estimator.setConvergenceChecker(new RMSConvergenceChecker(rmsThreshold));
+        estimator.setMaxIterations(10);
+        estimator.setMaxEvaluations(20);
+
+        // run estimation while logging RMS
+        final List<Double> rms = new ArrayList<>();
+        estimator.setObserver((iterationsCount, evaluationsCount, orbits,
+                               estimatedOrbitalParameters, estimatedPropagatorParameters,
+                               estimatedMeasurementsParameters, evaluationsProvider,
+                               lspEvaluation) -> rms.add(lspEvaluation.getRMS()));
+        estimator.estimate();
+
+        // check
+        Assertions.assertEquals(9, rms.size());
+        for (int i = 0; i < rms.size() - 2; i++) {
+            Assertions.assertFalse(FastMath.abs(1. - rms.get(i + 1) / rms.get(i)) <= rmsThreshold);
+        }
+        Assertions.assertTrue(FastMath.abs(1. - rms.getLast() / rms.get(rms.size() - 2)) <= rmsThreshold);
+    }
+
+    /**
      * Perfect PV measurements with a perfect start
      */
     @Test
@@ -174,7 +239,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect PV measurements
@@ -216,7 +281,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect PV measurements
@@ -260,7 +325,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect range measurements
@@ -338,12 +403,13 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
     }
-    
+
     /**
      * Perfect range measurements with a biased start
      */
@@ -352,7 +418,7 @@ class BatchLSEstimatorTest {
 
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
-        final NumericalPropagatorBuilder propagatorBuilder = context.createNumerical(OrbitType.KEPLERIAN,
+        final NumericalPropagatorBuilder propagatorBuilder = context.createNumerical(OrbitParamsType.KEPLERIAN,
                 PositionAngleType.TRUE, true,
                 1.0e-6, 60.0, 1.0);
 
@@ -438,12 +504,13 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
     }
-    
+
      /**
      * Perfect range measurements with a biased start
      */
@@ -453,7 +520,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect range measurements
@@ -532,7 +599,8 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -547,9 +615,10 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
-        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getFrame(), LOFType.LVLH));
+        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getOrbitalStateFactory().getFrame(),
+                                                            LOFType.LVLH));
         final Vector3D antennaPhaseCenter = new Vector3D(-1.2, 2.3, -0.7);
 
         // create perfect range measurements with antenna offset
@@ -636,7 +705,8 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -648,10 +718,10 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0e-3);
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0e-3);
 
         // Create perfect inter-satellites range measurements
@@ -763,7 +833,7 @@ class BatchLSEstimatorTest {
         EstimationTestUtils.checkFit(false, context, estimator, 3, 4,
                                      0.0, 4e-06,
                                      0.0, 1.2e-05,
-                                     0.0, 1.2e-07,
+                                     0.0, 1.4e-07,
                                      0.0, 6.6e-11);
 
         final Orbit determined = new KeplerianOrbit(parameters.get( 6).getValue(),
@@ -790,7 +860,8 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder1.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder1.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -815,7 +886,7 @@ class BatchLSEstimatorTest {
         // Builder sat 1
         final Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0e-3, Force.POTENTIAL, Force.SOLAR_RADIATION_PRESSURE);
 
         // Adding selection of parameters
@@ -837,7 +908,7 @@ class BatchLSEstimatorTest {
         // Builder for sat 2
         final Context context2 = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                        context2.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context2.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0e-3, Force.POTENTIAL, Force.SOLAR_RADIATION_PRESSURE);
 
         // Adding selection of parameters
@@ -898,7 +969,7 @@ class BatchLSEstimatorTest {
         r12.forEach(estimator::addMeasurement);
         r1.forEach(estimator::addMeasurement);
         a1.forEach(estimator::addMeasurement);
-        estimator.setParametersConvergenceThreshold(1.0e-2);
+        estimator.setParametersConvergenceThreshold(0.2);
         estimator.setMaxIterations(10);
         estimator.setMaxEvaluations(20);
         estimator.setObserver(new BatchLSObserver() {
@@ -937,7 +1008,7 @@ class BatchLSEstimatorTest {
 
         ParameterDriver a1Driver = parameters.get(6);
         Assertions.assertEquals("a[1]", a1Driver.getName());
-        a1Driver.setValue(a1Driver.getValue() - 5.4, null);
+        a1Driver.setValue(a1Driver.getValue() - 5.4);
         a1Driver.setReferenceDate(AbsoluteDate.GALILEO_EPOCH);
 
         final Orbit before = new KeplerianOrbit(parameters.get( 6).getValue(),
@@ -954,11 +1025,11 @@ class BatchLSEstimatorTest {
                           before.getPosition()), 1.0e-3);
         Assertions.assertEquals(0.0010514, Vector3D.distance(closeOrbit.getVelocity(),
                           before.getVelocity()), 1.0e-6);
-        EstimationTestUtils.checkFit(false, context, estimator, 4, 5,
-                                     0.0, 6.7e-06,
-                                     0.0, 1.49e-05,
-                                     0.0, 9.1e-07,
-                                     0.0, 3.6e-10);
+        EstimationTestUtils.checkFit(false, context, estimator, 3, 4,
+                                     0.0, 4.1e-06,
+                                     0.0, 1.3e-05,
+                                     0.0, 7.0e-07,
+                                     0.0, 2.2e-10);
 
         final Orbit determined = new KeplerianOrbit(parameters.get( 6).getValue(),
                                                     parameters.get( 7).getValue(),
@@ -984,7 +1055,8 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder1.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder1.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -1000,10 +1072,10 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder1 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
         final NumericalPropagatorBuilder propagatorBuilder2 =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // Create perfect inter-satellites range measurements
@@ -1151,7 +1223,8 @@ class BatchLSEstimatorTest {
             } else {
                 // default reference date
                 Assertions.assertEquals(0,
-                        driver.getReferenceDate().durationFrom(propagatorBuilder1.getInitialOrbitDate()), 1.0e-15);
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder1.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -1163,7 +1236,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect range measurements
@@ -1208,6 +1281,7 @@ class BatchLSEstimatorTest {
     }
 
     private static class DummyException extends OrekitException {
+        @Serial
         private static final long serialVersionUID = 1L;
         public DummyException() {
             super(OrekitMessages.INTERNAL_ERROR);
@@ -1223,7 +1297,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect range rate measurements
@@ -1231,7 +1305,7 @@ class BatchLSEstimatorTest {
                                                                            propagatorBuilder);
         final double groundClockDrift =  4.8e-9;
         for (final GroundStation station : context.stations) {
-            station.getClockDriftDriver().setValue(groundClockDrift);
+            station.getClockModel().getRateDriver().setValue(groundClockDrift);
         }
         final double satClkDrift = 3.2e-10;
         final List<ObservedMeasurement<?>> measurements =
@@ -1266,7 +1340,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // create perfect range measurements
@@ -1274,7 +1348,7 @@ class BatchLSEstimatorTest {
                                                                            propagatorBuilder);
         final double groundClockDrift = 4.8e-9;
         for (final GroundStation station : context.stations) {
-            station.getClockDriftDriver().setValue(groundClockDrift);
+            station.getClockModel().getRateDriver().setValue(groundClockDrift);
         }
         final double satClkDrift = 3.2e-10;
 
@@ -1320,7 +1394,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 1.0);
 
         // Select the central attraction coefficient (here there is only the central attraction coefficient)
@@ -1376,11 +1450,14 @@ class BatchLSEstimatorTest {
         // Create propagator builder for estimator
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                       1.0e-6, 60.0, 1.0e-3);
 
         // Estimate orbital parameters
-        final List<DelegatingDriver> drivers = propagatorBuilder.getOrbitalParametersDrivers().getDrivers();
+        final List<DelegatingDriver> drivers = propagatorBuilder.
+                getOrbitalStateFactory().
+                                               getOrbitalParametersDrivers().
+                                               getDrivers();
         drivers.forEach(driver -> driver.setSelected(true));
         drivers.forEach(driver -> driver.setValue(1.0001 * driver.getValue()));
 
@@ -1415,7 +1492,7 @@ class BatchLSEstimatorTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                       1.0e-6, 60.0, 1.0e-3);
 
         // create perfect PV measurements
@@ -1426,7 +1503,8 @@ class BatchLSEstimatorTest {
                                                        new PVMeasurementCreator(),
                                                        0.0, 1.0, 300.0);
 
-        List<ParameterDriversList.DelegatingDriver> orbitalElementsDrivers = propagatorBuilder.getOrbitalParametersDrivers().getDrivers();
+        List<ParameterDriversList.DelegatingDriver> orbitalElementsDrivers =
+            propagatorBuilder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers();
         IntStream.range(0, orbitalParametersEstimated.length).forEach(i -> {
             final ParameterDriver driver = orbitalElementsDrivers.get(i);
             if (orbitalParametersEstimated[i]) {

@@ -39,13 +39,14 @@ import org.orekit.time.FieldTimeInterpolator;
 import org.orekit.utils.FieldBoundedPVCoordinatesProvider;
 import org.orekit.utils.FieldDataDictionary;
 import org.orekit.utils.ImmutableFieldTimeStampedCache;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /**
  * This class is designed to accept and handle tabulated orbital entries. Tabulated entries are classified and then
  * extrapolated in way to obtain continuous output, with accuracy and computation methods configured by the user.
  *
  * @see Ephemeris
+ * @param <T> type of the field element
  * @author Luc Maisonobe
  * @author Vincent Cucchietti
  * @author Romain Serra

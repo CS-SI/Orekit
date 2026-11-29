@@ -26,6 +26,8 @@ import org.orekit.data.DirectoryCrawler;
 import org.orekit.data.LazyLoadedDataContext;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.frames.EOPEntry;
+import org.orekit.frames.EOPOrigin;
+import org.orekit.frames.EopDataType;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.ITRFVersion;
 import org.orekit.orbits.FieldCartesianOrbit;
@@ -41,7 +43,7 @@ import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -174,9 +176,8 @@ public class Utils {
         final TimeScale utc = DataContext.getDefault().getTimeScales().getUTC();
         final List<EOPEntry> list = new ArrayList<>();
         for (double[] row : data) {
-            final AbsoluteDate date =
-                    new AbsoluteDate(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, (int) row[0]),
-                                     TimeScalesFactory.getUTC());
+            final DateComponents dc = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, (int) row[0]);
+            final AbsoluteDate date = new AbsoluteDate(dc, TimeScalesFactory.getUTC());
             final double[] nro;
             final double[] equinox;
             if (Double.isNaN(row[7])) {
@@ -201,13 +202,15 @@ public class Utils {
                     Constants.ARC_SECONDS_TO_RADIANS * row[8]
                 };
             }
-            list.add(new EOPEntry((int) row[0], row[1], row[2],
+            list.add(new EOPEntry(dc.getMJD(), row[1], row[2],
                                   Constants.ARC_SECONDS_TO_RADIANS * row[3],
                                   Constants.ARC_SECONDS_TO_RADIANS * row[4],
                                   Double.NaN, Double.NaN,
                                   equinox[0], equinox[1],
                                   nro[0], nro[1], version,
-                                  AbsoluteDate.createMJDDate((int) row[0], 0.0, utc)));
+                                  AbsoluteDate.createMJDDate((int) row[0], 0.0, utc),
+                                  EopDataType.PREDICTED,
+                                  new EOPOrigin(dc, "dummy"), null, null));
         }
         return list;
     }
@@ -235,13 +238,11 @@ public class Utils {
             final ParameterDriversList.DelegatingDriver currentExpectedDriver = expectedDriversList.get(i);
             final ParameterDriversList.DelegatingDriver currentActualDriver = actualDriversList.get(i);
 
-            Assertions.assertArrayEquals(currentExpectedDriver.getValues(), currentActualDriver.getValues());
             Assertions.assertEquals(currentExpectedDriver.getValue(), currentActualDriver.getValue());
             Assertions.assertEquals(currentExpectedDriver.getNormalizedValue(), currentActualDriver.getNormalizedValue());
             Assertions.assertEquals(currentExpectedDriver.getMaxValue(), currentActualDriver.getMaxValue());
             Assertions.assertEquals(currentExpectedDriver.getMinValue(), currentActualDriver.getMinValue());
             Assertions.assertEquals(currentExpectedDriver.getName(), currentActualDriver.getName());
-            Assertions.assertEquals(currentExpectedDriver.getNbOfValues(), currentActualDriver.getNbOfValues());
             Assertions.assertEquals(currentExpectedDriver.getReferenceValue(), currentActualDriver.getReferenceValue());
 
         }

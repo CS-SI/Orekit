@@ -39,16 +39,16 @@ import org.orekit.signal.SignalTravelTimeModel;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.clocks.ClockOffset;
+import org.orekit.time.clocks.FieldClockModel;
 import org.orekit.time.clocks.FieldClockOffset;
-import org.orekit.time.clocks.QuadraticFieldClockModel;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 /** Abstract class for one-way GNSS measurement.
+ * @param <T> type of the measurement
  * @author Romain Serra
  * @since 14.0
  */
@@ -88,6 +88,9 @@ public abstract class AbstractOneWayGNSS<T extends ObservedMeasurement<T>> exten
         super(date, false, observedValue, measurementQuality,
               signalTravelTimeModel, Collections.singletonList(local));
         this.observer = observer;
+        for (ParameterDriver driver : observer.getParametersDrivers()) {
+            addParameterDriver(driver);
+        }
     }
 
     /** Observer object sending signal.
@@ -115,7 +118,7 @@ public abstract class AbstractOneWayGNSS<T extends ObservedMeasurement<T>> exten
         final TimeStampedPVCoordinates pvaLocal         = states[0].getPVCoordinates(frame);
 
         // Clock values of the observed spacecraft and signal receiver
-        final ClockOffset localClock     = localSat.getQuadraticClockModel().getOffset(measurementDate);
+        final ClockOffset localClock     = localSat.getClockModel().getOffset(measurementDate);
         final double      localClockBias = localClock.getBias();
 
         // take clock bias of receiver (in this case, ObservableSatellite) into account
@@ -134,7 +137,7 @@ public abstract class AbstractOneWayGNSS<T extends ObservedMeasurement<T>> exten
 
         // Remote object pos/vel at time of signal emission
         final AbsoluteDate emissionDate = arrivalDate.shiftedBy(-tauD);
-        final ClockOffset  remoteClock  = getObserver().getQuadraticClockModel().getOffset(emissionDate);
+        final ClockOffset  remoteClock  = getObserver().getClockModel().getOffset(emissionDate);
 
         return new CommonParametersWithoutDerivatives(states[0], tauD,
                 localClock, remoteClock,
@@ -164,9 +167,8 @@ public abstract class AbstractOneWayGNSS<T extends ObservedMeasurement<T>> exten
         final FieldAbsoluteDate<Gradient> gDate = new FieldAbsoluteDate<>(GradientField.getField(nbParams), measurementDate);
 
         // Measured satellite object data
-        final TimeStampedFieldPVCoordinates<Gradient> pvaLocal         = AbstractMeasurement.getCoordinates(states[0], 0, nbParams);
-        final QuadraticFieldClockModel<Gradient> localClock       = localSat.getQuadraticClockModel().
-                toGradientModel(nbParams, paramIndices, measurementDate);
+        final TimeStampedFieldPVCoordinates<Gradient> pvaLocal = AbstractMeasurement.getCoordinates(states[0], 0, nbParams);
+        final FieldClockModel<Gradient> localClock        = localSat.getFieldClockModel(nbParams, paramIndices);
         final FieldClockOffset<Gradient> localClockOffset = localClock.getOffset(gDate);
 
         // take clock offset into account for arrival date
@@ -186,8 +188,7 @@ public abstract class AbstractOneWayGNSS<T extends ObservedMeasurement<T>> exten
 
         // Remote observer at signal emission time
         final FieldAbsoluteDate<Gradient> emissionDate = arrivalDate.shiftedBy(tauD.negate());
-        final QuadraticFieldClockModel<Gradient> remoteClock = getObserver().getQuadraticFieldClock(nbParams,
-                emissionDate.toAbsoluteDate(), paramIndices);
+        final FieldClockModel<Gradient> remoteClock = getObserver().getFieldClockModel(nbParams, paramIndices);
         final FieldClockOffset<Gradient>  remoteClockOffset = remoteClock.getOffset(emissionDate);
 
         return new CommonParametersWithDerivatives(states[0], paramIndices, tauD,
@@ -214,12 +215,9 @@ public abstract class AbstractOneWayGNSS<T extends ObservedMeasurement<T>> exten
 
         // Set first order derivatives with respect to parameters
         for (final ParameterDriver measurementDriver : getParametersDrivers()) {
-            for (Span<String> span = measurementDriver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                final Integer index = indices.get(span.getData());
-                if (index != null) {
-                    estimated.setParameterDerivatives(measurementDriver, span.getStart(), derivatives[index]);
-                }
+            final Integer index = indices.get(measurementDriver.getName());
+            if (index != null) {
+                estimated.setParameterDerivatives(measurementDriver, derivatives[index]);
             }
         }
 

@@ -33,8 +33,7 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
@@ -120,15 +119,16 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
     @Override
     protected EstimatedMeasurementBase<InterSatellitesRange> theoreticalEvaluationWithoutDerivatives(final int iteration,
                                                                                                      final int evaluation,
-                                                                                                     final SpacecraftState[] states) {
+                                                                                                     final SpacecraftState[] states,
+                                                                                                     final boolean fillParticipants) {
         // compute actual reception date
         final double dtl = getSatellites().getFirst().getOffsetValue(getDate());
         final AbsoluteDate receptionDate = getDate().shiftedBy(-dtl);
 
         if (isTwoWay()) {
-            return theoreticalTwoWayEvaluationWithoutDerivatives(iteration, evaluation, receptionDate, states);
+            return theoreticalTwoWayEvaluationWithoutDerivatives(iteration, evaluation, receptionDate, states, fillParticipants);
         } else {
-            return theoreticalOneWayEvaluationWithoutDerivatives(iteration, evaluation, receptionDate, states);
+            return theoreticalOneWayEvaluationWithoutDerivatives(iteration, evaluation, receptionDate, states, fillParticipants);
         }
     }
 
@@ -138,13 +138,15 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
      * @param evaluation evaluation
      * @param receptionDate actual reception date
      * @param states states
+     * @param fillParticipants flag to compute and store participants dynamical states at measurement date and along signal path if applicable
      * @return estimated measurement
      * @since 14.0
      */
     private EstimatedMeasurementBase<InterSatellitesRange> theoreticalTwoWayEvaluationWithoutDerivatives(final int iteration,
                                                                                                          final int evaluation,
                                                                                                          final AbsoluteDate receptionDate,
-                                                                                                         final SpacecraftState[] states) {
+                                                                                                         final SpacecraftState[] states,
+                                                                                                         final boolean fillParticipants) {
         // coordinates of both satellites
         final SpacecraftState local = states[0];
         final SpacecraftState remote = states[1];
@@ -164,9 +166,10 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
         // form participants
         final SpacecraftState remoteAtTransit = remote.shiftedBy(transitDate.durationFrom(remote));
         final SpacecraftState localAtEmission = local.shiftedBy(emissionDate.durationFrom(local));
+        final TimeStampedPVCoordinates[] participants = fillParticipants ? new TimeStampedPVCoordinates[] {
+                localAtEmission.getPVCoordinates(), remoteAtTransit.getPVCoordinates(frame), localAtReception.getPVCoordinates()} : new TimeStampedPVCoordinates[0];
         final EstimatedMeasurementBase<InterSatellitesRange> estimated = new EstimatedMeasurementBase<>(this, iteration, evaluation,
-                new SpacecraftState[] { local.shiftedBy(transitDate.durationFrom(local)), remoteAtTransit }, new TimeStampedPVCoordinates[] {
-                localAtEmission.getPVCoordinates(), remoteAtTransit.getPVCoordinates(frame), localAtReception.getPVCoordinates()});
+                new SpacecraftState[] { local.shiftedBy(transitDate.durationFrom(local)), remoteAtTransit }, participants);
 
         // range value
         final double range = (delays[0] + delays[1]) / 2. * Constants.SPEED_OF_LIGHT;
@@ -180,13 +183,15 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
      * @param evaluation evaluation
      * @param receptionDate actual reception date
      * @param states states
+     * @param fillParticipants flag to compute and store participants dynamical states at measurement date and along signal path if applicable
      * @return estimated measurement
      * @since 14.0
      */
     private EstimatedMeasurementBase<InterSatellitesRange> theoreticalOneWayEvaluationWithoutDerivatives(final int iteration,
                                                                                                          final int evaluation,
                                                                                                          final AbsoluteDate receptionDate,
-                                                                                                         final SpacecraftState[] states) {
+                                                                                                         final SpacecraftState[] states,
+                                                                                                         final boolean fillParticipants) {
         // coordinates of both satellites
         final SpacecraftState local = states[0];
         final SpacecraftState remote = states[1];
@@ -202,9 +207,10 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
 
         // form participants
         final SpacecraftState remoteAtEmission = remote.shiftedBy(emissionDate.durationFrom(remote));
+        final TimeStampedPVCoordinates[] participants = fillParticipants ? new TimeStampedPVCoordinates[] {
+                remoteAtEmission.getPVCoordinates(frame), localAtReception.getPVCoordinates()} : new TimeStampedPVCoordinates[0];
         final EstimatedMeasurementBase<InterSatellitesRange> estimated = new EstimatedMeasurementBase<>(this, iteration, evaluation,
-                new SpacecraftState[] { local.shiftedBy(emissionDate.durationFrom(local)), remoteAtEmission }, new TimeStampedPVCoordinates[] {
-                remoteAtEmission.getPVCoordinates(frame), localAtReception.getPVCoordinates()});
+                new SpacecraftState[] { local.shiftedBy(emissionDate.durationFrom(local)), remoteAtEmission }, participants);
 
         // range value
         final double dtl = getSatellites().getFirst().getOffsetValue(getDate());
@@ -233,11 +239,8 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
         final Map<String, Integer> indices = new HashMap<>();
         for (ParameterDriver driver : getParametersDrivers()) {
             if (driver.isSelected()) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                    if (!indices.containsKey(span.getData())) {
-                        indices.put(span.getData(), nbParams++);
-                    }
+                if (!indices.containsKey(driver.getName())) {
+                    indices.put(driver.getName(), nbParams++);
                 }
             }
         }
@@ -278,7 +281,7 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
 
         // compute actual reception date
         final int nbParams = pvaL.getDate().getField().getZero().getFreeParameters();
-        final Gradient dtl = getSatellites().getFirst().getFieldOffsetValue(nbParams, getDate(), indices);
+        final Gradient dtl = getSatellites().getFirst().getFieldOffsetValue(nbParams, indices, getDate());
         final FieldAbsoluteDate<Gradient> receptionDate = new FieldAbsoluteDate<>(getDate(), dtl.negate());
 
         // compute transit and emission dates
@@ -328,7 +331,7 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
 
         // compute actual reception date
         final int nbParams = pvaL.getDate().getField().getZero().getFreeParameters();
-        final Gradient dtl = getSatellites().getFirst().getFieldOffsetValue(nbParams, getDate(), indices);
+        final Gradient dtl = getSatellites().getFirst().getFieldOffsetValue(nbParams, indices, getDate());
         final FieldAbsoluteDate<Gradient> receptionDate = new FieldAbsoluteDate<>(getDate(), dtl.negate());
 
         // compute emission date
@@ -350,7 +353,7 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
                 new TimeStampedPVCoordinates[] { remoteAtEmission.getPVCoordinates(frame), localAtReception.getPVCoordinates() });
 
         // Range value
-        final Gradient dtr = getSatellites().get(1).getFieldOffsetValue(nbParams, remoteAtEmission.getDate(), indices);
+        final Gradient dtr = getSatellites().get(1).getFieldOffsetValue(nbParams, indices, remoteAtEmission.getDate());
         final Gradient range = delay.add(dtl).subtract(dtr).multiply(Constants.SPEED_OF_LIGHT);
         fillDerivatives(range, indices, estimated);
         return estimated;
@@ -373,11 +376,9 @@ public class InterSatellitesRange extends SignalBasedMeasurement<InterSatellites
 
         // Set first order derivatives with respect to parameters
         for (final ParameterDriver driver : getParametersDrivers()) {
-            for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                final Integer index = indices.get(span.getData());
-                if (index != null) {
-                    estimated.setParameterDerivatives(driver, span.getStart(), derivatives[index]);
-                }
+            final Integer index = indices.get(driver.getName());
+            if (index != null) {
+                estimated.setParameterDerivatives(driver, derivatives[index]);
             }
         }
     }

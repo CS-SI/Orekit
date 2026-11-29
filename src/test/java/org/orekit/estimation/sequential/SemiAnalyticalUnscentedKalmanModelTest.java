@@ -35,20 +35,20 @@ import org.orekit.estimation.measurements.Range;
 import org.orekit.estimation.measurements.modifiers.Bias;
 import org.orekit.forces.radiation.RadiationSensitive;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.DSSTPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 public class SemiAnalyticalUnscentedKalmanModelTest {
 
 
     /** Orbit type for propagation. */
-    private final OrbitType orbitType = OrbitType.EQUINOCTIAL;
+    private final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
 
     /** Position angle for propagation. */
     private final PositionAngleType positionAngleType = PositionAngleType.MEAN;
@@ -185,12 +185,12 @@ public class SemiAnalyticalUnscentedKalmanModelTest {
         // Physical state and predicted filter correction
         final RealVector expX = MatrixUtils.createRealVector(M);
         final double[] orbitState0 = new double[6];
-        orbitType.mapOrbitToArray(orbit0, positionAngleType, orbitState0, null);
+        orbitParamsType.mapOrbitToArray(orbit0, positionAngleType, orbitState0, null);
         expX.setSubVector(0, MatrixUtils.createRealVector(orbitState0));
         expX.setEntry(6, srpCoefDriver.getReferenceValue());
         expX.setEntry(7, satRangeBiasDriver.getReferenceValue());
-        Assertions.assertArrayEquals(model.getPhysicalEstimatedState().toArray(), expX.toArray(), tol);
-        Assertions.assertArrayEquals(model.getEstimate().getState().toArray(),    new double[8], tol);
+        Assertions.assertArrayEquals(expX.toArray(), model.getPhysicalEstimatedState().toArray(), tol);
+        Assertions.assertArrayEquals(new double[8],  model.getEstimate().getState().toArray(),    tol);
 
         // Normalized covariance - filled with 1
         final double[][] Pn = model.getEstimate().getCovariance().getData();
@@ -234,7 +234,7 @@ public class SemiAnalyticalUnscentedKalmanModelTest {
         final List<Double> scaleList = new ArrayList<>();
 
         // Orbital parameters
-        for (ParameterDriver driver : builder.getOrbitalParametersDrivers().getDrivers()) {
+        for (ParameterDriver driver : builder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers()) {
             if (driver.isSelected()) {
                 scaleList.add(driver.getScale());
             }
@@ -281,7 +281,7 @@ public class SemiAnalyticalUnscentedKalmanModelTest {
 
 
     /** Observer allowing to get Kalman model after a measurement was processed in the Kalman filter. */
-    public class ModelLogger implements KalmanObserver {
+    public static class ModelLogger implements KalmanObserver {
         KalmanEstimation estimation;
 
         @Override

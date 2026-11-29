@@ -27,6 +27,7 @@ import org.orekit.attitudes.FrameAlignedProvider;
 import org.orekit.frames.Frame;
 import org.orekit.frames.Frames;
 import org.orekit.frames.KinematicTransform;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.events.EventDetector;
 import org.orekit.propagation.sampling.OrekitFixedStepHandler;
@@ -156,13 +157,25 @@ public interface Propagator extends PVCoordinatesProvider {
      */
     EphemerisGenerator getEphemerisGenerator();
 
+    /** Get the base initial state without additional data.
+     * @return base initial state without additional data
+     * @see #getInitialState()
+     * @since 14.0
+     */
+    SpacecraftState getBaseInitialState();
+
     /** Get the propagator initial state.
-     * @return initial state
+     * <p>
+     * If additional data has been {@link #addAdditionalDataProvider(AdditionalDataProvider) added}
+     * to the propagator, the initial state returned here includes it.
+     * </p>
+     * @return initial state, ultimately with additional data
+     * @see #getBaseInitialState()
      */
     SpacecraftState getInitialState();
 
     /** Reset the propagator initial state.
-     * @param state new initial state to consider
+     * @param state new initial state to consider (without additional data)
      */
     void resetInitialState(SpacecraftState state);
 
@@ -252,7 +265,7 @@ public interface Propagator extends PVCoordinatesProvider {
      * computed, and the harvester will allow to retrieve them.
      * </p>
      * <p>
-     * The arguments for initial matrices <em>must</em> be compatible with the {@link org.orekit.orbits.OrbitType
+     * The arguments for initial matrices <em>must</em> be compatible with the {@link OrbitParamsType
      * orbit type} and {@link PositionAngleType position angle} that will be used by the propagator.
      * </p>
      * @param stmName State Transition Matrix state name

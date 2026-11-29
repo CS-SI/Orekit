@@ -45,7 +45,7 @@ import org.orekit.orbits.FieldEquinoctialOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
@@ -64,8 +64,8 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 public class FieldDSSTTesseralTest {
 
@@ -83,7 +83,7 @@ public class FieldDSSTTesseralTest {
 
         final Frame frame = FramesFactory.getEME2000();
         final Frame earthFrame = CelestialBodyFactory.getEarth().getBodyOrientedFrame();
-        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2007, 04, 16, 0, 46, 42.400, TimeScalesFactory.getUTC());
+        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2007, 4, 16, 0, 46, 42.400, TimeScalesFactory.getUTC());
 
         // a  = 26559890 m
         // ey = 0.0041543085910249414
@@ -112,7 +112,7 @@ public class FieldDSSTTesseralTest {
         final FieldAuxiliaryElements<T> auxiliaryElements = new FieldAuxiliaryElements<>(state.getOrbit(), 1);
 
         // Force model parameters
-        final T[] parameters = tesseral.getParameters(field, state.getDate());
+        final T[] parameters = tesseral.getParameters(field);
         // Initialize force model
         tesseral.initializeShortPeriodTerms(auxiliaryElements,
                             PropagationType.MEAN, parameters);
@@ -121,9 +121,7 @@ public class FieldDSSTTesseralTest {
         Arrays.fill(elements, zero);
 
         final T[] daidt = tesseral.getMeanElementRate(state, auxiliaryElements, parameters);
-        for (int i = 0; i < daidt.length; i++) {
-            elements[i] = daidt[i];
-        }
+        System.arraycopy(daidt, 0, elements, 0, daidt.length);
 
         Assertions.assertEquals(7.12557687065243E-05 , elements[0].getReal(), 6.0e-19);
         Assertions.assertEquals(-1.11351345747909E-11, elements[1].getReal(), 2.0e-26);
@@ -172,11 +170,10 @@ public class FieldDSSTTesseralTest {
         //Create the auxiliary object
         final FieldAuxiliaryElements<T> aux = new FieldAuxiliaryElements<>(orbit, 1);
 
-        final List<FieldShortPeriodTerms<T>> shortPeriodTerms = new ArrayList<>();
-
         force.registerAttitudeProvider(null);
-        shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters(field, orbit.getDate())));
-        force.updateShortPeriodTerms(force.getParametersAllValues(field), meanState);
+        final List<FieldShortPeriodTerms<T>> shortPeriodTerms =
+            new ArrayList<>(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters(field)));
+        force.updateShortPeriodTerms(force.getParameters(field), meanState);
         
         T[] y = MathArrays.buildArray(field, 6);
         Arrays.fill(y, zero);
@@ -209,7 +206,7 @@ public class FieldDSSTTesseralTest {
 
         final Frame frame = FramesFactory.getEME2000();
         final Frame earthFrame = CelestialBodyFactory.getEarth().getBodyOrientedFrame();
-        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2007, 04, 16, 0, 46, 42.400, TimeScalesFactory.getUTC());
+        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2007, 4, 16, 0, 46, 42.400, TimeScalesFactory.getUTC());
 
         // a  = 26559890 m
         // ey = 0.0041543085910249414
@@ -236,18 +233,18 @@ public class FieldDSSTTesseralTest {
         final DSSTForceModel tesseral = new DSSTTesseral(earthFrame,
                                                          Constants.WGS84_EARTH_ANGULAR_VELOCITY, provider,
                                                          4, 4, 4, 8, 4, 4, 2);
-        tesseral.initializeShortPeriodTerms(auxiliaryElements, PropagationType.MEAN, tesseral.getParameters(field, state.getDate()));
+        tesseral.initializeShortPeriodTerms(auxiliaryElements, PropagationType.MEAN, tesseral.getParameters(field));
 
         // Tesseral force model with default constructor
         final DSSTForceModel tesseralDefault = new DSSTTesseral(earthFrame,
                                                              Constants.WGS84_EARTH_ANGULAR_VELOCITY, provider);
-        tesseralDefault.initializeShortPeriodTerms(auxiliaryElements, PropagationType.MEAN, tesseralDefault.getParameters(field, state.getDate()));
+        tesseralDefault.initializeShortPeriodTerms(auxiliaryElements, PropagationType.MEAN, tesseralDefault.getParameters(field));
 
         // Compute mean element rate for the tesseral force model
-        final T[] elements = tesseral.getMeanElementRate(state, auxiliaryElements, tesseral.getParameters(field, state.getDate()));
+        final T[] elements = tesseral.getMeanElementRate(state, auxiliaryElements, tesseral.getParameters(field));
 
         // Compute mean element rate for the "default" tesseral force model
-        final T[] elementsDefault = tesseralDefault.getMeanElementRate(state, auxiliaryElements, tesseralDefault.getParameters(field, state.getDate()));
+        final T[] elementsDefault = tesseralDefault.getMeanElementRate(state, auxiliaryElements, tesseralDefault.getParameters(field));
 
         // Verify
         for (int i = 0; i < 6; i++) {
@@ -270,7 +267,7 @@ public class FieldDSSTTesseralTest {
         // Frames and epoch
         final Frame frame = FramesFactory.getEME2000();
         final Frame earthFrame = CelestialBodyFactory.getEarth().getBodyOrientedFrame();
-        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2007, 04, 16, 0, 46, 42.400, TimeScalesFactory.getUTC());
+        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2007, 4, 16, 0, 46, 42.400, TimeScalesFactory.getUTC());
 
         // Orbit
         final T zero = field.getZero();
@@ -281,7 +278,7 @@ public class FieldDSSTTesseralTest {
 
         // Force model
         final DSSTForceModel tesseral = new DSSTTesseral(earthFrame, Constants.WGS84_EARTH_ANGULAR_VELOCITY, provider);
-        final T[] parameters = tesseral.getParameters(field, orbit.getDate());
+        final T[] parameters = tesseral.getParameters(field);
 
         // Initialize force model
         tesseral.initializeShortPeriodTerms(new FieldAuxiliaryElements<>(orbit, 1), PropagationType.MEAN, parameters);
@@ -308,7 +305,7 @@ public class FieldDSSTTesseralTest {
     public void testShortPeriodTermsStateDerivatives() {
 
         // Initial spacecraft state
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 05, 21), new TimeComponents(1, 0, 0.),
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 5, 21), new TimeComponents(1, 0, 0.),
                                                        TimeScalesFactory.getUTC());
 
         final Orbit orbit = new EquinoctialOrbit(42164000,
@@ -321,7 +318,7 @@ public class FieldDSSTTesseralTest {
                                                  initDate,
                                                  3.986004415E14);
 
-        final OrbitType orbitType = OrbitType.EQUINOCTIAL;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
 
         final SpacecraftState meanState = new SpacecraftState(orbit);
 
@@ -346,9 +343,9 @@ public class FieldDSSTTesseralTest {
         final Gradient zero = dsState.getDate().getField().getZero();
 
         // Compute state Jacobian using directly the method
-        final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms = new ArrayList<>();
-        shortPeriodTerms.addAll(tesseral.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
-                                converter.getParametersAtStateDate(dsState, tesseral)));
+        final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms =
+            new ArrayList<>(tesseral.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
+                                                                converter.getParametersAtStateDate(dsState, tesseral)));
         tesseral.updateShortPeriodTerms(converter.getParameters(dsState, tesseral), dsState);
         final Gradient[] shortPeriod = new Gradient[6];
         Arrays.fill(shortPeriod, zero);
@@ -379,34 +376,34 @@ public class FieldDSSTTesseralTest {
         // Compute reference state Jacobian using finite differences
         double[][] shortPeriodJacobianRef = new double[6][6];
         double dP = 0.001;
-        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitType)[0];
+        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitParamsType)[0];
         for (int i = 0; i < 6; i++) {
 
-            SpacecraftState stateM4 = shiftState(meanState, orbitType, -4 * steps[i], i);
+            SpacecraftState stateM4 = shiftState(meanState, orbitParamsType, -4 * steps[i], i);
             double[]  shortPeriodM4 = computeShortPeriodTerms(stateM4, tesseral);
 
-            SpacecraftState stateM3 = shiftState(meanState, orbitType, -3 * steps[i], i);
+            SpacecraftState stateM3 = shiftState(meanState, orbitParamsType, -3 * steps[i], i);
             double[]  shortPeriodM3 = computeShortPeriodTerms(stateM3, tesseral);
 
-            SpacecraftState stateM2 = shiftState(meanState, orbitType, -2 * steps[i], i);
+            SpacecraftState stateM2 = shiftState(meanState, orbitParamsType, -2 * steps[i], i);
             double[]  shortPeriodM2 = computeShortPeriodTerms(stateM2, tesseral);
 
-            SpacecraftState stateM1 = shiftState(meanState, orbitType, -1 * steps[i], i);
+            SpacecraftState stateM1 = shiftState(meanState, orbitParamsType, -1 * steps[i], i);
             double[]  shortPeriodM1 = computeShortPeriodTerms(stateM1, tesseral);
 
-            SpacecraftState stateP1 = shiftState(meanState, orbitType, 1 * steps[i], i);
+            SpacecraftState stateP1 = shiftState(meanState, orbitParamsType, 1 * steps[i], i);
             double[]  shortPeriodP1 = computeShortPeriodTerms(stateP1, tesseral);
 
-            SpacecraftState stateP2 = shiftState(meanState, orbitType, 2 * steps[i], i);
+            SpacecraftState stateP2 = shiftState(meanState, orbitParamsType, 2 * steps[i], i);
             double[]  shortPeriodP2 = computeShortPeriodTerms(stateP2, tesseral);
 
-            SpacecraftState stateP3 = shiftState(meanState, orbitType, 3 * steps[i], i);
+            SpacecraftState stateP3 = shiftState(meanState, orbitParamsType, 3 * steps[i], i);
             double[]  shortPeriodP3 = computeShortPeriodTerms(stateP3, tesseral);
 
-            SpacecraftState stateP4 = shiftState(meanState, orbitType, 4 * steps[i], i);
+            SpacecraftState stateP4 = shiftState(meanState, orbitParamsType, 4 * steps[i], i);
             double[]  shortPeriodP4 = computeShortPeriodTerms(stateP4, tesseral);
 
-            fillJacobianColumn(shortPeriodJacobianRef, i, orbitType, steps[i],
+            fillJacobianColumn(shortPeriodJacobianRef, i, orbitParamsType, steps[i],
                                shortPeriodM4, shortPeriodM3, shortPeriodM2, shortPeriodM1,
                                shortPeriodP1, shortPeriodP2, shortPeriodP3, shortPeriodP4);
 
@@ -426,7 +423,7 @@ public class FieldDSSTTesseralTest {
     public void testShortPeriodTermsMuParametersDerivatives() {
 
         // Initial spacecraft state
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 05, 21), new TimeComponents(1, 0, 0.),
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 5, 21), new TimeComponents(1, 0, 0.),
                                                        TimeScalesFactory.getUTC());
 
         final Orbit orbit = new EquinoctialOrbit(42164000,
@@ -439,7 +436,7 @@ public class FieldDSSTTesseralTest {
                                                  initDate,
                                                  3.986004415E14);
 
-        final OrbitType orbitType = OrbitType.EQUINOCTIAL;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
 
         final SpacecraftState meanState = new SpacecraftState(orbit);
 
@@ -469,9 +466,9 @@ public class FieldDSSTTesseralTest {
         final Gradient zero = dsState.getDate().getField().getZero();
 
         // Compute Jacobian using directly the method
-        final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms = new ArrayList<>();
-        shortPeriodTerms.addAll(tesseral.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
-                                converter.getParametersAtStateDate(dsState, tesseral)));
+        final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms =
+            new ArrayList<>(tesseral.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
+                                                                converter.getParametersAtStateDate(dsState, tesseral)));
         tesseral.updateShortPeriodTerms(converter.getParameters(dsState, tesseral), dsState);
         final Gradient[] shortPeriod = new Gradient[6];
         Arrays.fill(shortPeriod, zero);
@@ -544,7 +541,7 @@ public class FieldDSSTTesseralTest {
         selected.setValue(p0 + 4 * h);
         final double[] shortPeriodP4 = computeShortPeriodTerms(meanState, tesseral);
 
-        fillJacobianColumn(shortPeriodJacobianRef, 0, orbitType, h,
+        fillJacobianColumn(shortPeriodJacobianRef, 0, orbitParamsType, h,
                            shortPeriodM4, shortPeriodM3, shortPeriodM2, shortPeriodM1,
                            shortPeriodP1, shortPeriodP2, shortPeriodP3, shortPeriodP4);
 
@@ -561,9 +558,10 @@ public class FieldDSSTTesseralTest {
 
         AuxiliaryElements auxiliaryElements = new AuxiliaryElements(state.getOrbit(), 1);
 
-        List<ShortPeriodTerms> shortPeriodTerms = new ArrayList<>();
-        shortPeriodTerms.addAll(force.initializeShortPeriodTerms(auxiliaryElements, PropagationType.OSCULATING, force.getParameters(state.getDate())));
-        force.updateShortPeriodTerms(force.getParametersAllValues(), state);
+        List<ShortPeriodTerms> shortPeriodTerms =
+            new ArrayList<>(force.initializeShortPeriodTerms(auxiliaryElements, PropagationType.OSCULATING,
+                                                             force.getParameters()));
+        force.updateShortPeriodTerms(force.getParameters(), state);
         
         double[] shortPeriod = new double[6];
         for (ShortPeriodTerms spt : shortPeriodTerms) {
@@ -578,7 +576,7 @@ public class FieldDSSTTesseralTest {
     }
 
     private void fillJacobianColumn(double[][] jacobian, int column,
-                                    OrbitType orbitType, double h,
+                                    OrbitParamsType orbitParamsType, double h,
                                     double[] M4h, double[] M3h,
                                     double[] M2h, double[] M1h,
                                     double[] P1h, double[] P2h,
@@ -591,28 +589,28 @@ public class FieldDSSTTesseralTest {
         }
     }
 
-    private SpacecraftState shiftState(SpacecraftState state, OrbitType orbitType,
+    private SpacecraftState shiftState(SpacecraftState state, OrbitParamsType orbitParamsType,
                                        double delta, int column) {
 
-        double[][] array = stateToArray(state, orbitType);
+        double[][] array = stateToArray(state, orbitParamsType);
         array[0][column] += delta;
 
-        return arrayToState(array, orbitType, state.getFrame(), state.getDate(),
+        return arrayToState(array, orbitParamsType, state.getFrame(), state.getDate(),
                             state.getOrbit().getMu(), state.getAttitude());
 
     }
 
-    private double[][] stateToArray(SpacecraftState state, OrbitType orbitType) {
+    private double[][] stateToArray(SpacecraftState state, OrbitParamsType orbitParamsType) {
           double[][] array = new double[2][6];
 
-          orbitType.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, array[0], array[1]);
+          orbitParamsType.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, array[0], array[1]);
           return array;
       }
 
-    private SpacecraftState arrayToState(double[][] array, OrbitType orbitType,
+    private SpacecraftState arrayToState(double[][] array, OrbitParamsType orbitParamsType,
                                            Frame frame, AbsoluteDate date, double mu,
                                            Attitude attitude) {
-          EquinoctialOrbit orbit = (EquinoctialOrbit) orbitType.mapArrayToOrbit(array[0], array[1], PositionAngleType.MEAN, date, mu, frame);
+          EquinoctialOrbit orbit = (EquinoctialOrbit) orbitParamsType.mapArrayToOrbit(array[0], array[1], PositionAngleType.MEAN, date, mu, frame);
           return new SpacecraftState(orbit, attitude);
     }
 

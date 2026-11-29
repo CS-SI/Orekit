@@ -16,16 +16,19 @@
  */
 package org.orekit.time.clocks;
 
-import org.hipparchus.CalculusFieldElement;
-import org.hipparchus.Field;
-import org.orekit.time.AbsoluteDate;
-import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.utils.ImmutableTimeStampedCache;
-
+import java.util.Collections;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Map;
+import java.util.function.DoubleFunction;
+
+import org.hipparchus.CalculusFieldElement;
+import org.hipparchus.analysis.differentiation.Gradient;
+import org.orekit.time.AbsoluteDate;
+import org.orekit.utils.ImmutableTimeStampedCache;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Offset clock model backed up by a sample.
+ *
  * @author Luc Maisonobe
  * @since 12.1
  */
@@ -35,7 +38,7 @@ public class SampledClockModel implements ClockModel {
     private final ImmutableTimeStampedCache<ClockOffset> sample;
 
     /** Simple constructor.
-     * @param sample clock offsets sample
+     * @param sample                clock offsets sample
      * @param nbInterpolationPoints number of points to use in interpolation
      */
     public SampledClockModel(final List<ClockOffset> sample, final int nbInterpolationPoints) {
@@ -70,38 +73,21 @@ public class SampledClockModel implements ClockModel {
 
     /** {@inheritDoc} */
     @Override
-    public <T extends CalculusFieldElement<T>> FieldClockOffset<T> getOffset(final FieldAbsoluteDate<T> date) {
+    public <T extends CalculusFieldElement<T>> SampledFieldClockModel<T> toField(final DoubleFunction<T> converter) {
+        return new SampledFieldClockModel<>(sample.toField(c -> c.toField(converter)).getAll(),
+                                            sample.getMaxNeighborsSize());
+    }
 
-        // convert the neighbors to field
-        final Field<T> field = date.getField();
-        final T        zero  = field.getZero();
-        final Stream<FieldClockOffset<T>> fieldSample =
-            sample.
-                getNeighbors(date.toAbsoluteDate()).
-                map(c -> {
-                    final FieldAbsoluteDate<T> dateF = new FieldAbsoluteDate<>(field, c.getDate());
-                    final T                    biasF = zero.newInstance(c.getBias());
-                    final T rateF;
-                    final T accelerationF;
-                    if (Double.isNaN(c.getRate())) {
-                        // no rate available
-                        rateF         = null;
-                        accelerationF = null;
-                    } else {
-                        // rate available
-                        rateF = zero.newInstance(c.getRate());
-                        accelerationF = Double.isNaN(c.getAcceleration()) ?
-                                        null :
-                                        zero.newInstance(c.getAcceleration());
-                    }
-                    return new FieldClockOffset<>(dateF, biasF, rateF, accelerationF);
-                });
+    /** {@inheritDoc} */
+    @Override
+    public SampledFieldClockModel<Gradient> toGradient(final int freeParameters, final Map<String, Integer> indices) {
+        return toField(v -> Gradient.constant(freeParameters, v));
+    }
 
-        // perform interpolation
-        final FieldClockOffsetHermiteInterpolator<T> interpolator =
-            new FieldClockOffsetHermiteInterpolator<>(sample.getMaxNeighborsSize());
-        return interpolator.interpolate(date, fieldSample);
-
+    /** {@inheritDoc} */
+    @Override
+    public List<ParameterDriver> getParametersDrivers() {
+        return Collections.emptyList();
     }
 
 }

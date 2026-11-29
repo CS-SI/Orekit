@@ -16,7 +16,10 @@
  */
 package org.orekit.time;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,6 +37,33 @@ class TimeIntervalTest {
         // THEN
         assertEquals(minDate, timeInterval.getStartDate());
         assertEquals(maxDate, timeInterval.getEndDate());
+    }
+
+    @Test
+    void testOfNonChronological() {
+        // GIVEN
+        final AbsoluteDate minDate = AbsoluteDate.ARBITRARY_EPOCH;
+        final AbsoluteDate maxDate = minDate.shiftedBy(1);
+        // WHEN
+        final TimeInterval timeInterval = TimeInterval.of(maxDate, minDate, true);
+        // THEN
+        assertEquals(minDate, timeInterval.getStartDate());
+        assertEquals(maxDate, timeInterval.getEndDate());
+    }
+
+    @Test
+    void testOfForbiddenNonChronological() {
+        try {
+            TimeInterval.of(AbsoluteDate.ARBITRARY_EPOCH.shiftedBy(TimeOffset.ATTOSECOND),
+                            AbsoluteDate.ARBITRARY_EPOCH,
+                            false);
+            Assertions.fail("an exception should have been thrown");
+        } catch (OrekitException oe) {
+            Assertions.assertEquals(OrekitMessages.NON_CHRONOLOGICALLY_SORTED_ENTRIES, oe.getSpecifier());
+            Assertions.assertEquals(AbsoluteDate.ARBITRARY_EPOCH.shiftedBy(TimeOffset.ATTOSECOND), oe.getParts()[0]);
+            Assertions.assertEquals(AbsoluteDate.ARBITRARY_EPOCH, oe.getParts()[1]);
+            Assertions.assertEquals(TimeOffset.ATTOSECOND.toDouble(), (Double) oe.getParts()[2], 1.0e-30);
+        }
     }
 
     @Test

@@ -32,8 +32,7 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
@@ -41,6 +40,7 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * For the latter, a signal is emitted by a sensor, reflected on the spacecraft and received by the same sensor.
  * For the former, a signal is emitted by the spacecraft and receiver by the sensor.
  *
+ * @param <T> type of the measurement
  * @author Romain Serra
  * @since 14.0
  */
@@ -95,12 +95,14 @@ public abstract class AbstractRangeRelatedMeasurement<T extends AbstractRangeRel
      * @param evaluation evaluation
      * @param receptionDate signal reception date
      * @param state estimated state
+     * @param fillParticipants flag to compute and store participants dynamical states at measurement date and along signal path if applicable
      * @return partially filled estimated measurement
      */
     protected EstimatedMeasurementBase<T> initializeTwoWayTheoreticalEvaluation(final T measurement,
                                                                                 final int iteration, final int evaluation,
                                                                                 final AbsoluteDate receptionDate,
-                                                                                final SpacecraftState state) {
+                                                                                final SpacecraftState state,
+                                                                                final boolean fillParticipants) {
         // Compute light time delays
         final Frame frame = state.getFrame();
         final PVCoordinatesProvider observerPVProvider = getObserver().getPVCoordinatesProvider();
@@ -119,8 +121,9 @@ public abstract class AbstractRangeRelatedMeasurement<T extends AbstractRangeRel
         final SpacecraftState transitState = state.shiftedBy(transitDate.durationFrom(state));
         final TimeStampedPVCoordinates emissionPV = observerPVProvider.getPVCoordinates(emissionDate, frame);
         return new EstimatedMeasurementBase<>(measurement, iteration, evaluation,
-                new SpacecraftState[] { transitState },
-                new TimeStampedPVCoordinates[] {emissionPV, transitState.getPVCoordinates(), receiverPV});
+                new SpacecraftState[] { transitState }, fillParticipants ?
+                new TimeStampedPVCoordinates[] {emissionPV, transitState.getPVCoordinates(), receiverPV} :
+                new TimeStampedPVCoordinates[0]);
     }
 
     /**
@@ -130,12 +133,14 @@ public abstract class AbstractRangeRelatedMeasurement<T extends AbstractRangeRel
      * @param evaluation evaluation
      * @param receptionDate signal reception date
      * @param state estimated state
+     * @param fillParticipants flag to compute and store participants dynamical states at measurement date and along signal path if applicable
      * @return partially filled estimated measurement
      */
     protected EstimatedMeasurementBase<T> initializeOneWayTheoreticalEvaluation(final T measurement,
                                                                                 final int iteration, final int evaluation,
                                                                                 final AbsoluteDate receptionDate,
-                                                                                final SpacecraftState state) {
+                                                                                final SpacecraftState state,
+                                                                                final boolean fillParticipants) {
         // compute light time delay
         final Frame frame = state.getFrame();
         final PVCoordinatesProvider observablePVProvider = AbstractParticipant.extractPVCoordinatesProvider(state, state.getPVCoordinates());
@@ -150,8 +155,9 @@ public abstract class AbstractRangeRelatedMeasurement<T extends AbstractRangeRel
         final AbsoluteDate emissionDate = receptionDate.shiftedBy(-delay);
         final SpacecraftState emissionState = state.shiftedBy(emissionDate.durationFrom(state));
         return new EstimatedMeasurementBase<>(measurement, iteration, evaluation,
-                new SpacecraftState[] { emissionState },
-                new TimeStampedPVCoordinates[] { emissionState.getPVCoordinates(), observerPVAtReception });
+                new SpacecraftState[] { emissionState }, fillParticipants ?
+                new TimeStampedPVCoordinates[] { emissionState.getPVCoordinates(), observerPVAtReception } :
+                new TimeStampedPVCoordinates[0]);
     }
 
     /** {@inheritDoc} */
@@ -216,8 +222,8 @@ public abstract class AbstractRangeRelatedMeasurement<T extends AbstractRangeRel
      * @return reception date
      */
     protected FieldAbsoluteDate<Gradient> getCorrectedReceptionDateField(final int nbParams,
-                                                                         final Map<String, Integer> paramIndices) {
-        final Gradient offset = getObserver().getFieldOffsetValue(nbParams, getDate(), paramIndices);
+                                                                       final Map<String, Integer> paramIndices) {
+        final Gradient offset = getObserver().getFieldOffsetValue(nbParams, paramIndices, getDate());
         final FieldAbsoluteDate<Gradient> fieldDate = new FieldAbsoluteDate<>(GradientField.getField(nbParams), getDate());
         return fieldDate.shiftedBy(offset.negate());
     }
@@ -238,11 +244,9 @@ public abstract class AbstractRangeRelatedMeasurement<T extends AbstractRangeRel
 
         // Set first order derivatives with respect to parameters
         for (final ParameterDriver driver : getParametersDrivers()) {
-            for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                final Integer index = paramIndices.get(span.getData());
-                if (index != null) {
-                    estimated.setParameterDerivatives(driver, span.getStart(), derivatives[index]);
-                }
+            final Integer index = paramIndices.get(driver.getName());
+            if (index != null) {
+                estimated.setParameterDerivatives(driver, derivatives[index]);
             }
         }
     }

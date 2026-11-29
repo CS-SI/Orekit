@@ -34,7 +34,7 @@ import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.FieldEquinoctialOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
@@ -52,8 +52,8 @@ import org.orekit.time.DateComponents;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 import java.io.IOException;
 import java.text.ParseException;
@@ -76,7 +76,7 @@ public class FieldDSSTThirdBodyTest {
         final T zero = field.getZero();
 
         final Frame earthFrame = FramesFactory.getEME2000();
-        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2003, 07, 01, 0, 0, 00.000, TimeScalesFactory.getUTC());
+        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, 2003, 7, 1, 0, 0, 00.000, TimeScalesFactory.getUTC());
 
         final double mu = 3.986004415E14;
         // a    = 42163393.0 m
@@ -104,7 +104,7 @@ public class FieldDSSTThirdBodyTest {
         final FieldAuxiliaryElements<T> auxiliaryElements = new FieldAuxiliaryElements<>(state.getOrbit(), 1);
 
         // Force model parameters
-        final T[] parameters = moon.getParameters(field, state.getDate());
+        final T[] parameters = moon.getParameters(field);
         // Initialize force model
         moon.initializeShortPeriodTerms(auxiliaryElements,
                         PropagationType.MEAN, parameters);
@@ -113,9 +113,7 @@ public class FieldDSSTThirdBodyTest {
         Arrays.fill(elements, zero);
 
         final T[] daidt = moon.getMeanElementRate(state, auxiliaryElements, parameters);
-        for (int i = 0; i < daidt.length; i++) {
-            elements[i] = daidt[i];
-        }
+        System.arraycopy(daidt, 0, elements, 0, daidt.length);
 
         Assertions.assertEquals(0.0,                    elements[0].getReal(), eps);
         Assertions.assertEquals(4.3466223890867583E-10, elements[1].getReal(), eps);
@@ -150,8 +148,8 @@ public class FieldDSSTThirdBodyTest {
 
         for (final DSSTForceModel force : forces) {
             force.registerAttitudeProvider(null);
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters(field, meanState.getDate())));
-            force.updateShortPeriodTerms(force.getParametersAllValues(field), meanState);
+            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, force.getParameters(field)));
+            force.updateShortPeriodTerms(force.getParameters(field), meanState);
         }
 
         T[] y = MathArrays.buildArray(field, 6);
@@ -177,7 +175,7 @@ public class FieldDSSTThirdBodyTest {
     public void testShortPeriodTermsStateDerivatives() {
 
         // Initial spacecraft state
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 05, 21), new TimeComponents(1, 0, 0.),
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 5, 21), new TimeComponents(1, 0, 0.),
                                                        TimeScalesFactory.getUTC());
 
         final Orbit orbit = new EquinoctialOrbit(42164000,
@@ -190,7 +188,7 @@ public class FieldDSSTThirdBodyTest {
                                                  initDate,
                                                  3.986004415E14);
 
-        final OrbitType orbitType = OrbitType.EQUINOCTIAL;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
 
         final SpacecraftState meanState = new SpacecraftState(orbit);
 
@@ -218,9 +216,9 @@ public class FieldDSSTThirdBodyTest {
             final Gradient zero = dsState.getOrbit().getA().getField().getZero();
             Arrays.fill(shortPeriod, zero);
 
-            final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms = new ArrayList<>();
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
-                                    converter.getParametersAtStateDate(dsState, force)));
+            final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms =
+                new ArrayList<>(force.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
+                                                                 converter.getParametersAtStateDate(dsState, force)));
             force.updateShortPeriodTerms(converter.getParameters(dsState, force), dsState);
             
             for (final FieldShortPeriodTerms<Gradient> spt : shortPeriodTerms) {
@@ -250,34 +248,34 @@ public class FieldDSSTThirdBodyTest {
         // Compute reference state Jacobian using finite differences
         double[][] shortPeriodJacobianRef = new double[6][6];
         double dP = 0.001;
-        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitType)[0];
+        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitParamsType)[0];
         for (int i = 0; i < 6; i++) {
 
-            SpacecraftState stateM4 = shiftState(meanState, orbitType, -4 * steps[i], i);
+            SpacecraftState stateM4 = shiftState(meanState, orbitParamsType, -4 * steps[i], i);
             double[]  shortPeriodM4 = computeShortPeriodTerms(stateM4, forces);
 
-            SpacecraftState stateM3 = shiftState(meanState, orbitType, -3 * steps[i], i);
+            SpacecraftState stateM3 = shiftState(meanState, orbitParamsType, -3 * steps[i], i);
             double[]  shortPeriodM3 = computeShortPeriodTerms(stateM3, forces);
 
-            SpacecraftState stateM2 = shiftState(meanState, orbitType, -2 * steps[i], i);
+            SpacecraftState stateM2 = shiftState(meanState, orbitParamsType, -2 * steps[i], i);
             double[]  shortPeriodM2 = computeShortPeriodTerms(stateM2, forces);
 
-            SpacecraftState stateM1 = shiftState(meanState, orbitType, -1 * steps[i], i);
+            SpacecraftState stateM1 = shiftState(meanState, orbitParamsType, -1 * steps[i], i);
             double[]  shortPeriodM1 = computeShortPeriodTerms(stateM1, forces);
 
-            SpacecraftState stateP1 = shiftState(meanState, orbitType, 1 * steps[i], i);
+            SpacecraftState stateP1 = shiftState(meanState, orbitParamsType, 1 * steps[i], i);
             double[]  shortPeriodP1 = computeShortPeriodTerms(stateP1, forces);
 
-            SpacecraftState stateP2 = shiftState(meanState, orbitType, 2 * steps[i], i);
+            SpacecraftState stateP2 = shiftState(meanState, orbitParamsType, 2 * steps[i], i);
             double[]  shortPeriodP2 = computeShortPeriodTerms(stateP2, forces);
 
-            SpacecraftState stateP3 = shiftState(meanState, orbitType, 3 * steps[i], i);
+            SpacecraftState stateP3 = shiftState(meanState, orbitParamsType, 3 * steps[i], i);
             double[]  shortPeriodP3 = computeShortPeriodTerms(stateP3, forces);
 
-            SpacecraftState stateP4 = shiftState(meanState, orbitType, 4 * steps[i], i);
+            SpacecraftState stateP4 = shiftState(meanState, orbitParamsType, 4 * steps[i], i);
             double[]  shortPeriodP4 = computeShortPeriodTerms(stateP4, forces);
 
-            fillJacobianColumn(shortPeriodJacobianRef, i, orbitType, steps[i],
+            fillJacobianColumn(shortPeriodJacobianRef, i, orbitParamsType, steps[i],
                                shortPeriodM4, shortPeriodM3, shortPeriodM2, shortPeriodM1,
                                shortPeriodP1, shortPeriodP2, shortPeriodP3, shortPeriodP4);
 
@@ -297,7 +295,7 @@ public class FieldDSSTThirdBodyTest {
     public void testShortPeriodTermsMuParametersDerivatives() {
 
         // Initial spacecraft state
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 05, 21), new TimeComponents(1, 0, 0.),
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 5, 21), new TimeComponents(1, 0, 0.),
                                                        TimeScalesFactory.getUTC());
 
         final Orbit orbit = new EquinoctialOrbit(42164000,
@@ -310,7 +308,7 @@ public class FieldDSSTThirdBodyTest {
                                                  initDate,
                                                  3.986004415E14);
 
-        final OrbitType orbitType = OrbitType.EQUINOCTIAL;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
 
         final SpacecraftState meanState = new SpacecraftState(orbit);
 
@@ -344,9 +342,9 @@ public class FieldDSSTThirdBodyTest {
             final Gradient zero = dsState.getDate().getField().getZero();
 
             // Compute Jacobian using directly the method
-            final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms = new ArrayList<>();
-            shortPeriodTerms.addAll(forceModel.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
-                                    converter.getParametersAtStateDate(dsState, forceModel)));
+            final List<FieldShortPeriodTerms<Gradient>> shortPeriodTerms =
+                new ArrayList<>(forceModel.initializeShortPeriodTerms(fieldAuxiliaryElements, PropagationType.OSCULATING,
+                                                                      converter.getParametersAtStateDate(dsState, forceModel)));
             forceModel.updateShortPeriodTerms(converter.getParameters(dsState, forceModel), dsState);
             final Gradient[] shortPeriod = new Gradient[6];
             Arrays.fill(shortPeriod, zero);
@@ -419,10 +417,10 @@ public class FieldDSSTThirdBodyTest {
         parameters[0] = selected.getValue();
         final double[] shortPeriodP3 = computeShortPeriodTerms(meanState, forces);
       
-        selected.setValue(p0 + 4 * h, null);
+        selected.setValue(p0 + 4 * h);
         final double[] shortPeriodP4 = computeShortPeriodTerms(meanState, forces);
 
-        fillJacobianColumn(shortPeriodJacobianRef, 0, orbitType, h,
+        fillJacobianColumn(shortPeriodJacobianRef, 0, orbitParamsType, h,
                            shortPeriodM4, shortPeriodM3, shortPeriodM2, shortPeriodM1,
                            shortPeriodP1, shortPeriodP2, shortPeriodP3, shortPeriodP4);
 
@@ -438,7 +436,7 @@ public class FieldDSSTThirdBodyTest {
 
         final T zero = field.getZero();
         // No shadow at this date
-        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, new DateComponents(2003, 05, 21), new TimeComponents(1, 0, 0.),
+        final FieldAbsoluteDate<T> initDate = new FieldAbsoluteDate<>(field, new DateComponents(2003, 5, 21), new TimeComponents(1, 0, 0.),
                                                                       TimeScalesFactory.getUTC());
         final FieldOrbit<T> orbit = new FieldEquinoctialOrbit<>(zero.add(42164000),
                                                                 zero.add(10e-3),
@@ -460,8 +458,8 @@ public class FieldDSSTThirdBodyTest {
 
         List<ShortPeriodTerms> shortPeriodTerms = new ArrayList<>();
         for (final DSSTForceModel force : forces) {
-            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(auxiliaryElements, PropagationType.OSCULATING, force.getParameters(state.getDate())));
-            force.updateShortPeriodTerms(force.getParametersAllValues(), state);
+            shortPeriodTerms.addAll(force.initializeShortPeriodTerms(auxiliaryElements, PropagationType.OSCULATING, force.getParameters()));
+            force.updateShortPeriodTerms(force.getParameters(), state);
         }
 
         double[] shortPeriod = new double[6];
@@ -477,7 +475,7 @@ public class FieldDSSTThirdBodyTest {
     }
 
     private void fillJacobianColumn(double[][] jacobian, int column,
-                                    OrbitType orbitType, double h,
+                                    OrbitParamsType orbitParamsType, double h,
                                     double[] M4h, double[] M3h,
                                     double[] M2h, double[] M1h,
                                     double[] P1h, double[] P2h,
@@ -490,28 +488,28 @@ public class FieldDSSTThirdBodyTest {
         }
     }
 
-    private SpacecraftState shiftState(SpacecraftState state, OrbitType orbitType,
+    private SpacecraftState shiftState(SpacecraftState state, OrbitParamsType orbitParamsType,
                                        double delta, int column) {
 
-        double[][] array = stateToArray(state, orbitType);
+        double[][] array = stateToArray(state, orbitParamsType);
         array[0][column] += delta;
 
-        return arrayToState(array, orbitType, state.getFrame(), state.getDate(),
+        return arrayToState(array, orbitParamsType, state.getFrame(), state.getDate(),
                             state.getOrbit().getMu(), state.getAttitude());
 
     }
 
-    private double[][] stateToArray(SpacecraftState state, OrbitType orbitType) {
+    private double[][] stateToArray(SpacecraftState state, OrbitParamsType orbitParamsType) {
           double[][] array = new double[2][6];
 
-          orbitType.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, array[0], array[1]);
+          orbitParamsType.mapOrbitToArray(state.getOrbit(), PositionAngleType.MEAN, array[0], array[1]);
           return array;
       }
 
-    private SpacecraftState arrayToState(double[][] array, OrbitType orbitType,
+    private SpacecraftState arrayToState(double[][] array, OrbitParamsType orbitParamsType,
                                            Frame frame, AbsoluteDate date, double mu,
                                            Attitude attitude) {
-          EquinoctialOrbit orbit = (EquinoctialOrbit) orbitType.mapArrayToOrbit(array[0], array[1], PositionAngleType.MEAN, date, mu, frame);
+          EquinoctialOrbit orbit = (EquinoctialOrbit) orbitParamsType.mapArrayToOrbit(array[0], array[1], PositionAngleType.MEAN, date, mu, frame);
           return new SpacecraftState(orbit, attitude);
     }
 

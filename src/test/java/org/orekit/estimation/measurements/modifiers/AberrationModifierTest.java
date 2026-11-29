@@ -39,8 +39,8 @@ import org.orekit.data.DataContext;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.estimation.measurements.AngularRaDec;
+import org.orekit.estimation.measurements.EarthBasedStation;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
-import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
@@ -55,12 +55,12 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
 public class AberrationModifierTest {
 
-    static GroundStation groundStation;
+    static EarthBasedStation groundStation;
 
     @BeforeAll
     static void setup() {
@@ -75,7 +75,7 @@ public class AberrationModifierTest {
                 51.8);
         TopocentricFrame stationFrame = new TopocentricFrame(ReferenceEllipsoid.getWgs84(fixedFrame),
                 stationLocation, "station");
-        groundStation = new GroundStation(stationFrame);
+        groundStation = new EarthBasedStation(stationFrame);
 
         // Select parameters and set reference date
         List<ParameterDriver> parameterDrivers = new ArrayList<>();
@@ -203,7 +203,7 @@ public class AberrationModifierTest {
         for (ParameterDriver driver : parameterDrivers) {
             driver.setReferenceDate(epoch);
             driver.setSelected(true);
-            indices.put(driver.getNameSpan(epoch), nbParams++);
+            indices.put(driver.getName(), nbParams++);
         }
 
         // Station field coordinates
@@ -226,10 +226,10 @@ public class AberrationModifierTest {
 
         // Test derivatives against finite differences
         for (ParameterDriver driver : parameterDrivers) {
-            double raGradient = properDS[0].getGradient()[indices.get(driver.getNameSpan(epoch))];
+            double raGradient = properDS[0].getGradient()[indices.get(driver.getName())];
             checkNaturalToProperDerivative(0, raGradient, raDecDS, observerPVCoords, driver, measurementFrame);
 
-            double decGradient = properDS[1].getGradient()[indices.get(driver.getNameSpan(epoch))];
+            double decGradient = properDS[1].getGradient()[indices.get(driver.getName())];
             checkNaturalToProperDerivative(1, decGradient, raDecDS, observerPVCoords, driver, measurementFrame);
         }
 
@@ -246,10 +246,10 @@ public class AberrationModifierTest {
 
         // Test derivatives against finite differences
         for (ParameterDriver driver : parameterDrivers) {
-            double raGradient = naturalDS[0].getGradient()[indices.get(driver.getNameSpan(epoch))];
+            double raGradient = naturalDS[0].getGradient()[indices.get(driver.getName())];
             checkProperToNaturalDerivative(0, raGradient, expectedDS, observerPVCoords, driver, measurementFrame);
 
-            double decGradient = naturalDS[1].getGradient()[indices.get(driver.getNameSpan(epoch))];
+            double decGradient = naturalDS[1].getGradient()[indices.get(driver.getName())];
             checkProperToNaturalDerivative(1, decGradient, expectedDS, observerPVCoords, driver,
                     measurementFrame);
         }
@@ -272,6 +272,9 @@ public class AberrationModifierTest {
 
         // RA/Dec no modifier
         AngularRaDec raDec = defaultRaDec(FramesFactory.getGCRF(), epoch);
+        for (final ParameterDriver driver : raDec.getParametersDrivers()) {
+            driver.setReferenceDate(epoch);
+        }
 
         // Estimated (no modifier)
         double[] estimatedRaDec = raDec

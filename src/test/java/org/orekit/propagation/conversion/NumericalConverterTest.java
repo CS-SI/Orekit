@@ -16,6 +16,10 @@
  */
 package org.orekit.propagation.conversion;
 
+import java.io.IOException;
+import java.text.ParseException;
+import java.util.List;
+
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
 import org.hipparchus.util.FastMath;
@@ -29,7 +33,7 @@ import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.NewtonianAttraction;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
@@ -38,7 +42,7 @@ import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.models.earth.atmosphere.SimpleExponentialAtmosphere;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.ToleranceProvider;
@@ -50,15 +54,10 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-
-import java.io.IOException;
-import java.text.ParseException;
-import java.util.List;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class NumericalConverterTest {
 
-    private double mu;
     private double minStep;
     private double maxStep;
     private double dP;
@@ -76,9 +75,9 @@ public class NumericalConverterTest {
         final ODEIntegratorBuilder dp54Builder = new DormandPrince54IntegratorBuilder(minStep, maxStep, dP);
         // Propagator builder
         final NumericalPropagatorBuilder builder =
-                        new NumericalPropagatorBuilder(OrbitType.CIRCULAR.convertType(orbit),
-                                                       dp54Builder,
-                                                       PositionAngleType.TRUE, 1.0);
+                        new NumericalPropagatorBuilder(OrbitParamsType.CIRCULAR.convertType(orbit).
+                                                       factory(PositionAngleType.TRUE, 1.0),
+                                                       dp54Builder);
         builder.addForceModel(gravity);
         // Verify that there is no Newtonian attraction force model
         Assertions.assertFalse(hasNewtonianAttraction(builder.getAllForceModels()));
@@ -94,9 +93,9 @@ public class NumericalConverterTest {
     @Test
     public void testOnlyCartesianAllowed() {
         NumericalPropagatorBuilder builder =
-                        new NumericalPropagatorBuilder(OrbitType.CIRCULAR.convertType(orbit),
-                                                       new LutherIntegratorBuilder(100.0),
-                                                       PositionAngleType.TRUE, 1.0);
+                        new NumericalPropagatorBuilder(OrbitParamsType.CIRCULAR.convertType(orbit).
+                                                       factory(PositionAngleType.TRUE, 1.0),
+                                                       new LutherIntegratorBuilder(100.0));
         builder.addForceModel(drag);
         builder.addForceModel(gravity);
         try {
@@ -104,19 +103,19 @@ public class NumericalConverterTest {
             Assertions.fail("an exception should have been thrown");
         } catch (OrekitException oe) {
             Assertions.assertEquals(OrekitMessages.ORBIT_TYPE_NOT_ALLOWED, oe.getSpecifier());
-            Assertions.assertEquals(OrbitType.CIRCULAR, oe.getParts()[0]);
-            Assertions.assertEquals(OrbitType.CARTESIAN, oe.getParts()[1]);
+            Assertions.assertEquals(OrbitParamsType.CIRCULAR, oe.getParts()[0]);
+            Assertions.assertEquals(OrbitParamsType.CARTESIAN, oe.getParts()[1]);
         }
     }
 
     @Test
     public void testConversionWithoutParameters() throws IOException, ParseException {
-        checkFit(orbit, 6000, 300, 1.0e-3, 0.855);
+        checkFit(orbit, 6000, 300, 1.0e-3, 0.874);
     }
 
     @Test
     public void testConversionWithFreeParameter() throws IOException, ParseException {
-        checkFit(orbit, 6000, 300, 1.0e-3, 0.826,
+        checkFit(orbit, 6000, 300, 1.0e-3, 0.845,
                  DragSensitive.DRAG_COEFFICIENT, NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT);
     }
 
@@ -215,9 +214,9 @@ public class NumericalConverterTest {
         final ODEIntegratorBuilder dp54Builder = new DormandPrince54IntegratorBuilder(minStep, maxStep, dP);
         // Propagator builder
         final NumericalPropagatorBuilder builder =
-                        new NumericalPropagatorBuilder(OrbitType.CIRCULAR.convertType(orbit),
-                                                       dp54Builder,
-                                                       PositionAngleType.TRUE, 1.0);
+                        new NumericalPropagatorBuilder(OrbitParamsType.CIRCULAR.convertType(orbit).
+                                                       factory(PositionAngleType.TRUE, 1.0),
+                                                       dp54Builder);
         builder.addForceModel(drag);
         builder.addForceModel(gravity);
 
@@ -259,7 +258,7 @@ public class NumericalConverterTest {
             builder.buildPropagator();
             Assertions.fail("an exception should have been thrown");
         } catch (OrekitException oe) {
-            Assertions.assertEquals(oe.getSpecifier(), OrekitMessages.ADDITIONAL_STATE_NAME_ALREADY_IN_USE);
+            Assertions.assertEquals(OrekitMessages.ADDITIONAL_STATE_NAME_ALREADY_IN_USE, oe.getSpecifier());
         }
     }
 
@@ -269,14 +268,14 @@ public class NumericalConverterTest {
         final ODEIntegratorBuilder dp54Builder = new DormandPrince54IntegratorBuilder(minStep, maxStep, dP);
         // Propagator builder
         final NumericalPropagatorBuilder builder =
-                        new NumericalPropagatorBuilder(OrbitType.CIRCULAR.convertType(orbit),
-                                                       dp54Builder,
-                                                       PositionAngleType.TRUE, 1.0);
-        for (ParameterDriver driver : builder.getOrbitalParametersDrivers().getDrivers()) {
+                        new NumericalPropagatorBuilder(OrbitParamsType.CIRCULAR.convertType(orbit).
+                                                       factory(PositionAngleType.TRUE, 1.0),
+                                                       dp54Builder);
+        for (ParameterDriver driver : builder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers()) {
             Assertions.assertTrue(driver.isSelected());
         }
         builder.deselectDynamicParameters();
-        for (ParameterDriver driver : builder.getOrbitalParametersDrivers().getDrivers()) {
+        for (ParameterDriver driver : builder.getOrbitalStateFactory().getOrbitalParametersDrivers().getDrivers()) {
             Assertions.assertFalse(driver.isSelected());
         }
     }
@@ -288,9 +287,9 @@ public class NumericalConverterTest {
         throws IOException, ParseException {
 
         NumericalPropagatorBuilder builder =
-                        new NumericalPropagatorBuilder(OrbitType.CARTESIAN.convertType(orbit),
-                                                       new DormandPrince853IntegratorBuilder(minStep, maxStep, dP),
-                                                       PositionAngleType.TRUE, dP);
+                        new NumericalPropagatorBuilder(OrbitParamsType.CARTESIAN.convertType(orbit).
+                                                       factory(PositionAngleType.TRUE, dP),
+                                                       new DormandPrince853IntegratorBuilder(minStep, maxStep, dP));
 
         ForceModel guessedDrag = drag;
         ForceModel guessedGravity = gravity;
@@ -299,7 +298,7 @@ public class NumericalConverterTest {
                 // we want to adjust drag coefficient, we need to start from a wrong value
                 ParameterDriver driver = drag.getParameterDriver(param);
                 double coeff = driver.getReferenceValue() - driver.getScale();
-                guessedDrag = new DragForce(atmosphere, new IsotropicDrag(crossSection, coeff));
+                guessedDrag = new DragForce(atmosphere, new IsotropicDragBuilder(crossSection).addDragCoeff(coeff).build());
             } else if (NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT.equals(param)) {
                 // we want to adjust mu, we need to start from  a wrong value
                 guessedGravity = new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true),
@@ -359,10 +358,9 @@ public class NumericalConverterTest {
 
     protected void checkFit(final ODEIntegratorBuilder foiBuilder) {
 
-        NumericalPropagatorBuilder builder = new NumericalPropagatorBuilder(OrbitType.CARTESIAN.convertType(orbit),
-                                                                            foiBuilder,
-                                                                            PositionAngleType.TRUE,
-                                                                            1.0);
+        NumericalPropagatorBuilder builder = new NumericalPropagatorBuilder(OrbitParamsType.CARTESIAN.convertType(orbit).
+                                                                            factory(PositionAngleType.TRUE, 1.0),
+                                                                            foiBuilder);
 
         builder.addForceModel(drag);
         builder.addForceModel(gravity);
@@ -405,7 +403,7 @@ public class NumericalConverterTest {
         Utils.setDataRoot("regular-data:potential/shm-format");
         gravity = new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true),
                                                         GravityFieldFactory.getNormalizedProvider(2, 0));
-        mu = gravity.getParameterDriver(NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT).getValue();
+        final double mu = gravity.getParameterDriver(NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT).getValue();
         minStep = 1.0;
         maxStep = 600.0;
         dP = 10.0;
@@ -418,10 +416,10 @@ public class NumericalConverterTest {
         orbit = new EquinoctialOrbit(new PVCoordinates(position,  velocity),
                                      FramesFactory.getEME2000(), initDate, mu);
 
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(orbit, OrbitType.CARTESIAN);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(orbit, OrbitParamsType.CARTESIAN);
         propagator = new NumericalPropagator(new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]));
         propagator.setInitialState(new SpacecraftState(orbit));
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
 
         final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
@@ -431,7 +429,8 @@ public class NumericalConverterTest {
         atmosphere = new SimpleExponentialAtmosphere(earth, 0.0004, 42000.0, 7500.0);
         final double dragCoef = 2.0;
         crossSection = 10.0;
-        drag = new DragForce(atmosphere, new IsotropicDrag(crossSection, dragCoef));
+        drag = new DragForce(atmosphere,
+                             new IsotropicDragBuilder(crossSection).addDragCoeff(dragCoef).build());
 
         propagator.addForceModel(gravity);
         propagator.addForceModel(drag);

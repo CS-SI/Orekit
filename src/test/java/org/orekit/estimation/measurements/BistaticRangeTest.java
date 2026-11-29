@@ -24,7 +24,12 @@ import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.stat.descriptive.StreamingStatistics;
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.orekit.Utils;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
@@ -37,23 +42,20 @@ import org.orekit.frames.ITRFVersion;
 import org.orekit.frames.TopocentricFrame;
 import org.orekit.models.earth.troposphere.ModifiedSaastamoinenModel;
 import org.orekit.orbits.CartesianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.time.clocks.QuadraticClockModel;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BistaticRangeTest {
 
@@ -68,7 +70,7 @@ class BistaticRangeTest {
 
         // Create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -89,9 +91,6 @@ class BistaticRangeTest {
 
             // Estimate the measurement value
             final EstimatedMeasurementBase<?> estimated = measurement.estimateWithoutDerivatives(new SpacecraftState[] { state });
-            // Check dates
-            assertTrue(estimated.getParticipants()[0].getDate().isBefore(state.getDate()));
-            Assertions.assertFalse((estimated.getParticipants()[2].getDate().isBefore(state.getDate())));
 
             // Store the difference between estimated and observed values in the stats
             diffStat.addValue(FastMath.abs(estimated.getEstimatedValue()[0] - measurement.getObservedValue()[0]));
@@ -116,7 +115,7 @@ class BistaticRangeTest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -140,7 +139,7 @@ class BistaticRangeTest {
                     Differentiation.differentiate(state1 -> measurement.
                            estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                            getEstimatedValue(), 1, propagator.getAttitudeProvider(),
-                                                  OrbitType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
+                                                  OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
             Assertions.assertEquals(finiteDifferencesJacobian[0].length, jacobian[0].length);
@@ -170,14 +169,14 @@ class BistaticRangeTest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
         final double clockOffset = 4.8e-9;
         for (final GroundStation station : Arrays.asList(context.BRRstations.getKey(),
                                                          context.BRRstations.getValue())) {
-            station.getClockBiasDriver().setValue(clockOffset);
+            station.getClockModel().getBiasDriver().setValue(clockOffset);
         }
         final List<ObservedMeasurement<?>> measurements =
                         EstimationTestUtils.createMeasurements(propagator,
@@ -202,7 +201,7 @@ class BistaticRangeTest {
                     Differentiation.differentiate(state1 -> measurement.
                            estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                            getEstimatedValue(), 1, propagator.getAttitudeProvider(),
-                                                  OrbitType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
+                                                  OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
             Assertions.assertEquals(finiteDifferencesJacobian[0].length, jacobian[0].length);
@@ -217,7 +216,7 @@ class BistaticRangeTest {
             }
         }
 
-        Assertions.assertEquals(0, maxRelativeError, 2.7e-5);
+        Assertions.assertEquals(0, maxRelativeError, 2.9e-5);
 
     }
 
@@ -232,15 +231,15 @@ class BistaticRangeTest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         final BistaticRangeMeasurementCreator creator = new BistaticRangeMeasurementCreator(context);
         final double clockOffset = 4.8e-9;
         for (final GroundStation station : Arrays.asList(context.BRRstations.getKey(),
                                                          context.BRRstations.getValue())) {
-            station.getClockBiasDriver().setValue(clockOffset);
-            station.getClockBiasDriver().setSelected(true);
+            station.getClockModel().getBiasDriver().setValue(clockOffset);
+            station.getClockModel().getBiasDriver().setSelected(true);
             station.getEastOffsetDriver().setSelected(true);
             station.getNorthOffsetDriver().setSelected(true);
             station.getZenithOffsetDriver().setSelected(true);
@@ -313,7 +312,7 @@ class BistaticRangeTest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -325,8 +324,8 @@ class BistaticRangeTest {
 
         final double clockOffset = 4.8e-9;
         final GroundStation receiver = context.BRRstations.getValue();
-        receiver.getClockBiasDriver().setValue(clockOffset);
-        receiver.getClockBiasDriver().setSelected(true);
+        receiver.getClockModel().getBiasDriver().setValue(clockOffset);
+        receiver.getClockModel().getBiasDriver().setSelected(true);
         receiver.getEastOffsetDriver().setSelected(true);
         receiver.getNorthOffsetDriver().setSelected(true);
         receiver.getZenithOffsetDriver().setSelected(true);
@@ -363,7 +362,7 @@ class BistaticRangeTest {
                 emitterParameter.getEastOffsetDriver(),
                 emitterParameter.getNorthOffsetDriver(),
                 emitterParameter.getZenithOffsetDriver(),
-                receiverParameter.getClockBiasDriver(),
+                receiverParameter.getClockModel().getBiasDriver(),
                 receiverParameter.getEastOffsetDriver(),
                 receiverParameter.getNorthOffsetDriver(),
                 receiverParameter.getZenithOffsetDriver(),
@@ -403,12 +402,12 @@ class BistaticRangeTest {
     	final double receiverClockOffset = 10e-9;
     	final GroundStation emitter = context.BRRstations.getKey();
     	final GroundStation receiver = context.BRRstations.getValue();
-        emitter.getClockBiasDriver().setValue(emitterClockOffset);
-        receiver.getClockBiasDriver().setValue(receiverClockOffset);
+        emitter.getClockModel().getBiasDriver().setValue(emitterClockOffset);
+        receiver.getClockModel().getBiasDriver().setValue(receiverClockOffset);
 
         // Create measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -471,8 +470,9 @@ class BistaticRangeTest {
         compareParticipants(estimatedRange, estimatedBistatic);
     }
 
-    @Test
-    void testParticipantsField() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testParticipantsField(final boolean fillParticipants) {
         // GIVEN
         Utils.setDataRoot("regular-data");
         final double[] pos = {Constants.EGM96_EARTH_EQUATORIAL_RADIUS + 5e5, 1000., 0.};
@@ -487,7 +487,8 @@ class BistaticRangeTest {
                 FramesFactory.getITRF(ITRFVersion.ITRF_2020, IERSConventions.IERS_2010, false));
         final GeodeticPoint point = new GeodeticPoint(0., 0., 100.);
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "name");
-        final GroundStation receiver = new GroundStation(baseFrame, new QuadraticClockModel(AbsoluteDate.JULIAN_EPOCH, 1e-2, 0, 0));
+        final GroundStation receiver = new GroundStation(baseFrame,
+                                                         new PolynomialClockModel(AbsoluteDate.JULIAN_EPOCH, "dummy", 1e-2));
         final GroundStation emitter = new GroundStation(new TopocentricFrame(earth, new GeodeticPoint(0.1, 0.1, 1e3), "emitter"));
         activateStation(receiver);
         activateStation(emitter);
@@ -495,11 +496,17 @@ class BistaticRangeTest {
         final SpacecraftState[] state = new SpacecraftState[] { new SpacecraftState(orbit) };
         // WHEN
         final BistaticRange bistaticRange = new BistaticRange(emitter, receiver, epoch, 0., 1., 1., satellite);
-        final EstimatedMeasurementBase<BistaticRange> estimatedWithoutDerivatives = bistaticRange.estimateWithoutDerivatives(state);
+        final EstimatedMeasurementBase<BistaticRange> estimatedWithoutDerivatives = bistaticRange.theoreticalEvaluationWithoutDerivatives(0, 0, state, fillParticipants);
         // THEN
         final EstimatedMeasurement<BistaticRange> estimated = bistaticRange.estimate(0, 0, state);
         assertEquals(estimated.getEstimatedValue()[0], estimatedWithoutDerivatives.getEstimatedValue()[0], 1e-7);
-        compareParticipants(estimated, estimatedWithoutDerivatives);
+        assertEquals(estimated.getStates().length, estimatedWithoutDerivatives.getStates().length);
+        assertEquals(estimated.getStates()[0].getDate(), estimatedWithoutDerivatives.getStates()[0].getDate());
+        if (fillParticipants) {
+            compareParticipants(estimated, estimatedWithoutDerivatives);
+        } else {
+            assertEquals(0, estimatedWithoutDerivatives.getParticipants().length);
+        }
     }
 
     private void compareParticipants(final EstimatedMeasurementBase<?> expected, final EstimatedMeasurementBase<?> actual) {

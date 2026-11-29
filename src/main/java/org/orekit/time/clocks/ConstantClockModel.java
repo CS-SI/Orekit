@@ -16,49 +16,75 @@
  */
 package org.orekit.time.clocks;
 
-import org.hipparchus.CalculusFieldElement;
-import org.orekit.time.AbsoluteDate;
-import org.orekit.time.FieldAbsoluteDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.function.DoubleFunction;
 
-/** Clock model for a clock with constant offset.
+import org.hipparchus.CalculusFieldElement;
+import org.hipparchus.analysis.differentiation.Gradient;
+import org.hipparchus.util.FastMath;
+import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeInterval;
+import org.orekit.utils.drivers.ParameterDriver;
+
+/**
+ * Clock model for a clock with constant offset.
+ *
  * @author Luc Maisonobe
  * @since 14.0
  */
 public class ConstantClockModel implements ClockModel {
 
     /** Constant offset. */
-    private final double offset;
+    private final ParameterDriver offset;
 
-    /** Simple constructor.
+    /**
+     * Simple constructor.
+     *
      * @param offset constant offset
      */
     public ConstantClockModel(final double offset) {
-        this.offset = offset;
+        this.offset = new ParameterDriver("a0", 0.0, FastMath.scalb(1.0, -10),
+                                          Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
+                                          TimeInterval.UNLIMITED);
+        this.offset.setValue(offset);
     }
 
     /** {@inheritDoc} */
     @Override
     public AbsoluteDate getValidityStart() {
-        return AbsoluteDate.PAST_INFINITY;
+        return offset.getValidity().getStartDate();
     }
 
     /** {@inheritDoc} */
     @Override
     public AbsoluteDate getValidityEnd() {
-        return AbsoluteDate.FUTURE_INFINITY;
+        return offset.getValidity().getEndDate();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public List<ParameterDriver> getParametersDrivers() {
+        return Collections.singletonList(offset);
     }
 
     /** {@inheritDoc} */
     @Override
     public ClockOffset getOffset(final AbsoluteDate date) {
-        return new ClockOffset(date, offset, 0, 0);
+        return new ClockOffset(date, offset.getValue(), 0, 0);
     }
 
     /** {@inheritDoc} */
     @Override
-    public <T extends CalculusFieldElement<T>> FieldClockOffset<T> getOffset(final FieldAbsoluteDate<T> date) {
-        final T zero = date.getField().getZero();
-        return new FieldClockOffset<>(date, zero.newInstance(offset), zero, zero);
+    public <T extends CalculusFieldElement<T>> ConstantFieldClockModel<T> toField(final DoubleFunction<T> converter) {
+        return new ConstantFieldClockModel<>(converter.apply(offset.getValue()));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ConstantFieldClockModel<Gradient> toGradient(final int freeParameters, final Map<String, Integer> indices) {
+        return toField(v -> Gradient.constant(freeParameters, v));
     }
 
 }

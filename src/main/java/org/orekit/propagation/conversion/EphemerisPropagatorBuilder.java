@@ -23,6 +23,7 @@ import org.orekit.estimation.leastsquares.BatchLSModel;
 import org.orekit.estimation.leastsquares.ModelObserver;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.orbits.Orbit;
+import org.orekit.orbits.OrbitalStateFactory;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.SpacecraftStateInterpolator;
@@ -30,7 +31,7 @@ import org.orekit.propagation.covariance.StateCovariance;
 import org.orekit.propagation.analytical.Ephemeris;
 import org.orekit.time.TimeInterpolator;
 import org.orekit.time.TimeStampedPair;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +43,8 @@ import java.util.List;
  * @author Vincent Cucchietti
  * @since 11.3
  */
-public class EphemerisPropagatorBuilder extends AbstractPropagatorBuilder<Ephemeris> {
+public class EphemerisPropagatorBuilder
+    extends AbstractPropagatorBuilder<Ephemeris, Orbit, OrbitalStateFactory<? extends Orbit>> {
 
     /** Default position scale (not used for ephemeris based estimation). */
     private static final double DEFAULT_SCALE = 10.0;
@@ -143,7 +145,8 @@ public class EphemerisPropagatorBuilder extends AbstractPropagatorBuilder<Epheme
                                       final List<StateCovariance> covariances,
                                       final TimeInterpolator<TimeStampedPair<Orbit, StateCovariance>> covarianceInterpolator,
                                       final AttitudeProvider attitudeProvider) {
-        super(states.getFirst().getOrbit(), PositionAngleType.TRUE, DEFAULT_SCALE, false, attitudeProvider);
+        super(states.getFirst().getOrbit().factory(PositionAngleType.TRUE, DEFAULT_SCALE),
+              false, attitudeProvider);
         deselectDynamicParameters();
 
         // Check input consistency the same way Ephemeris is checking consistency

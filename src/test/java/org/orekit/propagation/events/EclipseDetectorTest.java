@@ -16,6 +16,8 @@
  */
 package org.orekit.propagation.events;
 
+import java.util.List;
+
 import org.hipparchus.exception.MathRuntimeException;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.ode.LocalizedODEFormats;
@@ -37,7 +39,7 @@ import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.EventsLogger.LoggedEvent;
@@ -50,8 +52,6 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.util.List;
 
 class EclipseDetectorTest {
 
@@ -66,9 +66,9 @@ class EclipseDetectorTest {
 
     @Test
     void testPolar() {
-        final KeplerianOrbit original = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(initialState.getOrbit());
+        final KeplerianOrbit original = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(initialState.getOrbit());
         final KeplerianOrbit polar    = new KeplerianOrbit(original.getA(), original.getE(),
-                                                           0.5 * FastMath.PI, original.getPerigeeArgument(),
+                                                           0.5 * FastMath.PI, original.getPeriapsisArgument(),
                                                            original.getRightAscensionOfAscendingNode(),
                                                            original.getTrueAnomaly(), PositionAngleType.TRUE,
                                                            original.getFrame(), original.getDate(),

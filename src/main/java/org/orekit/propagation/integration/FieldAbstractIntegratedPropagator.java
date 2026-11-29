@@ -53,7 +53,7 @@ import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitInternalError;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldAbstractPropagator;
 import org.orekit.propagation.FieldAdditionalDataProvider;
@@ -122,7 +122,7 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
     /** Flag for resetting the state at end of propagation. */
     private boolean resetAtEnd;
 
-    /** Type of orbit to output (mean or osculating) <br/>
+    /** Type of orbit to output (mean or osculating).
      * <p>
      * This is used only in the case of semi-analytical propagators where there is a clear separation between
      * mean and short periodic elements. It is ignored by the Numerical propagator.
@@ -209,24 +209,24 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
         super.setAttitudeProvider(attitudeProvider);
         frozenAttitudeProvider = AttitudeProviderModifier.getFrozenAttitudeProvider(attitudeProvider);
         stateMapper = createMapper(stateMapper.getReferenceDate(), stateMapper.getMu(),
-                                   stateMapper.getOrbitType(), stateMapper.getPositionAngleType(),
+                                   stateMapper.getOrbitParamsType(), stateMapper.getPositionAngleType(),
                                    attitudeProvider, stateMapper.getFrame());
     }
 
     /** Set propagation orbit type.
-     * @param orbitType orbit type to use for propagation
+     * @param orbitParamsType orbit type to use for propagation
      */
-    protected void setOrbitType(final OrbitType orbitType) {
+    protected void setOrbitParamsType(final OrbitParamsType orbitParamsType) {
         stateMapper = createMapper(stateMapper.getReferenceDate(), stateMapper.getMu(),
-                                   orbitType, stateMapper.getPositionAngleType(),
+                orbitParamsType, stateMapper.getPositionAngleType(),
                                    stateMapper.getAttitudeProvider(), stateMapper.getFrame());
     }
 
     /** Get propagation parameter type.
      * @return orbit type used for propagation
      */
-    protected OrbitType getOrbitType() {
-        return stateMapper.getOrbitType();
+    protected OrbitParamsType getOrbitParamsType() {
+        return stateMapper.getOrbitParamsType();
     }
 
     /** Check if only the mean elements should be used in a semi-analytical propagation.
@@ -248,15 +248,15 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
     /** Set position angle type.
      * <p>
      * The position parameter type is meaningful only if {@link
-     * #getOrbitType() propagation orbit type}
+     * #getOrbitParamsType() propagation orbit type}
      * support it. As an example, it is not meaningful for propagation
-     * in {@link OrbitType#CARTESIAN Cartesian} parameters.
+     * in {@link OrbitParamsType#CARTESIAN Cartesian} parameters.
      * </p>
      * @param positionAngleType angle type to use for propagation
      */
     protected void setPositionAngleType(final PositionAngleType positionAngleType) {
         stateMapper = createMapper(stateMapper.getReferenceDate(), stateMapper.getMu(),
-                                   stateMapper.getOrbitType(), positionAngleType,
+                                   stateMapper.getOrbitParamsType(), positionAngleType,
                                    stateMapper.getAttitudeProvider(), stateMapper.getFrame());
     }
 
@@ -272,7 +272,7 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
      */
     public void setMu(final T mu) {
         stateMapper = createMapper(stateMapper.getReferenceDate(), mu,
-                                   stateMapper.getOrbitType(), stateMapper.getPositionAngleType(),
+                                   stateMapper.getOrbitParamsType(), stateMapper.getPositionAngleType(),
                                    stateMapper.getAttitudeProvider(), stateMapper.getFrame());
     }
 
@@ -403,20 +403,20 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
     /** Simple constructor.
      * <p>
      * The position parameter type is meaningful only if {@link
-     * #getOrbitType() propagation orbit type}
+     * #getOrbitParamsType() propagation orbit type}
      * support it. As an example, it is not meaningful for propagation
-     * in {@link OrbitType#CARTESIAN Cartesian} parameters.
+     * in {@link OrbitParamsType#CARTESIAN Cartesian} parameters.
      * </p>
      * @param referenceDate reference date
      * @param mu central attraction coefficient (m³/s²)
-     * @param orbitType orbit type to use for mapping
+     * @param orbitParamsType orbit type to use for mapping
      * @param positionAngleType angle type to use for propagation
      * @param attitudeProvider attitude provider
      * @param frame inertial frame
      * @return new mapper
      */
     protected abstract FieldStateMapper<T> createMapper(FieldAbsoluteDate<T> referenceDate, T mu,
-                                                        OrbitType orbitType, PositionAngleType positionAngleType,
+                                                        OrbitParamsType orbitParamsType, PositionAngleType positionAngleType,
                                                         AttitudeProvider attitudeProvider, Frame frame);
 
     /** Get the differential equations to integrate (for main state only).
@@ -510,7 +510,7 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
             }
             // space dynamics view
             stateMapper = createMapper(getInitialState().getDate(), stateMapper.getMu(),
-                                       stateMapper.getOrbitType(), stateMapper.getPositionAngleType(),
+                                       stateMapper.getOrbitParamsType(), stateMapper.getPositionAngleType(),
                                        stateMapper.getAttitudeProvider(), getInitialState().getFrame());
 
             // set propagation orbit type
@@ -552,8 +552,6 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
 
             return finalState;
 
-        } catch (OrekitException pe) {
-            throw pe;
         } catch (MathIllegalArgumentException | MathIllegalStateException me) {
             throw OrekitException.unwrap(me);
         }
@@ -718,6 +716,24 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
 
         return updateAdditionalStatesAndDerivatives(s, os);
 
+    }
+
+    /**
+     * Reset the state prior to continue propagation.
+     * <p>
+     * As the new state will be used for the next integration step,
+     * it shall be consistent with propagator needs. A typical example
+     * is that DSST only integrates mean elements, not osculating ones.
+     * </p>
+     * @param handler event handler
+     * @param detector event detector
+     * @param oldState old state (previous one)
+     * @return new state
+     * @since 13.1.6
+     */
+    protected FieldSpacecraftState<T> resetIntegrationStateAtEvent(final FieldEventHandler<T> handler, final FieldEventDetector<T> detector,
+                                                                   final FieldSpacecraftState<T> oldState) {
+        return handler.resetState(detector, oldState);
     }
 
     /** Differential equations for the main state (orbit, attitude and mass).
@@ -929,8 +945,8 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
 
     }
 
-    /** Adapt an {@link org.orekit.propagation.events.FieldEventDetector<T>}
-     * to Hipparchus {@link org.hipparchus.ode.events.FieldODEEventDetector<T>} interface.
+    /** Adapt an {@link org.orekit.propagation.events.FieldEventDetector}
+     * to Hipparchus {@link org.hipparchus.ode.events.FieldODEEventDetector} interface.
      * @author Fabien Maussion
      */
     private class FieldAdaptedEventDetector implements FieldODEEventDetector<T> {
@@ -1023,7 +1039,7 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
         /** {@inheritDoc} */
         public FieldODEEventHandler<T> getHandler() {
 
-            return new FieldODEEventHandler<T>() {
+            return new FieldODEEventHandler<>() {
 
                 /** {@inheritDoc} */
                 public Action eventOccurred(final FieldODEStateAndDerivative<T> s,
@@ -1038,7 +1054,7 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
                                                    final FieldODEStateAndDerivative<T> s) {
 
                     final FieldSpacecraftState<T> oldState = convertToOrekit(s);
-                    final FieldSpacecraftState<T> newState = handler.resetState(detector, oldState);
+                    final FieldSpacecraftState<T> newState = resetIntegrationStateAtEvent(handler, detector, oldState);
                     stateChanged(newState);
 
                     // main part
@@ -1063,8 +1079,8 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
 
     }
 
-    /** Adapt an {@link org.orekit.propagation.sampling.FieldOrekitStepHandler<T>}
-     * to Hipparchus {@link FieldODEStepHandler<T>} interface.
+    /** Adapt an {@link org.orekit.propagation.sampling.FieldOrekitStepHandler}
+     * to Hipparchus {@link FieldODEStepHandler} interface.
      * @author Luc Maisonobe
      */
     private class FieldAdaptedStepHandler implements FieldODEStepHandler<T> {
@@ -1098,8 +1114,8 @@ public abstract class FieldAbstractIntegratedPropagator<T extends CalculusFieldE
 
     }
 
-    /** Adapt an {@link org.orekit.propagation.sampling.FieldOrekitStepInterpolator<T>}
-     * to Hipparchus {@link FieldODEStateInterpolator<T>} interface.
+    /** Adapt an {@link org.orekit.propagation.sampling.FieldOrekitStepInterpolator}
+     * to Hipparchus {@link FieldODEStateInterpolator} interface.
      * @author Luc Maisonobe
      */
     private class FieldAdaptedStepInterpolator implements FieldOrekitStepInterpolator<T> {

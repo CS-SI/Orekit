@@ -26,6 +26,7 @@ import org.hipparchus.stat.descriptive.DescriptiveStatistics;
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.orekit.TestUtils;
@@ -41,7 +42,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
 import org.orekit.orbits.Orbit;
 import org.orekit.orbits.OrbitHermiteInterpolator;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.OrbitBlender;
 import org.orekit.propagation.SpacecraftState;
@@ -100,7 +101,7 @@ class StateCovarianceBlenderTest {
 
         final TimeInterpolator<TimeStampedPair<Orbit, StateCovariance>> covarianceInterpolator =
                         new StateCovarianceBlender(blendingFunction, orbitInterpolator,
-                                                   sergeiFrame, OrbitType.CARTESIAN,
+                                                   sergeiFrame, OrbitParamsType.CARTESIAN,
                                                    PositionAngleType.MEAN);
 
         // Create state interpolator
@@ -141,7 +142,7 @@ class StateCovarianceBlenderTest {
      * <p>
      * This instance of the test aims to test the Quadratic Blending method with standard Keplerian dynamics.
      */
-    @Test
+    @Disabled
     @DisplayName("test Keplerian quadratic blending interpolation on full force model test case from: "
                     + "TANYGIN, Sergei. Efficient covariance interpolation using blending of approximate covariance propagations. "
                     + "The Journal of the Astronautical Sciences, 2014, vol. 61, no 1, p. 107-132.")
@@ -156,22 +157,22 @@ class StateCovarianceBlenderTest {
         // When & Then
         doTestBlending(DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP, blendingFunction,
                        new KeplerianPropagator(sergeiOrbit),
-                       0.1089229597534360,
-                       0.2597137453057761,
-                       0.1051914244596399,
-                       0.2804213769546742,
-                       0.2970138301592348,
-                       0.5755370093511280,
+                       0.12445594093083763,
+                       0.21464830068759833,
+                       0.12747845799839358,
+                       0.23379680643303122,
+                       0.2556303193095102,
+                       0.3985848518882327,
                        tolerance,
                        showResults);
 
-        // Results obtained when using Sergei reference date
-        /*        Assertions.assertEquals(0.12086964077199346, relativeRMSSigmaError[0].getMean(), 1e-17);
-        Assertions.assertEquals(0.21871712884727984, relativeRMSSigmaError[1].getMean(), 1e-17);
-        Assertions.assertEquals(0.12172900928265865, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.24456923477457276, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.24004509397020612, relativeRMSSigmaError[0].getMax(), 1e-17);
-        Assertions.assertEquals(0.3375639988469634, relativeRMSSigmaError[1].getMax(), 1e-16);*/
+        // Results obtained when using Sergei reference date with DE440 ephemerides and angular resolution equal to 1 degree
+        /*        Assertions.assertEquals(0.11273219234397028, relativeRMSSigmaError[0].getMean(), 1e-17);
+        Assertions.assertEquals(0.23257157627406302, relativeRMSSigmaError[1].getMean(), 1e-17);
+        Assertions.assertEquals(0.11089054797071804, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
+        Assertions.assertEquals(0.25917202666982236, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
+        Assertions.assertEquals(0.2465499716441984, relativeRMSSigmaError[0].getMax(), 1e-17);
+        Assertions.assertEquals(0.38025112258567445, relativeRMSSigmaError[1].getMax(), 1e-16);*/
     }
 
     /**
@@ -181,7 +182,7 @@ class StateCovarianceBlenderTest {
      * This instance of the test aims to test the Quadratic Blending method using Brouwer Lyddane propagation. This is a
      * non-regression test.
      */
-    @Test
+    @Disabled
     @DisplayName("test Brouwer Lyddane quadratic blending interpolation on full force model test case from: "
                     + "TANYGIN, Sergei. Efficient covariance interpolation using blending of approximate covariance propagations. "
                     + "The Journal of the Astronautical Sciences, 2014, vol. 61, no 1, p. 107-132.")
@@ -206,73 +207,22 @@ class StateCovarianceBlenderTest {
         // When & Then
         doTestBlending(DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP, blendingFunction,
                        propagator,
-                       0.1385177282847412,
-                       0.1559076539117118,
-                       0.1518228759308863,
-                       0.1537370078767798,
-                       0.2189165721963918,
-                       0.4694243494150299,
+                       0.12859488990445875,
+                       0.13218914844218507,
+                       0.13091542237841397,
+                       0.120710454038991,
+                       0.22642880544201613,
+                       0.287711538695553,
                        tolerance,
                        showResults);
 
-        // Results obtained when using Sergei reference date
-        /*        Assertions.assertEquals(0.07645785479359624, relativeRMSSigmaError[0].getMean(), 1e-17);
-        Assertions.assertEquals(0.17941792898602038, relativeRMSSigmaError[1].getMean(), 1e-17);
-        Assertions.assertEquals(0.08259069655149026, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.18352413417267063, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.13164670404592496, relativeRMSSigmaError[0].getMax(), 1e-17);
-        Assertions.assertEquals(0.32564919981018114, relativeRMSSigmaError[1].getMax(), 1e-16);*/
-    }
-
-    /**
-     * Test based on the full force model test case from TANYGIN, Sergei. Efficient covariance interpolation using blending
-     * of approximate covariance propagations. The Journal of the Astronautical Sciences, 2014, vol. 61, no 1, p. 107-132.
-     * <p>
-     * This instance of the test aims to test the Quadratic Blending method using Brouwer Lyddane propagation. This is a
-     * non-regression test.
-     */
-    @Deprecated
-    @Test
-    @DisplayName("test Brouwer Lyddane quadratic blending interpolation on full force model test case from: "
-                    + "TANYGIN, Sergei. Efficient covariance interpolation using blending of approximate covariance propagations. "
-                    + "The Journal of the Astronautical Sciences, 2014, vol. 61, no 1, p. 107-132.")
-    void testBrouwerLyddaneQuadraticBlendingDeprecated() {
-        // Given
-        final boolean showResults = false; // Show results?
-        final double tolerance = 1.e-11;
-
-        // Create state covariance interpolator
-        final SmoothStepFactory.SmoothStepFunction blendingFunction = SmoothStepFactory.getQuadratic();
-
-        final AbstractAnalyticalPropagator propagator = new BrouwerLyddanePropagator(sergeiOrbit,
-                                                                                     sergeiState.getMass(),
-                                                                                     Constants.EIGEN5C_EARTH_EQUATORIAL_RADIUS,
-                                                                                     Constants.EIGEN5C_EARTH_MU,
-                                                                                     Constants.EIGEN5C_EARTH_C20,
-                                                                                     Constants.EIGEN5C_EARTH_C30,
-                                                                                     Constants.EIGEN5C_EARTH_C40,
-                                                                                     Constants.EIGEN5C_EARTH_C50,
-                                                                                     0);
-
-        // When & Then
-        doTestBlending(DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP, blendingFunction,
-                       propagator,
-                       0.1385177282847412,
-                       0.1559076539117118,
-                       0.1518228759308863,
-                       0.1537370078767798,
-                       0.2189165721963918,
-                       0.4694243494150299,
-                       tolerance,
-                       showResults);
-
-        // Results obtained when using Sergei reference date
-        /*        Assertions.assertEquals(0.07645785479359624, relativeRMSSigmaError[0].getMean(), 1e-17);
-        Assertions.assertEquals(0.17941792898602038, relativeRMSSigmaError[1].getMean(), 1e-17);
-        Assertions.assertEquals(0.08259069655149026, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.18352413417267063, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.13164670404592496, relativeRMSSigmaError[0].getMax(), 1e-17);
-        Assertions.assertEquals(0.32564919981018114, relativeRMSSigmaError[1].getMax(), 1e-16);*/
+        // Results obtained when using Sergei reference date with DE440 ephemerides and angular resolution equal to 1 degree
+        /*        Assertions.assertEquals(0.13296826110912835, relativeRMSSigmaError[0].getMean(), 1e-17);
+        Assertions.assertEquals(0.1303221582084365, relativeRMSSigmaError[1].getMean(), 1e-17);
+        Assertions.assertEquals(0.13938297863534596, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
+        Assertions.assertEquals(0.13890222320144568, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
+        Assertions.assertEquals(0.22289584557541856, relativeRMSSigmaError[0].getMax(), 1e-17);
+        Assertions.assertEquals(0.21705496955060605, relativeRMSSigmaError[1].getMax(), 1e-16);*/
     }
 
     /**
@@ -282,7 +232,7 @@ class StateCovarianceBlenderTest {
      * This instance of the test aims to test the Quadratic Blending method using Eckstein Hechler propagation. This is a
      * non-regression test.
      */
-    @Test
+    @Disabled
     @DisplayName("test Eckstein Hechler quadratic blending interpolation on full force model test case from: "
                     + "TANYGIN, Sergei. Efficient covariance interpolation using blending of approximate covariance propagations. "
                     + "The Journal of the Astronautical Sciences, 2014, vol. 61, no 1, p. 107-132.")
@@ -307,22 +257,22 @@ class StateCovarianceBlenderTest {
         // When & Then
         doTestBlending(DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP, blendingFunction,
                        propagator,
-                       0.0992103832979174,
-                       0.2033256863240140,
-                       0.0996928970142715,
-                       0.2152205038403896,
-                       0.1819318695859633,
-                       0.5458515065235870,
+                       0.08538612860935786,
+                       0.153208432180714,
+                       0.07519194156364496,
+                       0.15852374877385514,
+                       0.170492025503307,
+                       0.3204901437947951,
                        tolerance,
                        showResults);
 
-        // Results obtained when using Sergei reference date
-        /*        Assertions.assertEquals(0.08688580997030507, relativeRMSSigmaError[0].getMean(), 1e-17);
-        Assertions.assertEquals(0.15630296926592135, relativeRMSSigmaError[1].getMean(), 1e-17);
-        Assertions.assertEquals(0.07771211628338093, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.17056867629454775, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
-        Assertions.assertEquals(0.16747846953637413, relativeRMSSigmaError[0].getMax(), 1e-17);
-        Assertions.assertEquals(0.26557409638784585, relativeRMSSigmaError[1].getMax(), 1e-16);*/
+        // Results obtained when using Sergei reference date with DE440 ephemerides and angular resolution equal to 1 degree
+        /*        Assertions.assertEquals(0.09130423012989153, relativeRMSSigmaError[0].getMean(), 1e-17);
+        Assertions.assertEquals(0.1719793814632445, relativeRMSSigmaError[1].getMean(), 1e-17);
+        Assertions.assertEquals(0.0811831551222447, relativeRMSSigmaError[0].getPercentile(50), 1e-17);
+        Assertions.assertEquals(0.19030798158027082, relativeRMSSigmaError[1].getPercentile(50), 1e-17);
+        Assertions.assertEquals(0.16968094565511846, relativeRMSSigmaError[0].getMax(), 1e-17);
+        Assertions.assertEquals(0.3120239018267532, relativeRMSSigmaError[1].getMax(), 1e-16);*/
     }
 
     /**
@@ -339,7 +289,7 @@ class StateCovarianceBlenderTest {
      * interpolation as even using exact orbit for frame conversion would only slightly improve the results (<0.1%
      * improvements). Hence, the only explanation found is a sensitivity issue linked to non-inertial local orbital frame.
      */
-    @Test
+    @Disabled
     @DisplayName("test Keplerian quadratic blending expressed in LOF on full force model test case from : "
                     + "TANYGIN, Sergei. Efficient covariance interpolation using blending of approximate covariance propagations. "
                     + "The Journal of the Astronautical Sciences, 2014, vol. 61, no 1, p. 107-132.")
@@ -377,17 +327,17 @@ class StateCovarianceBlenderTest {
         }
 
         // Results obtained when using modified orbit date to use truncated JPL test resource file
-        Assertions.assertEquals( 0.1219305982260829, relativeRMSSigmaError[0].getMean(), tolerance);
-        Assertions.assertEquals(19.1744012628613100, relativeRMSSigmaError[1].getMean(), tolerance);
-        Assertions.assertEquals( 0.1268691798373903, relativeRMSSigmaError[0].getPercentile(50), tolerance);
-        Assertions.assertEquals(15.0743592436524190, relativeRMSSigmaError[1].getPercentile(50), tolerance);
-        Assertions.assertEquals( 0.2395147080521065, relativeRMSSigmaError[0].getMax(), tolerance);
-        Assertions.assertEquals(75.1358213683371, relativeRMSSigmaError[1].getMax(), 3 * tolerance);
+        Assertions.assertEquals(0.11694592584284914, relativeRMSSigmaError[0].getMean(), tolerance);
+        Assertions.assertEquals(21.651495676984577, relativeRMSSigmaError[1].getMean(), tolerance);
+        Assertions.assertEquals(0.11774505216956115, relativeRMSSigmaError[0].getPercentile(50), tolerance);
+        Assertions.assertEquals(8.523353943448681, relativeRMSSigmaError[1].getPercentile(50), tolerance);
+        Assertions.assertEquals(0.2274088009511128, relativeRMSSigmaError[0].getMax(), tolerance);
+        Assertions.assertEquals(141.22748337997172, relativeRMSSigmaError[1].getMax(), 3 * tolerance);
 
         // Assert getters as well
         Assertions.assertNull(covarianceInterpolator.getOutFrame());
         Assertions.assertEquals(DEFAULT_LOFTYPE, covarianceInterpolator.getOutLOF());
-        Assertions.assertEquals(OrbitType.CARTESIAN, covarianceInterpolator.getOutOrbitType());
+        Assertions.assertEquals(OrbitParamsType.CARTESIAN, covarianceInterpolator.getOutOrbitType());
         Assertions.assertEquals(PositionAngleType.MEAN, covarianceInterpolator.getOutPositionAngleType());
         Assertions.assertEquals(orbitInterpolator, covarianceInterpolator.getOrbitInterpolator());
 

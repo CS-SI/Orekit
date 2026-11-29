@@ -61,6 +61,9 @@ UNABLE_TO_FIND_RESOURCE={0} no existe en el "classpath"
 # no Earth Orientation Parameters loaded
 NO_EARTH_ORIENTATION_PARAMETERS_LOADED=no se han cargado los parámetros de orientación de la Tierra
 
+# cannot combine Earth Orientation Parameters at different dates ({0} and {1})
+INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS=
+
 # missing Earth Orientation Parameters between {0} and {1}
 MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES=faltan parámetros de orientación de la Tierra entre {0} y {1}
 
@@ -190,6 +193,9 @@ NOT_POSITIVE_SPACECRAFT_MASS=la masa del vehículo espacial no es positiva: {0} 
 # too large eccentricity for propagation model: e = {0}
 TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL=la excentricidad es demasiado alta para el modelo de propagación (e : {0})
 
+# too large eccentricity for teardrop motion: e > 1e-4
+TOO_LARGE_ECCENTRICITY_FOR_TEARDROP_MOTION=excentricidad demasiado grande para el movimiento en forma de lágrima: e > 1e-4
+
 # no solar activity available at {0}, data available only in range [{1}, {2}]
 NO_SOLAR_ACTIVITY_AT_DATE=no hay parámetros de actividad solar disponibles el {0}, datos disponibles únicamente para el intervalo [{1}, {2}]
 
@@ -288,12 +294,6 @@ UNEXPECTED_TWO_ELEVATION_VALUES_FOR_ONE_AZIMUTH=datos inesperados, dos valores d
 
 # unsupported parameter name {0}, supported names: {1}
 UNSUPPORTED_PARAMETER_NAME=nombre de parámetro no conocido {0}, parámetro conocido {1}
-
-# {0} parameter contains several span in its value TimeSpanMap, the {1} method must be called
-PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES={0} parámetro contiene varios intervalos en su valor TimeSpanMap, es necessario utilizar {1}
-
-# setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed
-PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET=la función setPeriod ya ha sido utilizada para el parámetro {0}, se debe crear un nuevo parámetro
 
 # scale factor for parameter {0} is too small: {1}
 TOO_SMALL_SCALE_FOR_PARAMETER=el factor de escala para el parámetro {0} es demasiado pequeño: {1}
@@ -577,11 +577,17 @@ CCSDS_SENSOR_INDEX_ALREADY_USED=índice de captor {0} ya utilizado
 # missing sensor index {0}
 CCSDS_MISSING_SENSOR_INDEX=falta el indice de captor {0}
 
+# cannot use optional CCSDS value because not present in file
+CCSDS_MISSING_OPTIONAL_VALUE=
+
 # inconsistent number of elements: expected {0}, got {1}
 INCONSISTENT_NUMBER_OF_ELEMENTS=número de elementos incoherentes: esperados {0}, dados {1}
 
 # Creating an aggregate propagator requires at least one constituent propagator, but none were provided.
 NOT_ENOUGH_PROPAGATORS=para crear un propagador combinado se necesita al menos un propagador, pero no se ha especificado ninguno
+
+# aggregate propagator requires either all null or all non-null attitude providers
+BOTH_NULL_AND_NON_NULL_ATTITUDE_PROVIDERS=
 
 # Creating an aggregate attitude provider requires at least one constituent attitude provider, but none were provided.
 NOT_ENOUGH_ATTITUDE_PROVIDERS=la creación de un proveedor de actitud agregado necesita al menos un proveedor de actitud, pero ninguno ha sido previsto
@@ -750,8 +756,11 @@ NON_COPLANAR_POINTS=las observaciones no están en el mismo plano
 # invalid parameter {0}: {1} not in range [{2}, {3}]
 INVALID_PARAMETER_RANGE=invalidez del parámetro {0}: {1} fuera del rango [{2}, {3}]
 
-# The parameter {0} should not be null in {1}
-PARAMETER_NOT_SET=el parámetro {0} no debería ser nulo en {1}
+# no reference values have been set
+NO_REFERENCE_VALUES_SET=
+
+# missing reference value from {0} to {1}
+MISSING_REFERENCE_VALUE=
 
 # {0} is not implemented
 FUNCTION_NOT_IMPLEMENTED={0} no está implementado
@@ -933,6 +942,9 @@ INFINITE_NRLMSISE00_DENSITY=valor infinito obtenido durante el cálculo de la de
 # Propagator builder cannot be cloned
 PROPAGATOR_BUILDER_NOT_CLONEABLE=el constructor de propagador no se puede clonar
 
+# Orbital parameter factory cannot be cloned
+ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE=
+
 # field "{0}" is too long, maximum length is {1} characters
 FIELD_TOO_LONG=campo "{0}" demasiado largo, la longitud máxima es {1} caracteres
 
@@ -971,6 +983,9 @@ WRONG_SATELLITES_NUMBER=número de satélites incorrecto en el archivo {0}, se e
 
 # invalid format: width = {0}, precision = {1}
 INVALID_FORMAT=formato inválido: ancho = {0}, precisión = {1}
+
+# width exceeded: value {0} cannot fit in a field {1} characters wide
+WIDTH_EXCEEDED=
 
 # output {0} has already been closed
 OUTPUT_ALREADY_CLOSED=la salida {0} ya se ha cerrado
@@ -1094,3 +1109,18 @@ DAF_INSUFFICIENT_COMMENT_RECORDS = Los comentarios requieren {0} registros pero 
 
 # File description string is {0} characters long but should be at most 60 characters
 DAF_TOO_LONG_FILEDESCRIPTION_STRING = La cadena de descripción del archivo tiene {0} caracteres pero debería tener como máximo 60 caracteres
+
+# missing unit for {0} record (line {1} of file {2})
+MISSING_ORBEX_UNIT=
+
+# expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})
+INCOMPLETE_ORBEX_DATA=
+
+# wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record
+ORBEX_WRONG_COLUMNS=
+
+# duplicated satellite {0} (line {1}, file {2})
+DUPLICATED_SATELLITE=
+
+# out of range index: {0} is not in [{1}, {2}]
+INVALID_INDEX=

@@ -35,7 +35,7 @@ import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.BoundedPropagator;
 import org.orekit.propagation.EphemerisGenerator;
@@ -46,9 +46,8 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 public class InterSatellitesOneWayRangeRateTest {
@@ -144,7 +143,7 @@ public class InterSatellitesOneWayRangeRateTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites range rate measurements
@@ -208,7 +207,7 @@ public class InterSatellitesOneWayRangeRateTest {
                     Assertions.assertEquals(2, participants.length);
                     final PVCoordinates delta = new PVCoordinates(participants[0], participants[1]);
                     final double radialVelocity = Vector3D.dotProduct(delta.getVelocity(), delta.getPosition().normalize());
-                    final AbsoluteDate t0 = measurement.getSatellites().getFirst().getClockBiasDriver().getReferenceDate();
+                    final AbsoluteDate t0 = measurement.getSatellites().getFirst().getClockModel().getBiasDriver().getReferenceDate();
                     final double dtLocal    = measurement.getDate().durationFrom(t0);
                     final double localRate  = 2 * localClockAcceleration * dtLocal + localClockRate;
                     final double dtRemote   = participants[0].getDate().durationFrom(t0);
@@ -293,7 +292,7 @@ public class InterSatellitesOneWayRangeRateTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites range rate measurements
@@ -360,7 +359,7 @@ public class InterSatellitesOneWayRangeRateTest {
                         s[index] = state;
                         return measurement.estimateWithoutDerivatives(s).getEstimatedValue();
                     }, measurement.getDimension(), propagator.getAttitudeProvider(),
-                    OrbitType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(states[index]);
+                    OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(states[index]);
 
                     Assertions.assertEquals(jacobianRef.length, jacobian.length);
                     Assertions.assertEquals(jacobianRef[0].length, jacobian[0].length);
@@ -454,7 +453,7 @@ public class InterSatellitesOneWayRangeRateTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect inter-satellites range rate measurements
@@ -480,12 +479,12 @@ public class InterSatellitesOneWayRangeRateTest {
             new InterSatellitesOneWayRangeRateMeasurementCreator(ephemeris,
                                                                  localClockOffset, localClockRate, localClockAcceleration,
                                                                  remoteClockOffset, remoteClockRate, remoteClockAcceleration);
-        creator.getLocalSatellite().getClockBiasDriver().setSelected(true);
-        creator.getLocalSatellite().getClockDriftDriver().setSelected(true);
-        creator.getLocalSatellite().getClockAccelerationDriver().setSelected(true);
-        creator.getRemoteSatellite().getClockBiasDriver().setSelected(true);
-        creator.getRemoteSatellite().getClockDriftDriver().setSelected(true);
-        creator.getRemoteSatellite().getClockAccelerationDriver().setSelected(true);
+        creator.getLocalSatellite().getClockModel().getBiasDriver().setSelected(true);
+        creator.getLocalSatellite().getClockModel().getRateDriver().setSelected(true);
+        creator.getLocalSatellite().getClockModel().getAccelerationDriver().setSelected(true);
+        creator.getRemoteSatellite().getClockModel().getBiasDriver().setSelected(true);
+        creator.getRemoteSatellite().getClockModel().getRateDriver().setSelected(true);
+        creator.getRemoteSatellite().getClockModel().getAccelerationDriver().setSelected(true);
 
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -518,49 +517,47 @@ public class InterSatellitesOneWayRangeRateTest {
                         ephemeris.propagate(date)
                     };
                     final ParameterDriver[] drivers = new ParameterDriver[] {
-                        measurement.getSatellites().getFirst().getClockBiasDriver(),
-                        measurement.getSatellites().getFirst().getClockDriftDriver(),
-                        measurement.getSatellites().getFirst().getClockAccelerationDriver(),
-                        measurement.getSatellites().get(1).getClockBiasDriver(),
-                        measurement.getSatellites().get(1).getClockDriftDriver(),
-                        measurement.getSatellites().get(1).getClockAccelerationDriver()
+                        measurement.getSatellites().getFirst().getClockModel().getBiasDriver(),
+                        measurement.getSatellites().getFirst().getClockModel().getRateDriver(),
+                        measurement.getSatellites().getFirst().getClockModel().getAccelerationDriver(),
+                        measurement.getSatellites().get(1).getClockModel().getBiasDriver(),
+                        measurement.getSatellites().get(1).getClockModel().getRateDriver(),
+                        measurement.getSatellites().get(1).getClockModel().getAccelerationDriver(),
                     };
 
                     for (final ParameterDriver driver : drivers) {
-                        for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                            final double[] gradient  = measurement.estimate(0, 0, states).getParameterDerivatives(driver, span.getStart());
-                            Assertions.assertEquals(1, measurement.getDimension());
-                            Assertions.assertEquals(1, gradient.length);
+                        final double[] gradient  = measurement.estimate(0, 0, states).getParameterDerivatives(driver);
+                        Assertions.assertEquals(1, measurement.getDimension());
+                        Assertions.assertEquals(1, gradient.length);
 
-                            // Compute a reference value using finite differences
-                            final ParameterFunction dMkdP =
-                                            Differentiation.differentiate(new ParameterFunction() {
-                                                /** {@inheritDoc} */
-                                                @Override
-                                                public double value(final ParameterDriver parameterDriver, final AbsoluteDate date) {
-                                                    return measurement.
-                                                           estimateWithoutDerivatives(states).
-                                                           getEstimatedValue()[0];
-                                                }
-                                            }, 3, 20.0 * driver.getScale());
-                            final double ref = dMkdP.value(driver, span.getStart());
+                        // Compute a reference value using finite differences
+                        final ParameterFunction dMkdP =
+                                        Differentiation.differentiate(new ParameterFunction() {
+                                            /** {@inheritDoc} */
+                                            @Override
+                                            public double value(final ParameterDriver parameterDriver, final AbsoluteDate date) {
+                                                return measurement.
+                                                       estimateWithoutDerivatives(states).
+                                                       getEstimatedValue()[0];
+                                            }
+                                        }, 3, 20.0 * driver.getScale());
+                        final double ref = dMkdP.value(driver, date);
 
-                            final double  relError;
-                            if (ref == 0.0) {
-                                // this protection is because range rate is completely independent for remote clock offset
-                                // (it depends only on remote clock rate and acceleration), so ref is exactly 0.0
-                                // so here we compute an absolute error and not a relative error (anyway, it is 0)
-                                relError = ref - gradient[0];
-                            } else {
-                                relError = FastMath.abs((ref - gradient[0]) / ref);
-                            }
-                            relErrorList.add(relError);
-
-                            if (printResults) {
-                                System.out.format(Locale.US, "%10.3e  %10.3e  ", gradient[0]-ref, relError);
-                            }
-
+                        final double  relError;
+                        if (ref == 0.0) {
+                            // this protection is because range rate is completely independent for remote clock offset
+                            // (it depends only on remote clock rate and acceleration), so ref is exactly 0.0
+                            // so here we compute an absolute error and not a relative error (anyway, it is 0)
+                            relError = ref - gradient[0];
+                        } else {
+                            relError = FastMath.abs((ref - gradient[0]) / ref);
                         }
+                        relErrorList.add(relError);
+
+                        if (printResults) {
+                            System.out.format(Locale.US, "%10.3e  %10.3e  ", gradient[0]-ref, relError);
+                        }
+
                     }
                     if (printResults) {
                         System.out.format(Locale.US, "%n");

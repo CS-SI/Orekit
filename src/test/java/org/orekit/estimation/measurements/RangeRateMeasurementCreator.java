@@ -24,7 +24,7 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class RangeRateMeasurementCreator extends MeasurementCreator {
 
@@ -37,7 +37,7 @@ public class RangeRateMeasurementCreator extends MeasurementCreator {
         this.context   = context;
         this.twoWay    = twoWay;
         this.satellite = new ObservableSatellite(0);
-        this.satellite.getClockDriftDriver().setValue(satClockDrift);
+        this.satellite.getClockModel().getRateDriver().setValue(satClockDrift);
     }
 
     public ObservableSatellite getSatellite() {

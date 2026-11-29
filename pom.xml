@@ -26,7 +26,7 @@
     <orekit.checkstyle.version>10.20.2</orekit.checkstyle.version>
     <orekit.maven-clean-plugin.version>3.4.1</orekit.maven-clean-plugin.version>
     <orekit.maven-compiler-plugin.version>3.15.0</orekit.maven-compiler-plugin.version>
-    <orekit.maven-javadoc-plugin.version>3.11.3</orekit.maven-javadoc-plugin.version>
+    <orekit.maven-javadoc-plugin.version>3.12.0</orekit.maven-javadoc-plugin.version>
     <orekit.maven-jar-plugin.version>3.4.2</orekit.maven-jar-plugin.version>
     <orekit.maven-jxr-plugin.version>3.6.0</orekit.maven-jxr-plugin.version>
     <orekit.plantuml-maven-plugin.version>0.2.14</orekit.plantuml-maven-plugin.version>
@@ -47,7 +47,7 @@
     <orekit.orekit.cyclonedx-maven-plugin.version>2.9.1</orekit.orekit.cyclonedx-maven-plugin.version>
     <orekit.mathjax.config>&lt;script type="text/x-mathjax-config"&gt;MathJax.Hub.Config({ TeX: { extensions: ["autoload.js"]}});&lt;/script&gt;</orekit.mathjax.config>
     <orekit.mathjax.enable>&lt;script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-AMS_CHTML"&gt;&lt;/script&gt;</orekit.mathjax.enable>
-    <orekit.hipparchus.version>4.1-SNAPSHOT</orekit.hipparchus.version>
+    <orekit.hipparchus.version>5.0-SNAPSHOT</orekit.hipparchus.version>
     <orekit.junit.version>6.0.3</orekit.junit.version>
     <orekit.hamcrest.version>3.0</orekit.hamcrest.version>
     <orekit.compiler.release>21</orekit.compiler.release>
@@ -244,6 +244,9 @@
       <name>Espen Bjørntvedt</name>
     </contributor>
     <contributor>
+      <name>Brian Carter</name>
+    </contributor>
+    <contributor>
       <name>Paul Cefola</name>
     </contributor>
     <contributor>
@@ -251,6 +254,15 @@
     </contributor>
     <contributor>
       <name>Francesco Coccoluto</name>
+    </contributor>
+    <contributor>
+      <name>Frédéric Combes</name>
+    </contributor>
+    <contributor>
+      <name>Romain Cuvillon</name>
+    </contributor>
+    <contributor>
+      <name>Davide Degavi</name>
     </contributor>
     <contributor>
       <name>Sébastien Dinot</name>
@@ -322,6 +334,9 @@
       <name>Dimuthu Jayasingha</name>
     </contributor>
     <contributor>
+      <name>Nicolas Kaikati</name>
+    </contributor>
+    <contributor>
       <name>Austin Kilgore</name>
     </contributor>
     <contributor>
@@ -340,6 +355,9 @@
       <name>Julien Leblond</name>
     </contributor>
     <contributor>
+      <name>Nicholas Lowing</name>
+    </contributor>
+    <contributor>
       <name>Anne-Laure Lugan</name>
     </contributor>
     <contributor>
@@ -349,7 +367,13 @@
       <name>Rodrigo Marcelino</name>
     </contributor>
     <contributor>
+      <name>Pontus Markström</name>
+    </contributor>
+    <contributor>
       <name>Tanner Mills</name>
+    </contributor>
+    <contributor>
+      <name>Valentin Montal</name>
     </contributor>
     <contributor>
       <name>Ryan Moser</name>
@@ -362,6 +386,9 @@
     </contributor>
     <contributor>
       <name>Lars Næsbye Christensen</name>
+    </contributor>
+    <contributor>
+      <name>Marco Nugnes</name>
     </contributor>
     <contributor>
       <name>Emmanuel Papanagiotou</name>
@@ -377,6 +404,12 @@
     </contributor>
     <contributor>
       <name>Joseph Reed</name>
+    </contributor>
+    <contributor>
+      <name>Julian Rengstorf</name>
+    </contributor>
+    <contributor>
+      <name>Redmond Riddell</name>
     </contributor>
     <contributor>
       <name>Silvia Ríos Bergantiños</name>
@@ -409,6 +442,9 @@
       <name>Gabriele Serafini</name>
     </contributor>
     <contributor>
+      <name>Scott Shambaugh</name>
+    </contributor>
+    <contributor>
       <name>David Soulard</name>
     </contributor>
     <contributor>
@@ -416,6 +452,12 @@
     </contributor>
     <contributor>
       <name>Ioanna Stypsanelli</name>
+    </contributor>
+    <contributor>
+      <name>Jerome Tabeaud</name>
+    </contributor>
+    <contributor>
+      <name>Luke Tafur</name>
     </contributor>
     <contributor>
       <name>Michael Turner</name>
@@ -431,6 +473,9 @@
     </contributor>
     <contributor>
       <name>Koenraad Rietveld</name>
+    </contributor>
+    <contributor>
+      <name>Jérôme Tabeaud</name>
     </contributor>
   </contributors>
 

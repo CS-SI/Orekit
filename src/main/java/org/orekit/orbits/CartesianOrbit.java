@@ -133,8 +133,16 @@ public class CartesianOrbit extends Orbit {
     }
 
     /** {@inheritDoc} */
-    public OrbitType getType() {
-        return OrbitType.CARTESIAN;
+    @Override
+    public OrbitParamsType getType() {
+        return OrbitParamsType.CARTESIAN;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public AbstractOrbitFactory<CartesianOrbit> factory(final PositionAngleType positionAngleType,
+                                                        final double positionScale) {
+        return new CartesianOrbitFactory(this, positionScale);
     }
 
     /** {@inheritDoc} */
@@ -405,6 +413,15 @@ public class CartesianOrbit extends Orbit {
     }
 
     /** {@inheritDoc} */
+    @Override
+    protected CartesianOrbit keplerianShiftedBy(final double dt) {
+        final PVCoordinates pvCoordinates = getPVCoordinates();
+        final PVCoordinates shiftedPV = KeplerianMotionCartesianUtility.predictPositionVelocity(dt,
+                pvCoordinates.getPosition(), pvCoordinates.getVelocity(), getMu());
+        return new CartesianOrbit(shiftedPV, getFrame(), getDate().shiftedBy(dt), getMu());
+    }
+
+    /** {@inheritDoc} */
     public CartesianOrbit shiftedBy(final double dt) {
         final PVCoordinates shiftedPV = shiftPV(dt);
         return new CartesianOrbit(shiftedPV, getFrame(), getDate().shiftedBy(dt), getMu());
@@ -421,14 +438,17 @@ public class CartesianOrbit extends Orbit {
      * @return shifted position and velocity
      */
     private PVCoordinates shiftPV(final double dt) {
+        if (dt == 0) {  // for performance
+            return getPVCoordinates();
+        }
 
         final Vector3D pvP = getPosition();
         final PVCoordinates shiftedPV = KeplerianMotionCartesianUtility.predictPositionVelocity(dt, pvP,
             getPVCoordinates().getVelocity(), getMu());
 
-        if (dt != 0. && hasNonKeplerianAcceleration) {
+        if (hasNonKeplerianAcceleration) {
 
-            return shiftNonKeplerian(shiftedPV, dt);
+            return shiftPVNonKeplerian(shiftedPV, dt);
 
         } else {
             // don't include acceleration,

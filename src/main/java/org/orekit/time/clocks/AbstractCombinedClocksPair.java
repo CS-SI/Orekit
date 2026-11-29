@@ -16,12 +16,16 @@
  */
 package org.orekit.time.clocks;
 
-import org.hipparchus.CalculusFieldElement;
-import org.orekit.time.AbsoluteDate;
-import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.time.TimeUtils;
+import java.util.List;
+import java.util.stream.Stream;
 
-/** Clock model combining two underlying models.
+import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeUtils;
+import org.orekit.utils.drivers.ParameterDriver;
+
+/**
+ * Clock model combining two underlying models.
+ *
  * @author Luc Maisonobe
  * @since 14.0
  */
@@ -33,13 +37,31 @@ public abstract class AbstractCombinedClocksPair implements ClockModel {
     /** Second underlying clock. */
     private final ClockModel clock2;
 
-    /** Simple constructor.
+    /**
+     * Simple constructor.
+     *
      * @param clock1 first underlying clock
      * @param clock2 second underlying clock
      */
-    protected  AbstractCombinedClocksPair(final ClockModel clock1, final ClockModel clock2) {
+    protected AbstractCombinedClocksPair(final ClockModel clock1, final ClockModel clock2) {
         this.clock1 = clock1;
         this.clock2 = clock2;
+    }
+
+    /** Get the first underlying clock.
+     * @return first underlying clock
+     * @since 14.0
+     */
+    public ClockModel getClock1() {
+        return clock1;
+    }
+
+    /** Get the second underlying clock.
+     * @return second underlying clock
+     * @since 14.0
+     */
+    public ClockModel getClock2() {
+        return clock2;
     }
 
     /** {@inheritDoc} */
@@ -62,8 +84,8 @@ public abstract class AbstractCombinedClocksPair implements ClockModel {
 
     /** {@inheritDoc} */
     @Override
-    public <T extends CalculusFieldElement<T>> FieldClockOffset<T> getOffset(final FieldAbsoluteDate<T> date) {
-        return combine(clock1.getOffset(date), clock2.getOffset(date));
+    public List<ParameterDriver> getParametersDrivers() {
+        return Stream.concat(clock1.getParametersDrivers().stream(), clock2.getParametersDrivers().stream()).toList();
     }
 
     /** Combine two offsets.
@@ -72,14 +94,5 @@ public abstract class AbstractCombinedClocksPair implements ClockModel {
      * @return combined offset
      */
     protected abstract ClockOffset combine(ClockOffset offset1, ClockOffset offset2);
-
-    /** Combine two offsets.
-     * @param <T> type of the field elements
-     * @param offset1 first offset
-     * @param offset2 second offset
-     * @return combined offset
-     */
-    protected abstract <T extends CalculusFieldElement<T>> FieldClockOffset<T> combine(FieldClockOffset<T> offset1,
-                                                                                       FieldClockOffset<T> offset2);
 
 }

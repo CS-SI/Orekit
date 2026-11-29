@@ -42,7 +42,7 @@ import org.orekit.propagation.numerical.FieldTimeDerivativesEquations;
 import org.orekit.propagation.numerical.TimeDerivativesEquations;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 
 /** A generic model for maneuvers with finite-valued acceleration magnitude, as opposed to instantaneous changes
@@ -134,12 +134,6 @@ public class Maneuver implements ForceModel {
 
     /** {@inheritDoc} */
     @Override
-    public boolean dependsOnPositionOnly() {
-        return false;
-    }
-
-    /** {@inheritDoc} */
-    @Override
     public void init(final SpacecraftState initialState, final AbsoluteDate target) {
         propulsionModel.init(initialState, target);
         maneuverTriggers.init(initialState, target);
@@ -157,7 +151,7 @@ public class Maneuver implements ForceModel {
     public void addContribution(final SpacecraftState s, final TimeDerivativesEquations adder) {
 
         // Get the parameters associated to the maneuver (from ForceModel)
-        final double[] parameters = getParameters(s.getDate());
+        final double[] parameters = getParameters();
 
         // If the maneuver is active, compute and add its contribution
         // Maneuver triggers are used to check if the maneuver is currently firing or not
@@ -189,7 +183,7 @@ public class Maneuver implements ForceModel {
                         final FieldTimeDerivativesEquations<T> adder) {
 
         // Get the parameters associated to the maneuver (from ForceModel)
-        final T[] parameters = getParameters(s.getDate().getField(), s.getDate());
+        final T[] parameters = getParameters(s.getDate().getField());
 
         // If the maneuver is active, compute and add its contribution
         // Maneuver triggers are used to check if the maneuver is currently firing or not

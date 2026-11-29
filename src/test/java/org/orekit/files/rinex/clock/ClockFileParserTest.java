@@ -16,7 +16,6 @@
  */
 package org.orekit.files.rinex.clock;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -1019,7 +1018,7 @@ public class ClockFileParserTest {
                                 PredefinedTimeSystem.UNKNOWN.getTimeScale(DataContext.getDefault().getTimeScales()));
     }
 
-    /** Test parsing file of issue #845 (https://gitlab.orekit.org/orekit/orekit/-/issues/845). */
+    /** Test parsing file of <a href="https://gitlab.orekit.org/orekit/orekit/-/issues/845>issue #845</a>. */
     @Test
     public void testIssue845() throws URISyntaxException {
 
@@ -1036,7 +1035,7 @@ public class ClockFileParserTest {
     }
 
     @Test
-    public void testMixedSystem() throws IOException {
+    public void testMixedSystem() {
 
         // Parse file
         final String ex = "/gnss/clock/issue1356.clk.gz";

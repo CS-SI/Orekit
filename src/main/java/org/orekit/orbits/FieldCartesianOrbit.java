@@ -165,8 +165,8 @@ public class FieldCartesianOrbit<T extends CalculusFieldElement<T>> extends Fiel
     }
 
     /** {@inheritDoc} */
-    public OrbitType getType() {
-        return OrbitType.CARTESIAN;
+    public OrbitParamsType getType() {
+        return OrbitParamsType.CARTESIAN;
     }
 
     /** Lazy evaluation of equinoctial parameters. */
@@ -446,6 +446,15 @@ public class FieldCartesianOrbit<T extends CalculusFieldElement<T>> extends Fiel
 
     /** {@inheritDoc} */
     @Override
+    protected FieldCartesianOrbit<T> keplerianShiftedBy(final T dt) {
+        final FieldPVCoordinates<T> pvCoordinates = getPVCoordinates();
+        final FieldPVCoordinates<T> shiftedPV = KeplerianMotionCartesianUtility.predictPositionVelocity(dt,
+                pvCoordinates.getPosition(), pvCoordinates.getVelocity(), getMu());
+        return new FieldCartesianOrbit<>(shiftedPV, getFrame(), getDate().shiftedBy(dt), getMu());
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public FieldCartesianOrbit<T> shiftedBy(final TimeOffset dt) {
         final FieldPVCoordinates<T> shiftedPV  = shiftPV(getField().getOne().newInstance(dt.toDouble()));
         return new FieldCartesianOrbit<>(shiftedPV, getFrame(), getDate().shiftedBy(dt), getMu());
@@ -468,12 +477,15 @@ public class FieldCartesianOrbit<T extends CalculusFieldElement<T>> extends Fiel
      */
     private FieldPVCoordinates<T> shiftPV(final T dt) {
         final FieldPVCoordinates<T> pvCoordinates = getPVCoordinates();
+        if (dt.isZero()) {
+            return pvCoordinates;
+        }
         final FieldPVCoordinates<T> shiftedPV = KeplerianMotionCartesianUtility.predictPositionVelocity(dt,
                 pvCoordinates.getPosition(), pvCoordinates.getVelocity(), getMu());
 
-        if (!dt.isZero() && hasNonKeplerianAcceleration) {
+        if (hasNonKeplerianAcceleration) {
 
-            return shiftNonKeplerian(shiftedPV, dt);
+            return shiftPVNonKeplerian(shiftedPV, dt);
 
         } else {
             // don't include acceleration,

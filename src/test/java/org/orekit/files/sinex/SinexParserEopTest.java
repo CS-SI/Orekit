@@ -28,8 +28,8 @@ import org.orekit.frames.EOPHistory;
 import org.orekit.frames.ITRFVersion;
 import org.orekit.frames.LazyLoadedFrames;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.time.ChronologicalComparator;
 import org.orekit.time.DateComponents;
+import org.orekit.time.TimeOffset;
 import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
@@ -37,10 +37,9 @@ import org.orekit.utils.IERSConventions;
 import org.orekit.utils.units.Unit;
 import org.orekit.utils.units.UnitsConverter;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.SortedSet;
-import java.util.TreeSet;
 
 public class SinexParserEopTest {
 
@@ -64,15 +63,18 @@ public class SinexParserEopTest {
         // Extracting the data parsed in the Sinex loader to fill the history set
         IERSConventions.NutationCorrectionConverter converter =
                 IERSConventions.IERS_2010.getNutationCorrectionConverter();
-        SortedSet<EOPEntry> history = new TreeSet<>(new ChronologicalComparator());
+        List<EOPEntry> history = new ArrayList<>();
         sinex.getEopLoader(ITRFVersion.ITRF_2014).fillHistory(converter, history);
+        final EOPHistory eopHistory =
+            new EOPHistory(IERSConventions.IERS_2010, EOPHistory.DEFAULT_INTERPOLATION_DEGREE, history,
+                           true, DataContext.getDefault().getTimeScales());
 
         final UnitsConverter unitConvRad = new UnitsConverter(Unit.parse("mas"), Unit.RADIAN);
         AbsoluteDate date1 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (350));
         AbsoluteDate date2 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (352));
 
         // Check size of set
-        Assertions.assertEquals(4, history.size());
+        Assertions.assertEquals(13, eopHistory.getEntries().size());
 
         // Test if the values are correctly extracted
         EOPEntry firstEntry = history.getFirst();
@@ -80,9 +82,6 @@ public class SinexParserEopTest {
         Assertions.assertEquals(unitConvRad.convert(0.274820464392703E+03), firstEntry.getY(), 1e-15);
         Assertions.assertEquals(-0.172036907064256E+03, firstEntry.getUT1MinusUTC() * 1000, 1e-15);
 
-        // Test if a valid EOPHistory object can be built
-        EOPHistory eopHistory = new EOPHistory(IERSConventions.IERS_2010, EOPHistory.DEFAULT_INTERPOLATION_DEGREE,
-                                               history, true, DataContext.getDefault().getTimeScales());
         Assertions.assertEquals(-0.172046001405041, eopHistory.getUT1MinusUTC(date1), 1e-15);
         Assertions.assertEquals(unitConvRad.convert(0.994323310003336E+02), eopHistory.getPoleCorrection(date1).getXp(), 1e-15);
         Assertions.assertEquals(unitConvRad.convert(0.275001985187467E+03), eopHistory.getPoleCorrection(date1).getYp(), 1e-15);
@@ -122,7 +121,7 @@ public class SinexParserEopTest {
         // Extracting the data parsed in the Sinex loader to fill the history set
         IERSConventions.NutationCorrectionConverter converter =
                 IERSConventions.IERS_2010.getNutationCorrectionConverter();
-        SortedSet<EOPEntry> history = new TreeSet<>(new ChronologicalComparator());
+        List<EOPEntry> history = new ArrayList<>();
         sinex.getEopLoader(ITRFVersion.ITRF_2014).fillHistory(converter, history);
 
         final UnitsConverter unitConvRad = new UnitsConverter(Unit.parse("mas"), Unit.RADIAN);
@@ -169,7 +168,7 @@ public class SinexParserEopTest {
         // Extracting the data parsed in the Sinex loader to fill the history set
         IERSConventions.NutationCorrectionConverter converter =
                 IERSConventions.IERS_2010.getNutationCorrectionConverter();
-        SortedSet<EOPEntry> history = new TreeSet<>(new ChronologicalComparator());
+        List<EOPEntry> history = new ArrayList<>();
         sinex.getEopLoader(ITRFVersion.ITRF_2014).fillHistory(converter, history);
 
         // Setting up the date
@@ -209,7 +208,7 @@ public class SinexParserEopTest {
 
         IERSConventions.NutationCorrectionConverter converter =
                 IERSConventions.IERS_2010.getNutationCorrectionConverter();
-        SortedSet<EOPEntry> history = new TreeSet<>(new ChronologicalComparator());
+        List<EOPEntry> history = new ArrayList<>();
         sinex.getEopLoader(ITRFVersion.ITRF_2014).fillHistory(converter, history);
         final UnitsConverter unitConvRad = new UnitsConverter(Unit.parse("mas"), Unit.RADIAN);
 
@@ -237,21 +236,32 @@ public class SinexParserEopTest {
 
         IERSConventions.NutationCorrectionConverter converter =
                 IERSConventions.IERS_2010.getNutationCorrectionConverter();
-        SortedSet<EOPEntry> history = new TreeSet<>(new ChronologicalComparator());
+        List<EOPEntry> history = new ArrayList<>();
         sinex.getEopLoader(ITRFVersion.ITRF_2014).fillHistory(converter, history);
+        final EOPHistory eopHistory =
+            new EOPHistory(IERSConventions.IERS_2010, EOPHistory.DEFAULT_INTERPOLATION_DEGREE, history,
+                           true, DataContext.getDefault().getTimeScales());
+        AbsoluteDate dateStart          = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 350);
+        AbsoluteDate dateStartPlusOne   = dateStart.shiftedBy(new TimeOffset(1, TimeOffset.SECOND));
+        AbsoluteDate dateStartPlusTwo   = dateStart.shiftedBy(new TimeOffset(2, TimeOffset.SECOND));
+        AbsoluteDate dateStartPlusThree = dateStart.shiftedBy(new TimeOffset(3, TimeOffset.SECOND));
+        AbsoluteDate dateStartPlusFour  = dateStart.shiftedBy(new TimeOffset(4, TimeOffset.SECOND));
+        AbsoluteDate dateInFile         = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 350 + 45000.0);
+        AbsoluteDate dateEnd            = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 351);
+        AbsoluteDate dateEndMinusAtto   = dateEnd.shiftedBy(TimeOffset.ATTOSECOND.negate());
+        AbsoluteDate dateEndMinusFour   = dateEnd.shiftedBy(new TimeOffset(-4, TimeOffset.SECOND));
+        AbsoluteDate dateEndMinusThree  = dateEnd.shiftedBy(new TimeOffset(-3, TimeOffset.SECOND));
+        AbsoluteDate dateEndMinusTwo    = dateEnd.shiftedBy(new TimeOffset(-2, TimeOffset.SECOND));
+        AbsoluteDate dateEndMinusOne    = dateEnd.shiftedBy(new TimeOffset(-1, TimeOffset.SECOND));
 
-        AbsoluteDate dateStart = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 350);
-        AbsoluteDate dateStartPlusOne = dateStart.shiftedBy(+1.0);
-        AbsoluteDate dateInFile = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 350 + 45000.0);
-        AbsoluteDate dateEnd = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 351);
-        AbsoluteDate dateEndMinusOne = dateEnd.shiftedBy(-1.0);
+        List<AbsoluteDate> listDates = Arrays.asList(dateStart, dateStartPlusOne, dateStartPlusTwo,
+                                                     dateStartPlusThree, dateStartPlusFour,
+                                                     dateInFile,
+                                                     dateEndMinusFour, dateEndMinusThree,
+                                                     dateEndMinusTwo, dateEndMinusOne, dateEndMinusAtto);
 
-        List<AbsoluteDate> listDates = Arrays.asList(dateStart, dateStartPlusOne, dateInFile, dateEndMinusOne, dateEnd);
-
-        int cpt = 0;
-        for (EOPEntry entry : history) {
-            Assertions.assertEquals(listDates.get(cpt), entry.getDate());
-            cpt = cpt+1;
+        for (int i = 0; i < listDates.size(); i++) {
+            Assertions.assertEquals(listDates.get(i), eopHistory.getEntries().get(i).getDate());
         }
 
     }
@@ -264,7 +274,7 @@ public class SinexParserEopTest {
 
         IERSConventions.NutationCorrectionConverter converter =
                 IERSConventions.IERS_2010.getNutationCorrectionConverter();
-        SortedSet<EOPEntry> history = new TreeSet<>(new ChronologicalComparator());
+        List<EOPEntry> history = new ArrayList<>();
         sinex.getEopLoader(ITRFVersion.ITRF_2014).fillHistory(converter, history);
 
         final UnitsConverter unitConvRad = new UnitsConverter(Unit.parse("mas"), Unit.RADIAN);
@@ -299,27 +309,56 @@ public class SinexParserEopTest {
         EOPHistory eopHistory  = DataContext.getDefault().getFrames().getEOPHistory(IERSConventions.IERS_2010, true);
 
         // Setting up dates for further checks
-        AbsoluteDate startDate = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (350));
-        AbsoluteDate startDatePlusOne = startDate.shiftedBy(+1.0);
-        AbsoluteDate endDate = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (353));
-        AbsoluteDate endDateMinusOne = endDate.shiftedBy(-1.0);
+        AbsoluteDate startDate          = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (350));
+        AbsoluteDate startDatePlusOne   = startDate.shiftedBy(new TimeOffset(1, TimeOffset.SECOND));
+        AbsoluteDate startDatePlusTwo   = startDate.shiftedBy(new TimeOffset(2, TimeOffset.SECOND));
+        AbsoluteDate startDatePlusThree = startDate.shiftedBy(new TimeOffset(3, TimeOffset.SECOND));
+        AbsoluteDate startDatePlusFour  = startDate.shiftedBy(new TimeOffset(4, TimeOffset.SECOND));
+        AbsoluteDate endDate            = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (353));
+        AbsoluteDate endDateMinusFour   = endDate.shiftedBy(new TimeOffset(-4, TimeOffset.SECOND));
+        AbsoluteDate endDateMinusThree  = endDate.shiftedBy(new TimeOffset(-3, TimeOffset.SECOND));
+        AbsoluteDate endDateMinusTwo    = endDate.shiftedBy(new TimeOffset(-2, TimeOffset.SECOND));
+        AbsoluteDate endDateMinusOne    = endDate.shiftedBy(new TimeOffset(-1, TimeOffset.SECOND));
+        AbsoluteDate endDateMinusAtto   = endDate.shiftedBy(TimeOffset.ATTOSECOND.negate());
 
-        AbsoluteDate date  = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 350 + 43185.0);
+        AbsoluteDate date1 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 350 + 43185.0);
         AbsoluteDate date2 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 351 + 43185.0);
         AbsoluteDate date3 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * 352 + 43185.0);
 
         // Intermediate shared date between two files
-        AbsoluteDate dateI12 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (352 - 1)).shiftedBy(0);
-        AbsoluteDate dateI12MinusOne = dateI12.shiftedBy(-1.0);
-        AbsoluteDate dateI12PlusOne = dateI12.shiftedBy(+1.0);
-        AbsoluteDate dateI23 = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (353 - 1)).shiftedBy(0);
-        AbsoluteDate dateI23MinusOne = dateI23.shiftedBy(-1.0);
-        AbsoluteDate dateI23PlusOne = dateI23.shiftedBy(+1.0);
+        AbsoluteDate dateI12           = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (352 - 1));
+        AbsoluteDate dateI12MinusFour  = dateI12.shiftedBy(new TimeOffset(-4, TimeOffset.SECOND));
+        AbsoluteDate dateI12MinusThree = dateI12.shiftedBy(new TimeOffset(-3, TimeOffset.SECOND));
+        AbsoluteDate dateI12MinusTwo   = dateI12.shiftedBy(new TimeOffset(-2, TimeOffset.SECOND));
+        AbsoluteDate dateI12MinusOne   = dateI12.shiftedBy(new TimeOffset(-1, TimeOffset.SECOND));
+        AbsoluteDate dateI12MinusAtto  = dateI12.shiftedBy(TimeOffset.ATTOSECOND.negate());
+        AbsoluteDate dateI12PlusOne    = dateI12.shiftedBy(new TimeOffset(1, TimeOffset.SECOND));
+        AbsoluteDate dateI12PlusTwo    = dateI12.shiftedBy(new TimeOffset(2, TimeOffset.SECOND));
+        AbsoluteDate dateI12PlusThree  = dateI12.shiftedBy(new TimeOffset(3, TimeOffset.SECOND));
+        AbsoluteDate dateI12PlusFour   = dateI12.shiftedBy(new TimeOffset(4, TimeOffset.SECOND));
+        AbsoluteDate dateI23           = new AbsoluteDate(new DateComponents(2019, 1, 1), utc).shiftedBy(Constants.JULIAN_DAY * (353 - 1));
+        AbsoluteDate dateI23MinusFour  = dateI23.shiftedBy(new TimeOffset(-4, TimeOffset.SECOND));
+        AbsoluteDate dateI23MinusThree = dateI23.shiftedBy(new TimeOffset(-3, TimeOffset.SECOND));
+        AbsoluteDate dateI23MinusTwo   = dateI23.shiftedBy(new TimeOffset(-2, TimeOffset.SECOND));
+        AbsoluteDate dateI23MinusOne   = dateI23.shiftedBy(new TimeOffset(-1, TimeOffset.SECOND));
+        AbsoluteDate dateI23MinusAtto  = dateI23.shiftedBy(TimeOffset.ATTOSECOND.negate());
+        AbsoluteDate dateI23PlusOne   =  dateI23.shiftedBy(new TimeOffset(1, TimeOffset.SECOND));
+        AbsoluteDate dateI23PlusTwo    = dateI23.shiftedBy(new TimeOffset(2, TimeOffset.SECOND));
+        AbsoluteDate dateI23PlusThree  = dateI23.shiftedBy(new TimeOffset(3, TimeOffset.SECOND));
+        AbsoluteDate dateI23PlusFour   = dateI23.shiftedBy(new TimeOffset(4, TimeOffset.SECOND));
 
-        List<AbsoluteDate> listDates = Arrays.asList(startDate, startDatePlusOne, date,
-                                                     dateI12MinusOne, dateI12, dateI12PlusOne, date2,
-                                                     dateI23MinusOne, dateI23, dateI23PlusOne, date3,
-                                                     endDateMinusOne, endDate);
+        List<AbsoluteDate> listDates = Arrays.asList(startDate, startDatePlusOne, startDatePlusTwo,
+                                                     startDatePlusThree, startDatePlusFour, date1,
+                                                     dateI12MinusFour, dateI12MinusThree, dateI12MinusTwo,
+                                                     dateI12MinusOne, dateI12MinusAtto, dateI12, dateI12PlusOne,
+                                                     dateI12PlusTwo,  dateI12PlusThree, dateI12PlusFour, date2,
+                                                     dateI23MinusFour, dateI23MinusThree, dateI23MinusTwo,
+                                                     dateI23MinusOne, dateI23MinusAtto, dateI23, dateI23PlusOne,
+                                                     dateI23PlusTwo,  dateI23PlusThree, dateI23PlusFour,
+                                                     date3,
+                                                     endDateMinusFour, endDateMinusThree, endDateMinusTwo,
+                                                     endDateMinusOne, endDateMinusAtto);
+
         // Simplify checks to stay in the units of Orekit
         final UnitsConverter unitConvRad = new UnitsConverter(Unit.parse("mas"), Unit.RADIAN);
 
@@ -327,7 +366,7 @@ public class SinexParserEopTest {
         int cpt = 0;
         for (EOPEntry entry : eopHistory.getEntries()) {
             Assertions.assertEquals(listDates.get(cpt), entry.getDate());
-            cpt = cpt+1;
+            cpt = cpt + 1;
         }
 
         // First Entry
@@ -339,20 +378,20 @@ public class SinexParserEopTest {
         Assertions.assertEquals(unitConvRad.convert(-1.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(startDate)[0], 1e-15);
         Assertions.assertEquals(unitConvRad.convert(-4.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(startDate)[1], 1e-15);
 
-        Assertions.assertEquals(unitConvRad.convert(7.68783442726072E+01), eopHistory.getPoleCorrection(date.shiftedBy(shift)).getXp(), 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(3.47286203337827E+02), eopHistory.getPoleCorrection(date.shiftedBy(shift)).getYp(), 1e-15);
-        Assertions.assertEquals(-3.17284190690589E+04, eopHistory.getUT1MinusUTC(date.shiftedBy(shift)) * 1000, 1e-15);
-        Assertions.assertEquals( 1.32354538674901E+00, eopHistory.getLOD(date.shiftedBy(shift))* 1000, 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-1.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(date.shiftedBy(shift))[0], 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-4.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(date.shiftedBy(shift))[1], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(7.68783442726072E+01), eopHistory.getPoleCorrection(date1.shiftedBy(shift)).getXp(), 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(3.47286203337827E+02), eopHistory.getPoleCorrection(date1.shiftedBy(shift)).getYp(), 1e-15);
+        Assertions.assertEquals(-3.17284190690589E+04, eopHistory.getUT1MinusUTC(date1.shiftedBy(shift)) * 1000, 1e-15);
+        Assertions.assertEquals( 1.32354538674901E+00, eopHistory.getLOD(date1.shiftedBy(shift))* 1000, 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-1.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(date1.shiftedBy(shift))[0], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-4.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(date1.shiftedBy(shift))[1], 1e-15);
 
         // Last entry for 1st file
-        Assertions.assertEquals(unitConvRad.convert(7.68783442726072E+01), eopHistory.getPoleCorrection(dateI12).getXp(), 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(3.47286203337827E+02), eopHistory.getPoleCorrection(dateI12).getYp(), 1e-15);
-        Assertions.assertEquals(-3.17284190690589E+04, eopHistory.getUT1MinusUTC(dateI12) * 1000, 1e-15);
-        Assertions.assertEquals( 1.32354538674901E+00, eopHistory.getLOD(dateI12)* 1000, 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-1.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI12)[0], 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-4.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI12)[1], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(7.68783442726072E+01), eopHistory.getPoleCorrection(dateI12MinusAtto).getXp(), 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(3.47286203337827E+02), eopHistory.getPoleCorrection(dateI12MinusAtto).getYp(), 1e-15);
+        Assertions.assertEquals(-3.17284190690589E+04, eopHistory.getUT1MinusUTC(dateI12MinusAtto) * 1000, 1e-15);
+        Assertions.assertEquals( 1.32354538674901E+00, eopHistory.getLOD(dateI12MinusAtto)* 1000, 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-1.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI12MinusAtto)[0], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-4.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI12MinusAtto)[1], 1e-15);
 
         // Second Entry
         Assertions.assertEquals(unitConvRad.convert(6.68783442726072E+01), eopHistory.getPoleCorrection(date2).getXp(), 1e-15);
@@ -363,12 +402,12 @@ public class SinexParserEopTest {
         Assertions.assertEquals(unitConvRad.convert(-5.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(date2)[1], 1e-15);
 
         // Between second and third file
-        Assertions.assertEquals(unitConvRad.convert(6.68783442726072E+01), eopHistory.getPoleCorrection(dateI23).getXp(), 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(2.47286203337827E+02), eopHistory.getPoleCorrection(dateI23).getYp(), 1e-15);
-        Assertions.assertEquals(-4.17284190690589E+04, eopHistory.getUT1MinusUTC(dateI23) * 1000, 1e-15);
-        Assertions.assertEquals( 2.32354538674901E+00, eopHistory.getLOD(dateI23)* 1000, 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-2.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI23)[0], 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-5.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI23)[1], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(6.68783442726072E+01), eopHistory.getPoleCorrection(dateI23MinusAtto).getXp(), 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(2.47286203337827E+02), eopHistory.getPoleCorrection(dateI23MinusAtto).getYp(), 1e-15);
+        Assertions.assertEquals(-4.17284190690589E+04, eopHistory.getUT1MinusUTC(dateI23MinusAtto) * 1000, 1e-15);
+        Assertions.assertEquals( 2.32354538674901E+00, eopHistory.getLOD(dateI23MinusAtto)* 1000, 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-2.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI23MinusAtto)[0], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-5.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(dateI23MinusAtto)[1], 1e-15);
 
         // Third file main entry
         Assertions.assertEquals(unitConvRad.convert(5.68783442726072E+01), eopHistory.getPoleCorrection(date3).getXp(), 1e-15);
@@ -379,12 +418,12 @@ public class SinexParserEopTest {
         Assertions.assertEquals(unitConvRad.convert(-6.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(date3)[1], 1e-15);
 
         // Last entry
-        Assertions.assertEquals(unitConvRad.convert(5.68783442726072E+01), eopHistory.getPoleCorrection(endDate).getXp(), 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(1.47286203337827E+02), eopHistory.getPoleCorrection(endDate).getYp(), 1e-15);
-        Assertions.assertEquals(-5.17284190690589E+01, eopHistory.getUT1MinusUTC(endDate), 1e-14);
-        Assertions.assertEquals( 3.32354538674901E+00, eopHistory.getLOD(endDate)* 1000, 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-3.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(endDate)[0], 1e-15);
-        Assertions.assertEquals(unitConvRad.convert(-6.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(endDate)[1], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(5.68783442726072E+01), eopHistory.getPoleCorrection(endDateMinusAtto).getXp(), 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(1.47286203337827E+02), eopHistory.getPoleCorrection(endDateMinusAtto).getYp(), 1e-15);
+        Assertions.assertEquals(-5.17284190690589E+01, eopHistory.getUT1MinusUTC(endDateMinusAtto), 1e-14);
+        Assertions.assertEquals( 3.32354538674901E+00, eopHistory.getLOD(endDateMinusAtto)* 1000, 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-3.10122731910265E+03), eopHistory.getNonRotatingOriginNutationCorrection(endDateMinusAtto)[0], 1e-15);
+        Assertions.assertEquals(unitConvRad.convert(-6.00387630903350E+03), eopHistory.getNonRotatingOriginNutationCorrection(endDateMinusAtto)[1], 1e-15);
 
     }
 

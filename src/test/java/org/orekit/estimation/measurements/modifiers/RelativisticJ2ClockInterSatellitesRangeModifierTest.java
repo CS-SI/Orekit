@@ -32,16 +32,18 @@ import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
+import org.orekit.utils.drivers.ParameterDriver;
 
-/**
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/** Test for RelativisticJ2ClockInterSatellitesRangeModifier.
  * Check against prediction in
- *
  * "Springer Handbook oƒ Global Navigation Satellite Systems, Teunissen, Montenbruck"
- *
  * An approximate value is given in terms of delay for Galileo satellites.
  * As these satellites are close to GPS satellites, we consider the delays to be
  * of the same order, namely around 62ps.
- *
  * The values produced by the modifiers are translated in terms of delay and checked against
  * the approximate value.
  */
@@ -63,6 +65,11 @@ public class RelativisticJ2ClockInterSatellitesRangeModifierTest {
                                                                     Vector3D.distance(states[0].getPosition(),
                                                                                       states[1].getPosition()),
                                                                     1.0, 1.0);
+        for (final ObservableSatellite satellite : range.getSatellites()) {
+            for (final ParameterDriver driver : satellite.getClockModel().getParametersDrivers()) {
+                driver.setReferenceDate(range.getDate());
+            }
+        }
 
         // Inter-satellites range before applying the modifier
         final EstimatedMeasurementBase<InterSatellitesRange> estimatedBefore = range.estimateWithoutDerivatives(states);
@@ -81,6 +88,17 @@ public class RelativisticJ2ClockInterSatellitesRangeModifierTest {
                                 estimatedAfter.getAppliedEffects().entrySet().stream().
                                 filter(e -> e.getKey().getEffectName().equals("J₂ clock relativity")).count());
 
+    }
+
+    @Test
+    void testDepends() {
+        // GIVEN
+        final RelativisticJ2ClockInterSatellitesRangeModifier modifier = mock();
+        when(modifier.dependsOnParticipantsStates()).thenCallRealMethod();
+        // WHEN
+        final boolean flag = modifier.dependsOnParticipantsStates();
+        // THEN
+        assertTrue(flag);
     }
 
     @BeforeEach

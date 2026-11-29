@@ -61,6 +61,9 @@ UNABLE_TO_FIND_RESOURCE=unable to find resource {0} in classpath
 # no Earth Orientation Parameters loaded
 NO_EARTH_ORIENTATION_PARAMETERS_LOADED=no Earth Orientation Parameters loaded
 
+# cannot combine Earth Orientation Parameters at different dates ({0} and {1})
+INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS=cannot combine Earth Orientation Parameters at different dates ({0} and {1})
+
 # missing Earth Orientation Parameters between {0} and {1}
 MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES=missing Earth Orientation Parameters between {0} and {1}
 
@@ -190,6 +193,9 @@ NOT_POSITIVE_SPACECRAFT_MASS=spacecraft mass is not positive: {0} kg
 # too large eccentricity for propagation model: e = {0}
 TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL=too large eccentricity for propagation model: e = {0}
 
+# too large eccentricity for teardrop motion: e > 1e-4
+TOO_LARGE_ECCENTRICITY_FOR_TEARDROP_MOTION=too large eccentricity for teardrop motion: e > 1e-4
+
 # no solar activity available at {0}, data available only in range [{1}, {2}]
 NO_SOLAR_ACTIVITY_AT_DATE=no solar activity available at {0}, data available only in range [{1}, {2}]
 
@@ -288,12 +294,6 @@ UNEXPECTED_TWO_ELEVATION_VALUES_FOR_ONE_AZIMUTH=unexpected two elevation values:
 
 # unsupported parameter name {0}, supported names: {1}
 UNSUPPORTED_PARAMETER_NAME=unsupported parameter name {0}, supported names: {1}
-
-# {0} parameter contains several span in its value TimeSpanMap, the {1} method must be called
-PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES={0} parameter contains several span in its value TimeSpanMap, the {1} method must be called
-
-# setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed
-PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET=setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed
 
 # scale factor for parameter {0} is too small: {1}
 TOO_SMALL_SCALE_FOR_PARAMETER=scale factor for parameter {0} is too small: {1}
@@ -577,11 +577,17 @@ CCSDS_SENSOR_INDEX_ALREADY_USED=sensor index {0} is already used
 # missing sensor index {0}
 CCSDS_MISSING_SENSOR_INDEX=missing sensor index {0}
 
+# cannot use optional CCSDS value because not present in file
+CCSDS_MISSING_OPTIONAL_VALUE=cannot use optional CCSDS value because not present in file
+
 # inconsistent number of elements: expected {0}, got {1}
 INCONSISTENT_NUMBER_OF_ELEMENTS=inconsistent number of elements: expected {0}, got {1}
 
 # Creating an aggregate propagator requires at least one constituent propagator, but none were provided.
 NOT_ENOUGH_PROPAGATORS=Creating an aggregate propagator requires at least one constituent propagator, but none were provided.
+
+# aggregate propagator requires either all null or all non-null attitude providers
+BOTH_NULL_AND_NON_NULL_ATTITUDE_PROVIDERS=aggregate propagator requires either all null or all non-null attitude providers
 
 # Creating an aggregate attitude provider requires at least one constituent attitude provider, but none were provided.
 NOT_ENOUGH_ATTITUDE_PROVIDERS=Creating an aggregate attitude provider requires at least one constituent attitude provider, but none were provided.
@@ -750,8 +756,11 @@ NON_COPLANAR_POINTS=observations are not in the same plane
 # invalid parameter {0}: {1} not in range [{2}, {3}]
 INVALID_PARAMETER_RANGE=invalid parameter {0}: {1} not in range [{2}, {3}]
 
-# The parameter {0} should not be null in {1}
-PARAMETER_NOT_SET=The parameter {0} should not be null in {1}
+# no reference values have been set
+NO_REFERENCE_VALUES_SET=no reference values have been set
+
+# missing reference value from {0} to {1}
+MISSING_REFERENCE_VALUE=missing reference value from {0} to {1}
 
 # {0} is not implemented
 FUNCTION_NOT_IMPLEMENTED={0} is not implemented
@@ -933,6 +942,9 @@ INFINITE_NRLMSISE00_DENSITY=Infinite value appears during computation of atmosph
 # Propagator builder cannot be cloned
 PROPAGATOR_BUILDER_NOT_CLONEABLE=Propagator builder cannot be cloned
 
+# Orbital parameter factory cannot be cloned
+ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE=orbital parameter factory cannot be cloned
+
 # field "{0}" is too long, maximum length is {1} characters
 FIELD_TOO_LONG=field "{0}" is too long, maximum length is {1} characters
 
@@ -971,6 +983,9 @@ WRONG_SATELLITES_NUMBER=wrong satellites numbers in file {0}, expected {1}, got 
 
 # invalid format: width = {0}, precision = {1}
 INVALID_FORMAT=invalid format: width = {0}, precision = {1}
+
+# width exceeded: value {0} cannot fit in a field {1} characters wide
+WIDTH_EXCEEDED=width exceeded: value {0} cannot fit in a field {1} characters wide
 
 # output {0} has already been closed
 OUTPUT_ALREADY_CLOSED=output {0} has already been closed
@@ -1094,3 +1109,18 @@ DAF_INSUFFICIENT_COMMENT_RECORDS = Comments require {0} records but DAF file rec
 
 # File description string is {0} characters long but should be at most 60 characters
 DAF_TOO_LONG_FILEDESCRIPTION_STRING = File description string is {0} characters long but should be at most 60 characters
+
+# missing unit for {0} record (line {1} of file {2})
+MISSING_ORBEX_UNIT=missing unit for {0} record (line {1} of file {2})
+
+# expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})
+INCOMPLETE_ORBEX_DATA=expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})
+
+# wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record
+ORBEX_WRONG_COLUMNS=wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record
+
+# duplicated satellite {0} (line {1}, file {2})
+DUPLICATED_SATELLITE=duplicated satellite {0} (line {1}, file {2})
+
+# out of range index: {0} is not in [{1}, {2}]
+INVALID_INDEX=out of range index: {0} is not in [{1}, {2}]

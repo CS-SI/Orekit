@@ -35,7 +35,7 @@ import org.orekit.Utils;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.FieldEquinoctialOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.propagation.FieldPropagator;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.analytical.tle.FieldTLE;
@@ -88,9 +88,8 @@ public class FieldDateDetectorTest {
 
     @Test
     void testExceptionTimer() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            doTestExceptionTimer(Binary64Field.getInstance());
-        });
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> doTestExceptionTimer(Binary64Field.getInstance()));
     }
 
     @Test
@@ -160,7 +159,7 @@ public class FieldDateDetectorTest {
             new DormandPrince853FieldIntegrator<>(field, 0.001, 1000, absTolerance, relTolerance);
         integrator.setInitialStepSize(60);
         FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
-        propagator.addAdditionalDerivativesProvider(new FieldAdditionalDerivativesProvider<T>() {
+        propagator.addAdditionalDerivativesProvider(new FieldAdditionalDerivativesProvider<>() {
             public String getName()                              { return "dummy"; }
             public int    getDimension()                         { return 1; }
             public FieldCombinedDerivatives<T> combinedDerivatives(FieldSpacecraftState<T> s) {
@@ -179,7 +178,7 @@ public class FieldDateDetectorTest {
             T restrictedDt = restrictedCurr.getDate().durationFrom(restrictedPrev.getDate());
             Assertions.assertEquals(dt.multiply(0.5).getReal(), restrictedDt.getReal(), 1.0e-10);
         });
-        propagator.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator.setInitialState(initialState.addAdditionalData("dummy", MathArrays.buildArray(field, 1)));
 
         FieldDateDetector<T>  dateDetector = new FieldDateDetector<>(field, toArray(iniDate.shiftedBy(2.0*dt))).
@@ -210,14 +209,14 @@ public class FieldDateDetectorTest {
             new DormandPrince853FieldIntegrator<>(field, 0.001, 1000, absTolerance, relTolerance);
         integrator.setInitialStepSize(60);
         FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
-        propagator.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator.setInitialState(initialState);
         @SuppressWarnings("unchecked")
         FieldDateDetector<T> dateDetector = new FieldDateDetector<>(field, (FieldTimeStamped<T>[]) Array.newInstance(FieldTimeStamped.class, 0)).
                         withMinGap(minGap).withThreshold(field.getZero().newInstance(threshold));
         Assertions.assertNull(dateDetector.getDate());
         FieldEventDetector<T> nodeDetector = new FieldNodeDetector<>(iniOrbit, iniOrbit.getFrame()).
-                withHandler(new FieldContinueOnEvent<T>() {
+                withHandler(new FieldContinueOnEvent<>() {
                     public Action eventOccurred(FieldSpacecraftState<T> s, FieldEventDetector<T> nd, boolean increasing) {
                         if (increasing) {
                             nodeDate = s.getDate().toAbsoluteDate();
@@ -253,13 +252,13 @@ public class FieldDateDetectorTest {
             new DormandPrince853FieldIntegrator<>(field, 0.001, 1000, absTolerance, relTolerance);
         integrator.setInitialStepSize(60);
         FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
-        propagator.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator.setInitialState(initialState);
 
         FieldDateDetector<T> dateDetector = new FieldDateDetector<>(field, toArray(iniDate.shiftedBy(-dt))).
                         withMinGap(minGap).
                         withThreshold(field.getZero().newInstance(threshold)).
-                        withHandler(new FieldContinueOnEvent<T >() {
+                        withHandler(new FieldContinueOnEvent<>() {
                             public Action eventOccurred(FieldSpacecraftState<T> s, FieldEventDetector<T>  dd,  boolean increasing) {
                                 FieldAbsoluteDate<T> nextDate = s.getDate().shiftedBy(-dt);
                                 ((FieldDateDetector<T>) dd).addEventDate(nextDate);
@@ -291,13 +290,13 @@ public class FieldDateDetectorTest {
             new DormandPrince853FieldIntegrator<>(field, 0.001, 1000, absTolerance, relTolerance);
         integrator.setInitialStepSize(60);
         FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
-        propagator.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator.setInitialState(initialState);
 
         FieldDateDetector<T> dateDetector = new FieldDateDetector<>(field, toArray(iniDate.shiftedBy(dt))).
                         withMinGap(minGap).
                         withThreshold(field.getZero().newInstance(threshold)).
-                        withHandler(new FieldContinueOnEvent<T>() {
+                        withHandler(new FieldContinueOnEvent<>() {
                             public Action eventOccurred(FieldSpacecraftState<T> s, FieldEventDetector<T>  dd, boolean increasing)
                             {
                                 double step = (evtno % 2 == 0) ? 2.*minGap : minGap/2.;
@@ -333,14 +332,14 @@ public class FieldDateDetectorTest {
             new DormandPrince853FieldIntegrator<>(field, 0.001, 1000, absTolerance, relTolerance);
         integrator.setInitialStepSize(60);
         FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
-        propagator.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator.setInitialState(initialState);
 
         //setup
         final FieldDateDetector<T> dateDetector = new FieldDateDetector<>(field, toArray(iniDate.shiftedBy(dt))).
                         withMinGap(minGap).withThreshold(field.getZero().newInstance(threshold));
         // generic event handler that works with all detectors.
-        FieldEventHandler<T> handler = new FieldEventHandler<T>() {
+        FieldEventHandler<T> handler = new FieldEventHandler<>() {
             @Override
             public Action eventOccurred(FieldSpacecraftState<T> s,
                                         FieldEventDetector<T> detector,
@@ -377,7 +376,7 @@ public class FieldDateDetectorTest {
         FieldTLE<T> tle = new FieldTLE<>(field,
                                          "1 43197U 18015F   19284.07336221  .00000533  00000-0  24811-4 0  9998",
                                          "2 43197  97.4059  50.1428 0017543 265.5429 181.0400 15.24136761 93779");
-        FieldPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle, tle.getParameters(field));
+        FieldPropagator<T> propagator = FieldTLEPropagator.selectExtrapolator(tle);
 
         // Min gap to seconds
         int maxCheck = (int) ((end - start) / 2000);

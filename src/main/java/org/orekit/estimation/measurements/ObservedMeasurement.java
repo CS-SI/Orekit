@@ -19,18 +19,18 @@ package org.orekit.estimation.measurements;
 import java.util.List;
 
 import org.orekit.propagation.SpacecraftState;
-import org.orekit.utils.ParameterDriversProvider;
+import org.orekit.utils.drivers.ParameterDriversProvider;
 
 
 /** Interface for measurements used for orbit determination.
  * <p>
  * The most important methods of this interface allow to:
+ * </p>
  * <ul>
  *   <li>get the observed value,</li>
  *   <li>estimate the theoretical value of a measurement,</li>
- *   <li>compute the corresponding partial derivatives (with respect to state and parameters)</li>
+ *   <li>compute the corresponding partial derivatives (with respect to Cartesian state and parameters)</li>
  * </ul>
- *
  * <p>
  * The estimated theoretical values can be modified by registering one or several {@link
  * EstimationModifier EstimationModifier} objects. These objects will manage notions
@@ -96,7 +96,7 @@ public interface ObservedMeasurement<T extends ObservedMeasurement<T>> extends C
         return getMeasurementQuality().getStandardDeviations();
     }
 
-    /** Get the base weight associated with the measurement
+    /** Get the base weight associated with the measurement.
      * <p>
      * The base weight is used on residuals already normalized thanks to
      * {@link #getTheoreticalStandardDeviation()} to increase or

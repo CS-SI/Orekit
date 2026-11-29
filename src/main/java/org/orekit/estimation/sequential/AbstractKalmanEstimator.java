@@ -25,7 +25,7 @@ import org.hipparchus.linear.RealVector;
 import org.orekit.estimation.ParameterEstimator;
 import org.orekit.propagation.conversion.PropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 /**
  * Base class for Kalman estimators.
@@ -56,7 +56,7 @@ public abstract class AbstractKalmanEstimator implements ParameterEstimator {
     protected AbstractKalmanEstimator(final MatrixDecomposer decomposer,
                                       final List<? extends PropagatorBuilder> builders) {
         this.builders = builders;
-        this.referenceDate = builders.getFirst().getInitialOrbitDate();
+        this.referenceDate = builders.getFirst().getOrbitalStateFactory().getDate();
         this.decomposer = decomposer;
         this.observer = null;
     }

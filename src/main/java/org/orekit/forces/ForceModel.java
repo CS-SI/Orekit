@@ -16,6 +16,8 @@
  */
 package org.orekit.forces;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.hipparchus.CalculusFieldElement;
@@ -31,7 +33,8 @@ import org.orekit.propagation.numerical.FieldTimeDerivativesEquations;
 import org.orekit.propagation.numerical.TimeDerivativesEquations;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.utils.ParameterDriversProvider;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversProvider;
 
 /** This interface represents a force modifying spacecraft motion.
  *
@@ -45,7 +48,7 @@ import org.orekit.utils.ParameterDriversProvider;
  * TimeDerivativesEquations)} method. The force model instance will extract all the
  * state data it needs (date, position, velocity, frame, attitude, mass) from the first
  * parameter. From these state data, it will compute the perturbing acceleration. It
- * will then add this acceleration to the second parameter which will take thins
+ * will then add this acceleration to the second parameter which will take this
  * contribution into account and will use the Gauss equations to evaluate its impact
  * on the global state derivative.
  * </p>
@@ -117,8 +120,8 @@ public interface ForceModel extends ParameterDriversProvider, EventDetectorsProv
      * @param adder object where the contribution should be added
      */
     default void addContribution(final SpacecraftState s, final TimeDerivativesEquations adder) {
-        final double[] parameters = getParameters(s.getDate());
-        adder.addNonKeplerianAcceleration(acceleration(s, getParameters(s.getDate())));
+        final double[] parameters = getParameters();
+        adder.addNonKeplerianAcceleration(acceleration(s, getParameters()));
         adder.addMassDerivative(getMassDerivative(s, parameters));
     }
 
@@ -128,8 +131,9 @@ public interface ForceModel extends ParameterDriversProvider, EventDetectorsProv
      * @param adder object where the contribution should be added
      * @param <T> type of the elements
      */
-    default <T extends CalculusFieldElement<T>> void addContribution(final FieldSpacecraftState<T> s, final FieldTimeDerivativesEquations<T> adder) {
-        final T[] parameters = getParameters(s.getDate().getField(), s.getDate());
+    default <T extends CalculusFieldElement<T>> void addContribution(final FieldSpacecraftState<T> s,
+                                                                     final FieldTimeDerivativesEquations<T> adder) {
+        final T[] parameters = getParameters(s.getDate().getField());
         adder.addNonKeplerianAcceleration(acceleration(s, parameters));
         adder.addMassDerivative(getMassDerivative(s, parameters));
     }
@@ -159,11 +163,12 @@ public interface ForceModel extends ParameterDriversProvider, EventDetectorsProv
 
     /** Check if force model depends on position only at a given, fixed date.
      * @return true if force model depends on position only, false
-     * if it depends on mass or velocity, either directly or due to a dependency
-     * on attitude
+     * if it depends on mass or velocity, either directly or due to a dependency on attitude. False by default.
      * @since 9.0
      */
-    boolean dependsOnPositionOnly();
+    default boolean dependsOnPositionOnly() {
+        return false;
+    }
 
     /** Check if force model depends on attitude's rotation rate or acceleration at a given, fixed date.
      * If false, it essentially means that at most the attitude's rotation is used when computing the acceleration vector.
@@ -193,4 +198,12 @@ public interface ForceModel extends ParameterDriversProvider, EventDetectorsProv
      * @since 9.0
      */
     <T extends CalculusFieldElement<T>> FieldVector3D<T> acceleration(FieldSpacecraftState<T> s, T[] parameters);
+
+    /** {@inheritDoc}
+     * By default, no parameters. Override, for instance, to enable partial derivatives.
+     * */
+    @Override
+    default List<ParameterDriver> getParametersDrivers() {
+        return Collections.emptyList();
+    }
 }

@@ -112,6 +112,28 @@ class KeplerianOrbitTest {
     }
 
     @Test
+    void testGetPositionVelocity() {
+        final Orbit orbit =
+                new KeplerianOrbit(new PVCoordinates(new Vector3D(1, 0.1, 10),
+                        new Vector3D(-1, -0.1, 10), new Vector3D(10, 1.0, 100)),
+                        FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, 1.);
+        Assertions.assertArrayEquals(orbit.getPosition().toArray(), orbit.getPosition(orbit.getFrame()).toArray());
+        Assertions.assertArrayEquals(orbit.getVelocity().toArray(), orbit.getVelocity(orbit.getFrame()).toArray());
+    }
+
+    @Test
+    void testGetPVCoordinates() {
+        final Orbit orbit =
+                new KeplerianOrbit(new PVCoordinates(new Vector3D(1, 0.1, 10),
+                        new Vector3D(-1, -0.1, 10), new Vector3D(10, 1.0, 100)),
+                        FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, 1.);
+        final Frame frame = FramesFactory.getGCRF();
+        final PVCoordinates pv = orbit.getPVCoordinates(frame);
+        Assertions.assertArrayEquals(pv.getPosition().toArray(), orbit.getPosition(frame).toArray(), 1e-10);
+        Assertions.assertArrayEquals(pv.getVelocity().toArray(), orbit.getVelocity(frame).toArray());
+    }
+
+    @Test
     void testKeplerianToKeplerian() {
 
         // elliptic orbit
@@ -128,7 +150,7 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(param.getA(), kep.getA(), Utils.epsilonTest * kep.getA());
         Assertions.assertEquals(param.getE(), kep.getE(), Utils.epsilonE * FastMath.abs(kep.getE()));
         Assertions.assertEquals(MathUtils.normalizeAngle(param.getI(), kep.getI()), kep.getI(), Utils.epsilonAngle * FastMath.abs(kep.getI()));
-        Assertions.assertEquals(MathUtils.normalizeAngle(param.getPerigeeArgument(), kep.getPerigeeArgument()), kep.getPerigeeArgument(), Utils.epsilonAngle * FastMath.abs(kep.getPerigeeArgument()));
+        Assertions.assertEquals(MathUtils.normalizeAngle(param.getPeriapsisArgument(), kep.getPeriapsisArgument()), kep.getPeriapsisArgument(), Utils.epsilonAngle * FastMath.abs(kep.getPeriapsisArgument()));
         Assertions.assertEquals(MathUtils.normalizeAngle(param.getRightAscensionOfAscendingNode(), kep.getRightAscensionOfAscendingNode()), kep.getRightAscensionOfAscendingNode(), Utils.epsilonAngle * FastMath.abs(kep.getRightAscensionOfAscendingNode()));
         Assertions.assertEquals(MathUtils.normalizeAngle(param.getMeanAnomaly(), kep.getMeanAnomaly()), kep.getMeanAnomaly(), Utils.epsilonAngle * FastMath.abs(kep.getMeanAnomaly()));
 
@@ -164,7 +186,7 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(paramHyp.getA(), kepHyp.getA(), Utils.epsilonTest * FastMath.abs(kepHyp.getA()));
         Assertions.assertEquals(paramHyp.getE(), kepHyp.getE(), Utils.epsilonE * FastMath.abs(kepHyp.getE()));
         Assertions.assertEquals(MathUtils.normalizeAngle(paramHyp.getI(), kepHyp.getI()), kepHyp.getI(), Utils.epsilonAngle * FastMath.abs(kepHyp.getI()));
-        Assertions.assertEquals(MathUtils.normalizeAngle(paramHyp.getPerigeeArgument(), kepHyp.getPerigeeArgument()), kepHyp.getPerigeeArgument(), Utils.epsilonAngle * FastMath.abs(kepHyp.getPerigeeArgument()));
+        Assertions.assertEquals(MathUtils.normalizeAngle(paramHyp.getPeriapsisArgument(), kepHyp.getPeriapsisArgument()), kepHyp.getPeriapsisArgument(), Utils.epsilonAngle * FastMath.abs(kepHyp.getPeriapsisArgument()));
         Assertions.assertEquals(MathUtils.normalizeAngle(paramHyp.getRightAscensionOfAscendingNode(), kepHyp.getRightAscensionOfAscendingNode()), kepHyp.getRightAscensionOfAscendingNode(), Utils.epsilonAngle * FastMath.abs(kepHyp.getRightAscensionOfAscendingNode()));
         Assertions.assertEquals(MathUtils.normalizeAngle(paramHyp.getMeanAnomaly(), kepHyp.getMeanAnomaly()), kepHyp.getMeanAnomaly(), Utils.epsilonAngle * FastMath.abs(kepHyp.getMeanAnomaly()));
 
@@ -224,27 +246,27 @@ class KeplerianOrbitTest {
         double E = 2 * FastMath.atan(eRatio * FastMath.tan(v / 2));
         double M = E - e * FastMath.sin(E);
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), v , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertEquals(p.getTrueAnomaly(), v, Utils.epsilonAngle * FastMath.abs(v));
         Assertions.assertEquals(p.getEccentricAnomaly(), E, Utils.epsilonAngle * FastMath.abs(E));
         Assertions.assertEquals(p.getMeanAnomaly(), M, Utils.epsilonAngle * FastMath.abs(M));
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), 0 , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), E , PositionAngleType.ECCENTRIC,
                                     p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertEquals(p.getTrueAnomaly(), v, Utils.epsilonAngle * FastMath.abs(v));
         Assertions.assertEquals(p.getEccentricAnomaly(), E, Utils.epsilonAngle * FastMath.abs(E));
         Assertions.assertEquals(p.getMeanAnomaly(), M, Utils.epsilonAngle * FastMath.abs(M));
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), 0 , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), M, PositionAngleType.MEAN,
                                     p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertEquals(p.getTrueAnomaly(), v, Utils.epsilonAngle * FastMath.abs(v));
@@ -252,33 +274,33 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(p.getMeanAnomaly(), M, Utils.epsilonAngle * FastMath.abs(M));
 
         // circular orbit
-        p = new KeplerianOrbit(p.getA(), 0, p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), 0, p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), p.getLv() , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
 
         E = v;
         M = E;
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), v , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertEquals(p.getTrueAnomaly(), v, Utils.epsilonAngle * FastMath.abs(v));
         Assertions.assertEquals(p.getEccentricAnomaly(), E, Utils.epsilonAngle * FastMath.abs(E));
         Assertions.assertEquals(p.getMeanAnomaly(), M, Utils.epsilonAngle * FastMath.abs(M));
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), 0 , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), E , PositionAngleType.ECCENTRIC, p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertEquals(p.getTrueAnomaly(), v, Utils.epsilonAngle * FastMath.abs(v));
         Assertions.assertEquals(p.getEccentricAnomaly(), E, Utils.epsilonAngle * FastMath.abs(E));
         Assertions.assertEquals(p.getMeanAnomaly(), M, Utils.epsilonAngle * FastMath.abs(M));
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), 0 , PositionAngleType.TRUE,
                                     p.getFrame(), p.getDate(), p.getMu());
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                     p.getRightAscensionOfAscendingNode(), M, PositionAngleType.MEAN,
                                     p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertEquals(p.getTrueAnomaly(), v, Utils.epsilonAngle * FastMath.abs(v));
@@ -357,18 +379,18 @@ class KeplerianOrbitTest {
         Vector3D velocity = p.getVelocity();
         Vector3D momentum = p.getPVCoordinates().getMomentum().normalize();
 
-        double apogeeRadius  = p.getA() * (1 + p.getE());
-        double perigeeRadius = p.getA() * (1 - p.getE());
+        double apoapsisRadius  = p.getA() * (1 + p.getE());
+        double periapsisRadius = p.getA() * (1 - p.getE());
 
         for (double lv = 0; lv <= 2 * FastMath.PI; lv += 2 * FastMath.PI/100.) {
-            p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+            p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                    p.getRightAscensionOfAscendingNode(), lv , PositionAngleType.TRUE,
                                    p.getFrame(), p.getDate(), p.getMu());
             position = p.getPosition();
 
-            // test if the norm of the position is in the range [perigee radius, apogee radius]
-            Assertions.assertTrue((position.getNorm() - apogeeRadius)  <= (  apogeeRadius * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm() - perigeeRadius) >= (- perigeeRadius * Utils.epsilonTest));
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
+            Assertions.assertTrue((position.getNorm() - apoapsisRadius)  <= (  apoapsisRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - periapsisRadius) >= (- periapsisRadius * Utils.epsilonTest));
 
             position = position.normalize();
             velocity = p.getVelocity();
@@ -384,25 +406,25 @@ class KeplerianOrbitTest {
         }
 
         // apsides
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                p.getRightAscensionOfAscendingNode(), 0 , PositionAngleType.TRUE, p.getFrame(), p.getDate(), p.getMu());
-        Assertions.assertEquals(p.getPosition().getNorm(), perigeeRadius, perigeeRadius * Utils.epsilonTest);
+        Assertions.assertEquals(p.getPosition().getNorm(), periapsisRadius, periapsisRadius * Utils.epsilonTest);
 
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
                                p.getRightAscensionOfAscendingNode(), FastMath.PI , PositionAngleType.TRUE, p.getFrame(), p.getDate(), p.getMu());
-        Assertions.assertEquals(p.getPosition().getNorm(), apogeeRadius, apogeeRadius * Utils.epsilonTest);
+        Assertions.assertEquals(p.getPosition().getNorm(), apoapsisRadius, apoapsisRadius * Utils.epsilonTest);
 
         // nodes
         // descending node
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
-                               p.getRightAscensionOfAscendingNode(), FastMath.PI - p.getPerigeeArgument() , PositionAngleType.TRUE,
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
+                               p.getRightAscensionOfAscendingNode(), FastMath.PI - p.getPeriapsisArgument() , PositionAngleType.TRUE,
                                p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertTrue(FastMath.abs(p.getPosition().getZ()) < p.getPosition().getNorm() * Utils.epsilonTest);
         Assertions.assertTrue(p.getVelocity().getZ() < 0);
 
         // ascending node
-        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPerigeeArgument(),
-                               p.getRightAscensionOfAscendingNode(), 2.0 * FastMath.PI - p.getPerigeeArgument() , PositionAngleType.TRUE,
+        p = new KeplerianOrbit(p.getA(), p.getE(), p.getI(), p.getPeriapsisArgument(),
+                               p.getRightAscensionOfAscendingNode(), 2.0 * FastMath.PI - p.getPeriapsisArgument() , PositionAngleType.TRUE,
                                p.getFrame(), p.getDate(), p.getMu());
         Assertions.assertTrue(FastMath.abs(p.getPosition().getZ()) < p.getPosition().getNorm() * Utils.epsilonTest);
         Assertions.assertTrue(p.getVelocity().getZ() > 0);
@@ -417,21 +439,21 @@ class KeplerianOrbitTest {
         velocity = pCirEqua.getVelocity();
         momentum = Vector3D.crossProduct(position, velocity).normalize();
 
-        apogeeRadius  = pCirEqua.getA() * (1 + pCirEqua.getE());
-        perigeeRadius = pCirEqua.getA() * (1 - pCirEqua.getE());
-        // test if apogee equals perigee
-        Assertions.assertEquals(perigeeRadius, apogeeRadius, 1.e+4 * Utils.epsilonTest * apogeeRadius);
+        apoapsisRadius  = pCirEqua.getA() * (1 + pCirEqua.getE());
+        periapsisRadius = pCirEqua.getA() * (1 - pCirEqua.getE());
+        // test if apoapsis equals periapsis
+        Assertions.assertEquals(periapsisRadius, apoapsisRadius, 1.e+4 * Utils.epsilonTest * apoapsisRadius);
 
         for (double lv = 0; lv <= 2 * FastMath.PI; lv += 2 * FastMath.PI/100.) {
-            pCirEqua = new KeplerianOrbit(pCirEqua.getA(), pCirEqua.getE(), pCirEqua.getI(), pCirEqua.getPerigeeArgument(),
+            pCirEqua = new KeplerianOrbit(pCirEqua.getA(), pCirEqua.getE(), pCirEqua.getI(), pCirEqua.getPeriapsisArgument(),
                                           pCirEqua.getRightAscensionOfAscendingNode(), lv, PositionAngleType.TRUE,
                                           pCirEqua.getFrame(), pCirEqua.getDate(), pCirEqua.getMu());
             position = pCirEqua.getPosition();
 
-            // test if the norm pf the position is in the range [perigee radius, apogee radius]
+            // test if the norm pf the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm() - apogeeRadius)  <= (  apogeeRadius * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm() - perigeeRadius) >= (- perigeeRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - apoapsisRadius)  <= (  apoapsisRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - periapsisRadius) >= (- periapsisRadius * Utils.epsilonTest));
 
             position = position.normalize();
             velocity = pCirEqua.getVelocity();
@@ -506,8 +528,8 @@ class KeplerianOrbitTest {
                                                   PositionAngleType.TRUE,
                                                   FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH,
                                                   mu);
-        Vector3D perigeeP  = orbit.getPosition();
-        Vector3D u = perigeeP.normalize();
+        Vector3D periapsisP  = orbit.getPosition();
+        Vector3D u = periapsisP.normalize();
         Vector3D focus1 = Vector3D.ZERO;
         Vector3D focus2 = new Vector3D(-2 * orbit.getA() * orbit.getE(), u);
         for (double dt = -5000; dt < 5000; dt += 60) {
@@ -528,11 +550,11 @@ class KeplerianOrbitTest {
                                                   PositionAngleType.MEAN,
                                                   FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH,
                                                   mu);
-        Vector3D perigeeP  = new KeplerianOrbit(orbit.getA(), orbit.getE(), orbit.getI(),
-                                                orbit.getPerigeeArgument(), orbit.getRightAscensionOfAscendingNode(),
+        Vector3D periapsisP  = new KeplerianOrbit(orbit.getA(), orbit.getE(), orbit.getI(),
+                                                orbit.getPeriapsisArgument(), orbit.getRightAscensionOfAscendingNode(),
                                                 0.0, PositionAngleType.TRUE, orbit.getFrame(),
                                                 orbit.getDate(), orbit.getMu()).getPosition();
-        Vector3D u = perigeeP.normalize();
+        Vector3D u = periapsisP.normalize();
         Vector3D focus1 = Vector3D.ZERO;
         Vector3D focus2 = new Vector3D(-2 * orbit.getA() * orbit.getE(), u);
         for (double dt = -5000; dt < 5000; dt += 60) {
@@ -985,10 +1007,10 @@ class KeplerianOrbitTest {
                           32 * (oP3h.getI()                             - oM3h.getI()) -
                          168 * (oP2h.getI()                             - oM2h.getI()) +
                          672 * (oP1h.getI()                             - oM1h.getI())) / (840 * h);
-        jacobian[3][i] = (-3 * (oP4h.getPerigeeArgument()               - oM4h.getPerigeeArgument()) +
-                          32 * (oP3h.getPerigeeArgument()               - oM3h.getPerigeeArgument()) -
-                         168 * (oP2h.getPerigeeArgument()               - oM2h.getPerigeeArgument()) +
-                         672 * (oP1h.getPerigeeArgument()               - oM1h.getPerigeeArgument())) / (840 * h);
+        jacobian[3][i] = (-3 * (oP4h.getPeriapsisArgument()               - oM4h.getPeriapsisArgument()) +
+                          32 * (oP3h.getPeriapsisArgument()               - oM3h.getPeriapsisArgument()) -
+                         168 * (oP2h.getPeriapsisArgument()               - oM2h.getPeriapsisArgument()) +
+                         672 * (oP1h.getPeriapsisArgument()               - oM1h.getPeriapsisArgument())) / (840 * h);
         jacobian[4][i] = (-3 * (oP4h.getRightAscensionOfAscendingNode() - oM4h.getRightAscensionOfAscendingNode()) +
                           32 * (oP3h.getRightAscensionOfAscendingNode() - oM3h.getRightAscensionOfAscendingNode()) -
                          168 * (oP2h.getRightAscensionOfAscendingNode() - oM2h.getRightAscensionOfAscendingNode()) +
@@ -1006,12 +1028,37 @@ class KeplerianOrbitTest {
                                                     0.0, PositionAngleType.MEAN,
                                                     FramesFactory.getEME2000(), date,
                                                     Constants.EIGEN5C_EARTH_MU);
-        EquinoctialOrbit equ = (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(initial);
-        KeplerianOrbit converted = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(equ);
+        EquinoctialOrbit equ = (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(initial);
+        KeplerianOrbit converted = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(equ);
         Assertions.assertEquals(FastMath.PI,
                             MathUtils.normalizeAngle(converted.getRightAscensionOfAscendingNode() +
-                                                     converted.getPerigeeArgument(), FastMath.PI),
+                                                     converted.getPeriapsisArgument(), FastMath.PI),
                             1.0e-10);
+    }
+
+    @Test
+    void testShiftedByZero() {
+        // GIVEN
+        final Vector3D position = new Vector3D(-29536113.0, 30329259.0, -100125.0);
+        final Vector3D velocity = new Vector3D(-2194.0, -2141.0, -8.0);
+        final Vector3D acceleration = new Vector3D(1.0, 0.0, 0.0);
+        final PVCoordinates pvCoordinates = new PVCoordinates(position, velocity, acceleration);
+        final KeplerianOrbit expected = new KeplerianOrbit(pvCoordinates, FramesFactory.getGCRF(), date, mu);
+        // WHEN
+        final KeplerianOrbit actual = expected.shiftedBy(0.);
+        // THEN
+        Assertions.assertEquals(expected.getMu(), actual.getMu());
+        Assertions.assertEquals(expected.getDate(), actual.getDate());
+        Assertions.assertEquals(expected.getFrame(), actual.getFrame());
+        final double[] actualElements = new double[6];
+        final double[] actualRates = actualElements.clone();
+        final double[] expectedElements = new double[6];
+        final double[] expectedRates = expectedElements.clone();
+        final OrbitParamsType orbitType = expected.getType();
+        orbitType.mapOrbitToArray(expected, expected.getCachedPositionAngleType(), expectedElements, expectedRates);
+        orbitType.mapOrbitToArray(actual, actual.getCachedPositionAngleType(), actualElements, actualRates);
+        Assertions.assertArrayEquals(expectedElements, actualElements, 1e-7);
+        Assertions.assertArrayEquals(expectedRates, actualRates, 1e-10);
     }
 
     @Test
@@ -1071,7 +1118,7 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(0., orbit.getHyDot());
         Assertions.assertEquals(0., orbit.getEDot());
         Assertions.assertEquals(0., orbit.getIDot());
-        Assertions.assertEquals(0., orbit.getPerigeeArgumentDot());
+        Assertions.assertEquals(0., orbit.getPeriapsisArgumentDot());
         Assertions.assertEquals(0., orbit.getRightAscensionOfAscendingNodeDot());
 
     }
@@ -1087,6 +1134,38 @@ class KeplerianOrbitTest {
         });
         return diff.value(factory.variable(0, 0.0)).getPartialDerivative(1);
      }
+
+    @Test
+    void testKeplerianShiftedBy() {
+        // GIVEN
+        final KeplerianOrbit kepOrbit = new KeplerianOrbit(42166712.0, 0.005, 0.025, 0.17, 0.34,
+                0.4, PositionAngleType.MEAN, FramesFactory.getEME2000(), date, mu);
+        final double dt = 1000;
+        // WHEN
+        final KeplerianOrbit actual = kepOrbit.keplerianShiftedBy(dt);
+        // THEN
+        final KeplerianOrbit expected = kepOrbit.shiftedBy(dt);
+        Assertions.assertEquals(expected.getDate(), actual.getDate());
+        Assertions.assertEquals(expected.getFrame(), actual.getFrame());
+        Assertions.assertEquals(expected.getMu(), actual.getMu());
+        Assertions.assertEquals(expected.getType(), actual.getType());
+        Assertions.assertEquals(expected.getKeplerianParameters(), actual.getKeplerianParameters());
+    }
+
+    @Test
+    void testGetPosition() {
+        // GIVEN
+        final KeplerianOrbit kepOrbit = new KeplerianOrbit(42166712.0, 0.005, 0.025, 0.17, 0.34,
+                0.4, PositionAngleType.MEAN, FramesFactory.getEME2000(), date, mu);
+        final double dt = 1000;
+        final Frame frame = FramesFactory.getTOD(true);
+        final AbsoluteDate shifted = kepOrbit.getDate().shiftedBy(dt);
+        // WHEN
+        final Vector3D actual = kepOrbit.getPosition(shifted, frame);
+        // THEN
+        final Vector3D expected = kepOrbit.keplerianShiftedBy(dt).getPosition(shifted, frame);
+        Assertions.assertArrayEquals(expected.toArray(), actual.toArray(), 1.0e-10);
+    }
 
     @Test
     void testNonKeplerianEllipticDerivatives() {
@@ -1129,8 +1208,8 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getI()),
                             orbit.getIDot(),
                             5.8e-16);
-        Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getPerigeeArgument()),
-                            orbit.getPerigeeArgumentDot(),
+        Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getPeriapsisArgument()),
+                            orbit.getPeriapsisArgumentDot(),
                             1.5e-12);
         Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getRightAscensionOfAscendingNode()),
                             orbit.getRightAscensionOfAscendingNodeDot(),
@@ -1197,8 +1276,8 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getI()),
                             orbit.getIDot(),
                             3.6e-15);
-        Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getPerigeeArgument()),
-                            orbit.getPerigeeArgumentDot(),
+        Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getPeriapsisArgument()),
+                            orbit.getPeriapsisArgumentDot(),
                             9.4e-16);
         Assertions.assertEquals(differentiate(pv, frame, mu, shifted -> shifted.getRightAscensionOfAscendingNode()),
                             orbit.getRightAscensionOfAscendingNodeDot(),
@@ -1251,25 +1330,25 @@ class KeplerianOrbitTest {
             final KeplerianOrbit rebuilt = new KeplerianOrbit(orbit.getA(),
                                                               orbit.getE(),
                                                               orbit.getI(),
-                                                              orbit.getPerigeeArgument(),
+                                                              orbit.getPeriapsisArgument(),
                                                               orbit.getRightAscensionOfAscendingNode(),
                                                               orbit.getAnomaly(type),
                                                               orbit.getADot(),
                                                               orbit.getEDot(),
                                                               orbit.getIDot(),
-                                                              orbit.getPerigeeArgumentDot(),
+                                                              orbit.getPeriapsisArgumentDot(),
                                                               orbit.getRightAscensionOfAscendingNodeDot(),
                                                               orbit.getAnomalyDot(type),
                                                               type, orbit.getFrame(), orbit.getDate(), orbit.getMu());
             MatcherAssert.assertThat(rebuilt.getA(),                                relativelyCloseTo(orbit.getA(),                                1));
             MatcherAssert.assertThat(rebuilt.getE(),                                relativelyCloseTo(orbit.getE(),                                1));
             MatcherAssert.assertThat(rebuilt.getI(),                                relativelyCloseTo(orbit.getI(),                                1));
-            MatcherAssert.assertThat(rebuilt.getPerigeeArgument(),                  relativelyCloseTo(orbit.getPerigeeArgument(),                  1));
+            MatcherAssert.assertThat(rebuilt.getPeriapsisArgument(),                  relativelyCloseTo(orbit.getPeriapsisArgument(),                  1));
             MatcherAssert.assertThat(rebuilt.getRightAscensionOfAscendingNode(),    relativelyCloseTo(orbit.getRightAscensionOfAscendingNode(),    1));
             MatcherAssert.assertThat(rebuilt.getADot(),                             relativelyCloseTo(orbit.getADot(),                             1));
             MatcherAssert.assertThat(rebuilt.getEDot(),                             relativelyCloseTo(orbit.getEDot(),                             1));
             MatcherAssert.assertThat(rebuilt.getIDot(),                             relativelyCloseTo(orbit.getIDot(),                             1));
-            MatcherAssert.assertThat(rebuilt.getPerigeeArgumentDot(),               relativelyCloseTo(orbit.getPerigeeArgumentDot(),               1));
+            MatcherAssert.assertThat(rebuilt.getPeriapsisArgumentDot(),               relativelyCloseTo(orbit.getPeriapsisArgumentDot(),               1));
             MatcherAssert.assertThat(rebuilt.getRightAscensionOfAscendingNodeDot(), relativelyCloseTo(orbit.getRightAscensionOfAscendingNodeDot(), 1));
             for (PositionAngleType type2 : PositionAngleType.values()) {
                 MatcherAssert.assertThat(rebuilt.getAnomaly(type2),    relativelyCloseTo(orbit.getAnomaly(type2),    1));
@@ -1294,25 +1373,25 @@ class KeplerianOrbitTest {
             final KeplerianOrbit rebuilt = new KeplerianOrbit(orbit.getA(),
                                                               orbit.getE(),
                                                               orbit.getI(),
-                                                              orbit.getPerigeeArgument(),
+                                                              orbit.getPeriapsisArgument(),
                                                               orbit.getRightAscensionOfAscendingNode(),
                                                               orbit.getAnomaly(type),
                                                               orbit.getADot(),
                                                               orbit.getEDot(),
                                                               orbit.getIDot(),
-                                                              orbit.getPerigeeArgumentDot(),
+                                                              orbit.getPeriapsisArgumentDot(),
                                                               orbit.getRightAscensionOfAscendingNodeDot(),
                                                               orbit.getAnomalyDot(type),
                                                               type, orbit.getFrame(), orbit.getDate(), orbit.getMu());
             MatcherAssert.assertThat(rebuilt.getA(),                                relativelyCloseTo(orbit.getA(),                                1));
             MatcherAssert.assertThat(rebuilt.getE(),                                relativelyCloseTo(orbit.getE(),                                1));
             MatcherAssert.assertThat(rebuilt.getI(),                                relativelyCloseTo(orbit.getI(),                                1));
-            MatcherAssert.assertThat(rebuilt.getPerigeeArgument(),                  relativelyCloseTo(orbit.getPerigeeArgument(),                  1));
+            MatcherAssert.assertThat(rebuilt.getPeriapsisArgument(),                  relativelyCloseTo(orbit.getPeriapsisArgument(),                  1));
             MatcherAssert.assertThat(rebuilt.getRightAscensionOfAscendingNode(),    relativelyCloseTo(orbit.getRightAscensionOfAscendingNode(),    1));
             MatcherAssert.assertThat(rebuilt.getADot(),                             relativelyCloseTo(orbit.getADot(),                             1));
             MatcherAssert.assertThat(rebuilt.getEDot(),                             relativelyCloseTo(orbit.getEDot(),                             1));
             MatcherAssert.assertThat(rebuilt.getIDot(),                             relativelyCloseTo(orbit.getIDot(),                             1));
-            MatcherAssert.assertThat(rebuilt.getPerigeeArgumentDot(),               relativelyCloseTo(orbit.getPerigeeArgumentDot(),               1));
+            MatcherAssert.assertThat(rebuilt.getPeriapsisArgumentDot(),               relativelyCloseTo(orbit.getPeriapsisArgumentDot(),               1));
             MatcherAssert.assertThat(rebuilt.getRightAscensionOfAscendingNodeDot(), relativelyCloseTo(orbit.getRightAscensionOfAscendingNodeDot(), 1));
             for (PositionAngleType type2 : PositionAngleType.values()) {
                 MatcherAssert.assertThat(rebuilt.getAnomaly(type2),    relativelyCloseTo(orbit.getAnomaly(type2),    3));
@@ -1359,15 +1438,15 @@ class KeplerianOrbitTest {
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(0.0101, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             Orbit converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            KeplerianOrbit rebuilt = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(converted);
+            KeplerianOrbit rebuilt = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(orbit.getADot(),                             rebuilt.getADot(),                             3.0e-13);
             Assertions.assertEquals(orbit.getEDot(),                             rebuilt.getEDot(),                             1.0e-15);
             Assertions.assertEquals(orbit.getIDot(),                             rebuilt.getIDot(),                             1.0e-15);
-            Assertions.assertEquals(orbit.getPerigeeArgumentDot(),               rebuilt.getPerigeeArgumentDot(),               1.0e-15);
+            Assertions.assertEquals(orbit.getPeriapsisArgumentDot(),               rebuilt.getPeriapsisArgumentDot(),               1.0e-15);
             Assertions.assertEquals(orbit.getRightAscensionOfAscendingNodeDot(), rebuilt.getRightAscensionOfAscendingNodeDot(), 1.0e-15);
             Assertions.assertEquals(orbit.getTrueAnomalyDot(),                   rebuilt.getTrueAnomalyDot(),                   1.0e-15);
         }
@@ -1389,15 +1468,15 @@ class KeplerianOrbitTest {
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(4.78e-4, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-6);
 
-        OrbitType type = OrbitType.CARTESIAN;
+        OrbitParamsType type = OrbitParamsType.CARTESIAN;
         Orbit converted = type.convertType(orbit);
         Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-        KeplerianOrbit rebuilt = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(converted);
+        KeplerianOrbit rebuilt = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(converted);
         Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
         Assertions.assertEquals(orbit.getADot(),                             rebuilt.getADot(),                             3.0e-13);
         Assertions.assertEquals(orbit.getEDot(),                             rebuilt.getEDot(),                             1.0e-15);
         Assertions.assertEquals(orbit.getIDot(),                             rebuilt.getIDot(),                             1.0e-15);
-        Assertions.assertEquals(orbit.getPerigeeArgumentDot(),               rebuilt.getPerigeeArgumentDot(),               1.0e-15);
+        Assertions.assertEquals(orbit.getPeriapsisArgumentDot(),               rebuilt.getPeriapsisArgumentDot(),               1.0e-15);
         Assertions.assertEquals(orbit.getRightAscensionOfAscendingNodeDot(), rebuilt.getRightAscensionOfAscendingNodeDot(), 1.0e-15);
         Assertions.assertEquals(orbit.getTrueAnomalyDot(),                   rebuilt.getTrueAnomalyDot(),                   1.0e-15);
 
@@ -1410,7 +1489,7 @@ class KeplerianOrbitTest {
                 Vector3D.MINUS_K.scalarMultiply(0.1), Vector3D.MINUS_I);
         final CartesianOrbit cartesianOrbit = new CartesianOrbit(pvCoordinates, FramesFactory.getEME2000(),
                 AbsoluteDate.ARBITRARY_EPOCH, 1.);
-        final KeplerianOrbit keplerianOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(cartesianOrbit);
+        final KeplerianOrbit keplerianOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(cartesianOrbit);
         // WHEN
         final Vector3D nonKeplerianAcceleration = keplerianOrbit.nonKeplerianAcceleration();
         // THEN
@@ -1465,7 +1544,7 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(orbit.getI(), orbitWithoutRates.getI());
         Assertions.assertEquals(orbit.getRightAscensionOfAscendingNode(),
                 orbitWithoutRates.getRightAscensionOfAscendingNode());
-        Assertions.assertEquals(orbit.getPerigeeArgument(), orbitWithoutRates.getPerigeeArgument());
+        Assertions.assertEquals(orbit.getPeriapsisArgument(), orbitWithoutRates.getPeriapsisArgument());
         Assertions.assertEquals(orbit.getTrueAnomaly(), orbitWithoutRates.getTrueAnomaly());
     }
 
@@ -1527,41 +1606,41 @@ class KeplerianOrbitTest {
                                           -6.28, 6.28, 12.56, PositionAngleType.MEAN,
                                           FramesFactory.getEME2000(), date, mu);
 
-        KeplerianOrbit normalized1 = (KeplerianOrbit) OrbitType.KEPLERIAN.normalize(withoutDerivatives, ref);
+        KeplerianOrbit normalized1 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.normalize(withoutDerivatives, ref);
         Assertions.assertFalse(normalized1.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized1.getA() - withoutDerivatives.getA(), 1.0e-6);
         Assertions.assertEquals(0.0, normalized1.getE() - withoutDerivatives.getE(), 1.0e-10);
         Assertions.assertEquals(0.0, normalized1.getI() - withoutDerivatives.getI(), 1.0e-10);
-        Assertions.assertEquals(-MathUtils.TWO_PI, normalized1.getPerigeeArgument()               - withoutDerivatives.getPerigeeArgument(),               1.0e-10);
+        Assertions.assertEquals(-MathUtils.TWO_PI, normalized1.getPeriapsisArgument()               - withoutDerivatives.getPeriapsisArgument(),               1.0e-10);
         Assertions.assertEquals(+MathUtils.TWO_PI, normalized1.getRightAscensionOfAscendingNode() - withoutDerivatives.getRightAscensionOfAscendingNode(), 1.0e-10);
         Assertions.assertEquals(2 * MathUtils.TWO_PI, normalized1.getTrueAnomaly()                - withoutDerivatives.getTrueAnomaly(),                   1.0e-10);
         Assertions.assertEquals(withoutDerivatives.getADot(), normalized1.getADot());
         Assertions.assertEquals(withoutDerivatives.getEDot(), normalized1.getEDot());
         Assertions.assertEquals(withoutDerivatives.getIDot(), normalized1.getIDot());
-        Assertions.assertEquals(withoutDerivatives.getPerigeeArgumentDot(), normalized1.getPerigeeArgumentDot());
+        Assertions.assertEquals(withoutDerivatives.getPeriapsisArgumentDot(), normalized1.getPeriapsisArgumentDot());
         Assertions.assertEquals(withoutDerivatives.getRightAscensionOfAscendingNodeDot(), normalized1.getRightAscensionOfAscendingNodeDot());
         Assertions.assertEquals(withoutDerivatives.getTrueAnomalyDot(), normalized1.getTrueAnomalyDot());
 
         double[] p = new double[6];
-        OrbitType.KEPLERIAN.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
-        KeplerianOrbit withDerivatives = (KeplerianOrbit) OrbitType.KEPLERIAN.mapArrayToOrbit(p,
+        OrbitParamsType.KEPLERIAN.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
+        KeplerianOrbit withDerivatives = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.mapArrayToOrbit(p,
                                                                                               new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 },
                                                                                               PositionAngleType.TRUE,
                                                                                               withoutDerivatives.getDate(),
                                                                                               withoutDerivatives.getMu(),
                                                                                               withoutDerivatives.getFrame());
-        KeplerianOrbit normalized2 = (KeplerianOrbit) OrbitType.KEPLERIAN.normalize(withDerivatives, ref);
+        KeplerianOrbit normalized2 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.normalize(withDerivatives, ref);
         Assertions.assertTrue(normalized2.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized2.getA() - withoutDerivatives.getA(), 1.0e-6);
         Assertions.assertEquals(0.0, normalized2.getE() - withoutDerivatives.getE(), 1.0e-10);
         Assertions.assertEquals(0.0, normalized2.getI() - withoutDerivatives.getI(), 1.0e-10);
-        Assertions.assertEquals(-MathUtils.TWO_PI, normalized2.getPerigeeArgument()               - withoutDerivatives.getPerigeeArgument(),               1.0e-10);
+        Assertions.assertEquals(-MathUtils.TWO_PI, normalized2.getPeriapsisArgument()               - withoutDerivatives.getPeriapsisArgument(),               1.0e-10);
         Assertions.assertEquals(+MathUtils.TWO_PI, normalized2.getRightAscensionOfAscendingNode() - withoutDerivatives.getRightAscensionOfAscendingNode(), 1.0e-10);
         Assertions.assertEquals(2 * MathUtils.TWO_PI, normalized2.getTrueAnomaly()                - withoutDerivatives.getTrueAnomaly(),                   1.0e-10);
         Assertions.assertEquals(0.0, normalized2.getADot() - withDerivatives.getADot(), 1.0e-10);
         Assertions.assertEquals(0.0, normalized2.getEDot() - withDerivatives.getEDot(), 1.0e-10);
         Assertions.assertEquals(0.0, normalized2.getIDot() - withDerivatives.getIDot(), 1.0e-10);
-        Assertions.assertEquals(0.0, normalized2.getPerigeeArgumentDot()               - withDerivatives.getPerigeeArgumentDot(),               1.0e-10);
+        Assertions.assertEquals(0.0, normalized2.getPeriapsisArgumentDot()               - withDerivatives.getPeriapsisArgumentDot(),               1.0e-10);
         Assertions.assertEquals(0.0, normalized2.getRightAscensionOfAscendingNodeDot() - withDerivatives.getRightAscensionOfAscendingNodeDot(), 1.0e-10);
         Assertions.assertEquals(0.0, normalized2.getTrueAnomalyDot()                   - withDerivatives.getTrueAnomalyDot(),                   1.0e-10);
 
@@ -1583,7 +1662,7 @@ class KeplerianOrbitTest {
         Assertions.assertEquals(orbit.shiftedBy(1).getA(), pvOrbit.shiftedBy(1).getA(), 1e-6);
         Assertions.assertEquals(orbit.shiftedBy(1).getE(), pvOrbit.shiftedBy(1).getE(), 1e-14);
         Assertions.assertEquals(orbit.shiftedBy(1).getI(), pvOrbit.shiftedBy(1).getI(), 1e-10);
-        Assertions.assertEquals(orbit.shiftedBy(1).getPerigeeArgument(), pvOrbit.shiftedBy(1).getPerigeeArgument(), 1e-10);
+        Assertions.assertEquals(orbit.shiftedBy(1).getPeriapsisArgument(), pvOrbit.shiftedBy(1).getPeriapsisArgument(), 1e-10);
         Assertions.assertEquals(orbit.shiftedBy(1).getRightAscensionOfAscendingNode(), pvOrbit.shiftedBy(1).getRightAscensionOfAscendingNode(), 1e-10);
         Assertions.assertEquals(orbit.shiftedBy(1).getTrueAnomaly(), pvOrbit.shiftedBy(1).getTrueAnomaly(), 1e-10);
 

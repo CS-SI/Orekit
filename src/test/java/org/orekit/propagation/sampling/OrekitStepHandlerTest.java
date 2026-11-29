@@ -27,7 +27,7 @@ import org.orekit.frames.FactoryManagedFrame;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.KeplerianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -68,14 +68,14 @@ public class OrekitStepHandlerTest {
         final double semimajorAxis = 8000e3; // meters
         final double eccentricity = 0.001; // unitless
         final double inclination = FastMath.toRadians(15.0);
-        final double argPerigee = FastMath.toRadians(10.0);
+        final double argPeriapsis = FastMath.toRadians(10.0);
         final double raan = FastMath.toRadians(45.0);
         final double trueAnomaly = FastMath.toRadians(10.0);
 
         KeplerianOrbit initialOrbit = new KeplerianOrbit(semimajorAxis,
                                                          eccentricity,
                                                          inclination,
-                                                         argPerigee, raan,
+                                                         argPeriapsis, raan,
                                                          trueAnomaly,
                                                          PositionAngleType.TRUE,
                                                          inertialFrame,
@@ -120,7 +120,7 @@ public class OrekitStepHandlerTest {
                 6378137 + 500e3, 1e-3, 0, 0, 0, 0,
                 PositionAngleType.TRUE, eci, date, Constants.EIGEN5C_EARTH_MU));
         propagator.setInitialState(ic);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         // detector triggers half way through second step
         DateDetector detector =
                 new DateDetector(date.shiftedBy(90)).withHandler(new ContinueOnEvent());

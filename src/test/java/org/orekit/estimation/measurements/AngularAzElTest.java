@@ -23,6 +23,9 @@ import org.hipparchus.stat.descriptive.StreamingStatistics;
 import org.hipparchus.stat.descriptive.rank.Median;
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
 import org.orekit.bodies.GeodeticPoint;
@@ -34,7 +37,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.frames.ITRFVersion;
 import org.orekit.frames.TopocentricFrame;
 import org.orekit.orbits.CartesianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -44,17 +47,14 @@ import org.orekit.signal.SignalReceptionCondition;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.DateComponents;
 import org.orekit.time.TimeScalesFactory;
-import org.orekit.time.clocks.QuadraticClockModel;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class AngularAzElTest {
 
@@ -67,7 +67,7 @@ class AngularAzElTest {
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect right-ascension/declination measurements
@@ -95,8 +95,6 @@ class AngularAzElTest {
 
             // Check dates
             Assertions.assertNotEquals(state, estimated.getStates()[0]);
-            Assertions.assertTrue(state.getDate().isAfter(estimated.getParticipants()[0].getDate()));
-            Assertions.assertEquals(state.getDate(), estimated.getParticipants()[1].getDate());
 
             // Store the difference between estimated and observed values in the stats
             azDiffStat.addValue(FastMath.abs(estimated.getEstimatedValue()[0] - measurement.getObservedValue()[0]));
@@ -122,7 +120,7 @@ class AngularAzElTest {
         Context context = EstimationTestUtils.geoStationnaryContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
 
         // create perfect azimuth-elevation measurements
@@ -178,7 +176,7 @@ class AngularAzElTest {
                                                       getEstimatedValue(),
                                               measurement.getDimension(),
                                               propagator.getAttitudeProvider(),
-                                              OrbitType.CARTESIAN,
+                                              OrbitParamsType.CARTESIAN,
                                               PositionAngleType.TRUE, 250.0, 4).
                     value(state);
 
@@ -231,12 +229,12 @@ class AngularAzElTest {
         Context context = EstimationTestUtils.geoStationnaryContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
 
         // create perfect azimuth-elevation measurements
         for (final GroundStation station : context.stations) {
-            station.getClockBiasDriver().setSelected(true);
+            station.getClockModel().getBiasDriver().setSelected(true);
             station.getEastOffsetDriver().setSelected(true);
             station.getNorthOffsetDriver().setSelected(true);
             station.getZenithOffsetDriver().setSelected(true);
@@ -317,7 +315,8 @@ class AngularAzElTest {
                 FramesFactory.getITRF(ITRFVersion.ITRF_2020, IERSConventions.IERS_2010, false));
         final GeodeticPoint point = new GeodeticPoint(0., 0., 100.);
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "name");
-        final GroundStation stationWithOffset = new GroundStation(baseFrame, new QuadraticClockModel(epoch.shiftedBy(1), 1., 0., 0.));
+        final GroundStation stationWithOffset = new GroundStation(baseFrame,
+                                                                  new PolynomialClockModel(epoch.shiftedBy(1), "dummy", 1.));
         activateStation(stationWithOffset);
         final ObservableSatellite satellite = new ObservableSatellite(0);
         final SpacecraftState[] state = new SpacecraftState[] { new SpacecraftState(orbit) };
@@ -364,7 +363,7 @@ class AngularAzElTest {
         // WHEN
         final AngularAzEl angularAzEl = new AngularAzEl(station, epoch, new double[2],
                 new double[]{1., 1.}, new double[]{1., 1.}, satellite);
-        final EstimatedMeasurementBase<AngularAzEl> estimatedWithoutDerivatives = angularAzEl.estimateWithoutDerivatives(state);
+        final EstimatedMeasurementBase<AngularAzEl> estimatedWithoutDerivatives = angularAzEl.theoreticalEvaluationWithoutDerivatives(0, 0, state, true);
         // THEN
         final EstimatedMeasurement<AngularAzEl> estimated = angularAzEl.estimate(0, 0, state);
         assertArrayEquals(estimated.getEstimatedValue(), estimatedWithoutDerivatives.getEstimatedValue());

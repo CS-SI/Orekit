@@ -36,19 +36,19 @@ import org.orekit.frames.ITRFVersion;
 import org.orekit.frames.TopocentricFrame;
 import org.orekit.models.earth.troposphere.ModifiedSaastamoinenModel;
 import org.orekit.orbits.CartesianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.time.clocks.QuadraticClockModel;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,7 +67,7 @@ class TDOATest {
 
         // Create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+                        context.createNumerical(OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -112,7 +112,7 @@ class TDOATest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -138,7 +138,7 @@ class TDOATest {
                                                           estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                                                           getEstimatedValue(),
                                                   1, propagator.getAttitudeProvider(),
-                                                  OrbitType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
+                                                  OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
             Assertions.assertEquals(finiteDifferencesJacobian[0].length, jacobian[0].length);
@@ -168,14 +168,14 @@ class TDOATest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
         final double clockOffset = 4.8e-9;
         for (final GroundStation station : Arrays.asList(context.TDOAstations.getKey(),
                                                          context.TDOAstations.getValue())) {
-            station.getClockBiasDriver().setValue(clockOffset);
+            station.getClockModel().getBiasDriver().setValue(clockOffset);
         }
         final List<ObservedMeasurement<?>> measurements =
                         EstimationTestUtils.createMeasurements(propagator,
@@ -203,7 +203,7 @@ class TDOATest {
                                                       estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                                                       getEstimatedValue(),
                                                   1, propagator.getAttitudeProvider(),
-               OrbitType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
+               OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 15.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
             Assertions.assertEquals(finiteDifferencesJacobian[0].length, jacobian[0].length);
@@ -234,7 +234,7 @@ class TDOATest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final TDOAMeasurementCreator creator = new TDOAMeasurementCreator(context);
         final GroundStation primary = context.TDOAstations.getKey();
@@ -243,8 +243,8 @@ class TDOATest {
         primary.getZenithOffsetDriver().setSelected(true);
         final double clockOffset = 4.8e-9;
         final GroundStation secondary = context.TDOAstations.getValue();
-        secondary.getClockBiasDriver().setValue(clockOffset);
-        secondary.getClockBiasDriver().setSelected(true);
+        secondary.getClockModel().getBiasDriver().setValue(clockOffset);
+        secondary.getClockModel().getBiasDriver().setSelected(true);
         secondary.getEastOffsetDriver().setSelected(true);
         secondary.getNorthOffsetDriver().setSelected(true);
         secondary.getZenithOffsetDriver().setSelected(true);
@@ -277,13 +277,13 @@ class TDOATest {
                 primeParameter.getEastOffsetDriver(),
                 primeParameter.getNorthOffsetDriver(),
                 primeParameter.getZenithOffsetDriver(),
-                secondParameter.getClockBiasDriver(),
+                secondParameter.getClockModel().getBiasDriver(),
                 secondParameter.getEastOffsetDriver(),
                 secondParameter.getNorthOffsetDriver(),
                 secondParameter.getZenithOffsetDriver(),
             };
             for (ParameterDriver driver : drivers) {
-                final double[] gradient = measurement.estimate(0, 0, new SpacecraftState[]{state}).getParameterDerivatives(driver, new AbsoluteDate());
+                final double[] gradient = measurement.estimate(0, 0, new SpacecraftState[]{state}).getParameterDerivatives(driver);
                 Assertions.assertEquals(1, measurement.getDimension());
                 Assertions.assertEquals(1, gradient.length);
 
@@ -317,7 +317,7 @@ class TDOATest {
 
         // create perfect measurements
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createNumerical(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
         final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
@@ -327,8 +327,8 @@ class TDOATest {
         primary.getZenithOffsetDriver().setSelected(true);
         final double clockOffset = 4.8e-9;
         final GroundStation secondary = context.TDOAstations.getValue();
-        secondary.getClockBiasDriver().setValue(clockOffset);
-        secondary.getClockBiasDriver().setSelected(true);
+        secondary.getClockModel().getBiasDriver().setValue(clockOffset);
+        secondary.getClockModel().getBiasDriver().setSelected(true);
         secondary.getEastOffsetDriver().setSelected(true);
         secondary.getNorthOffsetDriver().setSelected(true);
         secondary.getZenithOffsetDriver().setSelected(true);
@@ -366,13 +366,13 @@ class TDOATest {
                 primeParameter.getEastOffsetDriver(),
                 primeParameter.getNorthOffsetDriver(),
                 primeParameter.getZenithOffsetDriver(),
-                secondParameter.getClockBiasDriver(),
+                secondParameter.getClockModel().getBiasDriver(),
                 secondParameter.getEastOffsetDriver(),
                 secondParameter.getNorthOffsetDriver(),
                 secondParameter.getZenithOffsetDriver(),
             };
             for (ParameterDriver driver : drivers) {
-                final double[] gradient = measurement.estimate(0, 0, new SpacecraftState[]{state}).getParameterDerivatives(driver, new AbsoluteDate());
+                final double[] gradient = measurement.estimate(0, 0, new SpacecraftState[]{state}).getParameterDerivatives(driver);
                 Assertions.assertEquals(1, measurement.getDimension());
                 Assertions.assertEquals(1, gradient.length);
 
@@ -411,7 +411,8 @@ class TDOATest {
                 FramesFactory.getITRF(ITRFVersion.ITRF_2020, IERSConventions.IERS_2010, false));
         final GeodeticPoint point = new GeodeticPoint(0., 0., 100.);
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "name");
-        final GroundStation prime = new GroundStation(baseFrame, new QuadraticClockModel(AbsoluteDate.JULIAN_EPOCH, 1e-2, 0, 0));
+        final GroundStation prime = new GroundStation(baseFrame,
+                                                      new PolynomialClockModel(AbsoluteDate.JULIAN_EPOCH, "", 1e-2));
         final GroundStation second = new GroundStation(new TopocentricFrame(earth, new GeodeticPoint(0.1, 0.1, 1e3), "emitter"));
         activateStation(prime);
         activateStation(second);
@@ -419,7 +420,7 @@ class TDOATest {
         final SpacecraftState[] state = new SpacecraftState[] { new SpacecraftState(orbit) };
         // WHEN
         final TDOA tdoa = new TDOA(prime, second, epoch, 0., 1., 1., satellite);
-        final EstimatedMeasurementBase<TDOA> estimatedWithoutDerivatives = tdoa.estimateWithoutDerivatives(state);
+        final EstimatedMeasurementBase<TDOA> estimatedWithoutDerivatives = tdoa.theoreticalEvaluationWithoutDerivatives(0, 0, state, true);
         // THEN
         final EstimatedMeasurement<TDOA> estimated = tdoa.estimate(0, 0, state);
         assertEquals(estimated.getEstimatedValue()[0], estimatedWithoutDerivatives.getEstimatedValue()[0], 1e-7);

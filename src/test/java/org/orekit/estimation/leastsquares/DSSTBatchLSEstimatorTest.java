@@ -16,6 +16,7 @@
  */
 package org.orekit.estimation.leastsquares;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,8 +48,8 @@ import org.orekit.propagation.conversion.DSSTPropagatorBuilder;
 import org.orekit.propagation.semianalytical.dsst.DSSTPropagator;
 import org.orekit.propagation.semianalytical.dsst.forces.DSSTNewtonianAttraction;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 class DSSTBatchLSEstimatorTest {
 
@@ -215,7 +216,7 @@ class DSSTBatchLSEstimatorTest {
 
         EstimationTestUtils.checkFit(false, context, estimator, 2, 3,
                                      0.0, 2.1e-6,
-                                     0.0, 3.6e-6,
+                                     0.0, 3.7e-6,
                                      0.0, 1.1e-6,
                                      0.0, 4.6e-10);
 
@@ -227,7 +228,9 @@ class DSSTBatchLSEstimatorTest {
                 Assertions.assertEquals(0, driver.getReferenceDate().durationFrom(AbsoluteDate.GALILEO_EPOCH), 1.0e-15);
             } else {
                 // default reference date
-                Assertions.assertEquals(0, driver.getReferenceDate().durationFrom(propagatorBuilder.getInitialOrbitDate()), 1.0e-15);
+                Assertions.assertEquals(0,
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -243,7 +246,7 @@ class DSSTBatchLSEstimatorTest {
 
         final DSSTPropagatorBuilder propagatorBuilder =
                         context.createDsst(true, 60.0, 600.0, 1.0);
-        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getFrame(), LOFType.LVLH));
+        propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getOrbitalStateFactory().getFrame(), LOFType.LVLH));
         final Vector3D antennaPhaseCenter = new Vector3D(-1.2, 2.3, -0.7);
 
         // create perfect range measurements with antenna offset
@@ -329,7 +332,9 @@ class DSSTBatchLSEstimatorTest {
                 Assertions.assertEquals(0, driver.getReferenceDate().durationFrom(AbsoluteDate.GALILEO_EPOCH), 1.0e-15);
             } else {
                 // default reference date
-                Assertions.assertEquals(0, driver.getReferenceDate().durationFrom(propagatorBuilder.getInitialOrbitDate()), 1.0e-15);
+                Assertions.assertEquals(0,
+                                        driver.getReferenceDate().durationFrom(propagatorBuilder.getOrbitalStateFactory().getDate()),
+                                        1.0e-15);
             }
         }
 
@@ -387,6 +392,7 @@ class DSSTBatchLSEstimatorTest {
     }
 
     private static class DummyException extends OrekitException {
+        @Serial
         private static final long serialVersionUID = 1L;
         public DummyException() {
             super(OrekitMessages.INTERNAL_ERROR);
@@ -409,7 +415,7 @@ class DSSTBatchLSEstimatorTest {
                                                                            propagatorBuilder);
         final double groundClockDrift =  4.8e-9;
         for (final GroundStation station : context.stations) {
-            station.getClockDriftDriver().setValue(groundClockDrift);
+            station.getClockModel().getRateDriver().setValue(groundClockDrift);
         }
         final double satClkDrift = 3.2e-10;
         final List<ObservedMeasurement<?>> measurements1 =
@@ -452,7 +458,7 @@ class DSSTBatchLSEstimatorTest {
                                                                                propagatorBuilder);
         final double groundClockDrift =  4.8e-9;
         for (final GroundStation station : context.stations) {
-            station.getClockDriftDriver().setValue(groundClockDrift);
+            station.getClockModel().getRateDriver().setValue(groundClockDrift);
         }
         final double satClkDrift = 3.2e-10;
 

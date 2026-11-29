@@ -37,7 +37,7 @@ import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.analytical.AbstractAnalyticalPropagator;
 import org.orekit.propagation.analytical.BrouwerLyddanePropagator;
@@ -99,9 +99,9 @@ class OrbitBlenderTest {
 
         // Initialize propagator
         final NumericalPropagator propagator = new NumericalPropagator(
-                StateCovarianceKeplerianHermiteInterpolatorTest.generateDefaultIntegrator(sergeiOrbit, OrbitType.CARTESIAN));
+                StateCovarianceKeplerianHermiteInterpolatorTest.generateDefaultIntegrator(sergeiOrbit, OrbitParamsType.CARTESIAN));
 
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
         // Initialize harvester
         final MatricesHarvester harvester =
@@ -110,7 +110,7 @@ class OrbitBlenderTest {
         // Initialize state covariance matrix provider
         final StateCovariance sergeiCovariance =
                 new StateCovariance(sergeiCovarianceMatrix, sergeiState.getDate(), sergeiState.getFrame(),
-                                    OrbitType.CARTESIAN, PositionAngleType.MEAN);
+                                    OrbitParamsType.CARTESIAN, PositionAngleType.MEAN);
 
         final StateCovarianceMatrixProvider stateCovarianceMatrixProvider =
                 new StateCovarianceMatrixProvider("covariance", "harvester", harvester, sergeiCovariance);
@@ -232,13 +232,13 @@ class OrbitBlenderTest {
 
         // When & Then
         doTestInterpolation(stateInterpolator, DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP,
-                            0.05185755740700528,
-                            0.08169252246167892,
-                            0.05262772652596856,
-                            0.08349987869494085,
-                            0.10151652739088853,
-                            0.14827634525717634,
-                            2e-10, false);
+                            0.04945653239282644,
+                            0.08089725409428533,
+                            0.05009688134043597,
+                            0.08292933209356945,
+                            0.09696343383985567,
+                            0.14561968791900326,
+                            1e-10, false);
     }
 
     @Test
@@ -258,13 +258,13 @@ class OrbitBlenderTest {
 
         // When & Then
         doTestInterpolation(stateInterpolator, DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP,
-                            0.05185755740700528,
-                            0.08169252246167892,
-                            0.05262772652596856,
-                            0.08349987869494085,
-                            0.10151652739088853,
-                            0.14827634525717634,
-                            2e-10, false);
+                            0.04945653239282644,
+                            0.08089725409428533,
+                            0.05009688134043597,
+                            0.08292933209356945,
+                            0.09696343383985567,
+                            0.14561968791900326,
+                            1e-10, false);
     }
 
     @Test
@@ -290,12 +290,12 @@ class OrbitBlenderTest {
 
         // When & Then
         doTestInterpolation(stateInterpolator, DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP,
-                            0.1162978884760,
-                            0.0588245986334,
-                            0.1184075880169,
-                            0.0640733000793,
-                            0.2095374397997,
-                            0.0901515566892,
+                            0.11494426418112845,
+                            0.05921478846624245,
+                            0.11706456386168651,
+                            0.06337882663577796,
+                            0.20823556271577845,
+                            0.09299594751926103,
                             1e-10, false);
     }
 
@@ -325,12 +325,12 @@ class OrbitBlenderTest {
 
         // When & Then
         doTestInterpolation(stateInterpolator, DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP,
-                            0.1162978884760,
-                            0.0588245986334,
-                            0.1184075880169,
-                            0.0640733000793,
-                            0.2095374397997,
-                            0.0901515566892,
+                            0.11494426418112845,
+                            0.05921478846624245,
+                            0.11706456386168651,
+                            0.06337882663577796,
+                            0.20823556271577845,
+                            0.09299594751926103,
                             1e-10, false);
     }
 
@@ -354,13 +354,13 @@ class OrbitBlenderTest {
 
         // When & Then
         doTestInterpolation(stateInterpolator, DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP,
-                            0.008545036927188023,
-                            0.01192593186465725,
-                            0.00895077301312331,
-                            0.01299681287562801,
-                            0.01600030634898298,
-                            0.01743228685360753,
-                            3e-10, false);
+                            0.006600750721828046,
+                            0.011070209499356868,
+                            0.006904957207501421,
+                            0.011993339108304362,
+                            0.012330825693923152,
+                            0.016384632434215597,
+                            1e-10, false);
                             
     }
 
@@ -386,13 +386,13 @@ class OrbitBlenderTest {
 
         // When & Then
         doTestInterpolation(stateInterpolator, DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP,
-                            0.008545036927188023,
-                            0.01192593186465725,
-                            0.00895077301312331,
-                            0.01299681287562801,
-                            0.01600030634898298,
-                            0.01743228685360753,
-                            3e-10, false);
+                            0.006600750721828046,
+                            0.011070209499356868,
+                            0.006904957207501421,
+                            0.011993339108304362,
+                            0.012330825693923152,
+                            0.016384632434215597,
+                            1e-10, false);
     }
 
     @Test
