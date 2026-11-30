@@ -399,8 +399,14 @@ public class ShortTermEncounter2DDefinition {
      * Compute the Encounter duration (s) evaluated using Coppola's formula described in : "COPPOLA, Vincent, et al.
      * Evaluating the short encounter assumption of the probability of collision formula. 2012."
      * <p>
-     * This method is to be used to check the validity of the short-term encounter model. The user is expected to compare the
-     * computed duration with the orbital period from both objects and draw its own conclusions.
+     * Compare the duration with the orbital periods of both objects as one check on the short-term model.
+     * Even when the duration is short relative to both periods, the 2D collision probability can
+     * underestimate the risk if relative motion or covariance evolution departs from the model assumptions.
+     * For example, NASA CARA's
+     * <a href="https://github.com/nasa/CARA_Analysis_Tools/blob/43f0160f94d76a91805d86521c3e8fa0d09ecd68/DistributedMatlab/ProbabilityOfCollision/Pc3D_Hall_Utils/Pc3D_Hall_Example2.m">Hall example 2</a>
+     * gives a 2D probability of 2.27e-20 and a Monte Carlo estimate of 1.89e-5.
+     * See the <a href="https://ntrs.nasa.gov/citations/20230010175">CARA multistep algorithm</a>
+     * for criteria for selecting a higher-fidelity method.
      * <p>
      * It uses γ = 1e-16 as the resolution of a double is nearly 1e-16 so γ smaller than that are not meaningful to compute.
      *
