@@ -20,6 +20,7 @@ import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
 import org.hipparchus.analysis.differentiation.UnivariateDerivative1;
 import org.hipparchus.analysis.differentiation.UnivariateDerivative1Field;
+import org.hipparchus.exception.MathRuntimeException;
 import org.hipparchus.geometry.euclidean.threed.FieldRotation;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.geometry.euclidean.threed.Rotation;
@@ -50,7 +51,6 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.ExtendedPositionProvider;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.PVCoordinatesProvider;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -456,6 +456,62 @@ public class LocalOrbitalFrameTest {
         TestUtils.validateFieldVector3D(expectedTranslation, computedTranslation, 1e-15);
         TestUtils.validateFieldMatrix(expectedRotation, computedRotation, 1e-15);
 
+    }
+
+    @Test
+    @DisplayName("Test LOF to same LOF fast path")
+    void should_return_exact_identity_from_LOF_to_same_LOF() {
+        // Given
+        // degenerate PV: the frame cannot be built from it, so only the fast path can succeed
+        final AbsoluteDate date = new AbsoluteDate();
+        final PVCoordinates pv = PVCoordinates.ZERO;
+        Assertions.assertThrows(MathRuntimeException.class,
+                                () -> LOF.rotationFromLOFInToLOFOut(LOFType.QSW, LOFType.TNW, date, pv));
+
+        // When
+        final Rotation rotation = LOF.rotationFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, date, pv);
+        final Rotation rotationNoDate = LOFType.rotationFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, pv);
+        final Transform transform = LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, date, pv);
+
+        // Then
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotation));
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotationNoDate));
+        Assertions.assertEquals(Transform.IDENTITY.getDate(), transform.getDate());
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, transform.getRotation()));
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationRate());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationAcceleration());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getTranslation());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getVelocity());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getAcceleration());
+    }
+
+    @Test
+    @DisplayName("Test LOF to same LOF fast path (field version)")
+    void should_return_exact_field_identity_from_LOF_to_same_LOF() {
+        // Given
+        // degenerate PV: the frame cannot be built from it, so only the fast path can succeed
+        final Field<Binary64> field = Binary64Field.getInstance();
+        final FieldAbsoluteDate<Binary64> date = new FieldAbsoluteDate<>(field);
+        final FieldPVCoordinates<Binary64> pv = FieldPVCoordinates.getZero(field);
+        Assertions.assertThrows(MathRuntimeException.class,
+                                () -> LOF.rotationFromLOFInToLOFOut(field, LOFType.QSW, LOFType.TNW, date, pv));
+
+        // When
+        final FieldRotation<Binary64> rotation = LOF.rotationFromLOFInToLOFOut(field, LOFType.QSW, LOFType.QSW, date, pv);
+        final FieldRotation<Binary64> rotationNoDate =
+                LOFType.rotationFromLOFInToLOFOut(field, LOFType.QSW, LOFType.QSW, pv);
+        final FieldTransform<Binary64> transform = LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, date, pv);
+
+        // Then
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotation.toRotation()));
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotationNoDate.toRotation()));
+        Assertions.assertEquals(FieldTransform.getIdentity(date.getField()).getFieldDate(), transform.getFieldDate());
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, transform.getRotation().toRotation()));
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationRate().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationAcceleration().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getTranslation().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getVelocity().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getAcceleration().toVector3D());
     }
 
     @Test
@@ -1006,7 +1062,7 @@ public class LocalOrbitalFrameTest {
         return composedRotations;
     }
 
-    @SafeVarargs private final <T extends CalculusFieldElement<T>> FieldRotation<T> composeFieldRotations(
+    @SafeVarargs private <T extends CalculusFieldElement<T>> FieldRotation<T> composeFieldRotations(
             final FieldRotation<T>... rotations) {
 
         FieldRotation<T> composedRotations = null;
@@ -1039,7 +1095,7 @@ public class LocalOrbitalFrameTest {
     }
 
     @SafeVarargs
-    private final <T extends CalculusFieldElement<T>> FieldTransform<T> composeFieldTransform(
+    private <T extends CalculusFieldElement<T>> FieldTransform<T> composeFieldTransform(
             final FieldAbsoluteDate<T> date,
             final FieldTransform<T>... transforms) {
         FieldTransform<T> composedTransform = null;
