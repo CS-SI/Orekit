@@ -26,6 +26,9 @@
           <action dev="jtabeaud" type="fix" issue="2033">
               Fix precision problem with KeplerianExtendedPositionProvider.
           </action>
+          <action dev="jtabeaud" type="update" issue="2032">
+              Add fast path for LOFin = LOFout for LOF-to-LOF transformations.
+          </action>
           <action dev="serrof" type="update" issue="2031">
               Append Measurement to Position and PV classes' name.
           </action>
