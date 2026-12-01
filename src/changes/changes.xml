@@ -181,6 +181,9 @@
           <action dev="rafa" type="fix" issue="1950">
               Implement logic from Algorithm 2 from Izzo's 2014 paper to correct nMax in LambertSolver.
           </action>
+          <action dev="markrutten" type="add" issue="1946">
+              Add Gooding's guesses and refactored IOD method.
+          </action>
           <action dev="rodrigomarcelino" type="add" issue="1936">
               Allowed configuring the TLE generation algorithm used when resetting
               TLE from state in (Field)TLEPropagator and TLEGradientConverter.

@@ -1165,7 +1165,13 @@ public enum OrekitMessages implements Localizable {
     DUPLICATED_SATELLITE("duplicated satellite {0} (line {1}, file {2})"),
 
     /** INVALID_INDEX. */
-    INVALID_INDEX("out of range index: {0} is not in [{1}, {2}]");
+    INVALID_INDEX("out of range index: {0} is not in [{1}, {2}]"),
+
+    /** IOD_GOODING_ITERATION_LIMIT_EXCEEDED. */
+    IOD_GOODING_ITERATION_LIMIT_EXCEEDED("Maximum number of iterations {0} exceeded"),
+
+    /** IOD_GOODING_TOO_MANY_RESTARTS. */
+    IOD_GOODING_TOO_MANY_RESTARTS("Could not converge after restart");
 
     /** Base name of the resource bundle in classpath. */
     private static final String RESOURCE_BASE_NAME = "assets/org/orekit/localization/OrekitMessages";

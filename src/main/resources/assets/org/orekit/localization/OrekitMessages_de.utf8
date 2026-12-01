@@ -1124,3 +1124,9 @@ DUPLICATED_SATELLITE=
 
 # out of range index: {0} is not in [{1}, {2}]
 INVALID_INDEX=
+
+# Maximum number of iterations {0} exceeded
+IOD_GOODING_ITERATION_LIMIT_EXCEEDED=
+
+# Could not converge after restart
+IOD_GOODING_TOO_MANY_RESTARTS=
