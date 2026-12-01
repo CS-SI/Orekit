@@ -317,7 +317,7 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
             final T bet2 = beta.multiply(beta);
             final T h2 = auxiliaryElements.getH().multiply(auxiliaryElements.getH());
             final T k2 = auxiliaryElements.getK().multiply(auxiliaryElements.getK());
-            final T m  = (auxiliaryElements.getSma().multiply(auxiliaryElements.getB())).divide(ae).reciprocal();
+            final T m  = auxiliaryElements.getSma().multiply(auxiliaryElements.getB()).divide(ae).reciprocal();
             final T m2 = m.square();
             final T m4 = m2.square();
             final T bb = alpha.multiply(beta).add(m2.multiply(auxiliaryElements.getH()).multiply(auxiliaryElements.getK()));

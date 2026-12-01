@@ -711,7 +711,7 @@ public class DSSTZonal implements DSSTForceModel {
         final T dk =  (udu.getdUdh().multiply(context.getBoA()).negate()).subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
         final T dp =  UBetaGamma.multiply(context.getCo2AB().negate());
         final T dq =  UAlphaGamma.multiply(context.getCo2AB().negate()).multiply(I);
-        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getAx2oA().negate())).add((udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK()))).multiply(context.getBoABpo()));
+        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getAx2oA().negate())).add(udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK())).multiply(context.getBoABpo()));
 
         final T[] elements =  MathArrays.buildArray(field, 6);
         elements[0] = da;

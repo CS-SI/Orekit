@@ -125,8 +125,8 @@ public class IodGibbs {
         final Vector3D D = r1.crossProduct(r2).add(r2.crossProduct(r3).add(r3.crossProduct(r1)));
 
         final Vector3D N = (r2.crossProduct(r3)).scalarMultiply(r1.getNorm())
-                .add((r3.crossProduct(r1)).scalarMultiply(r2.getNorm()))
-                .add((r1.crossProduct(r2)).scalarMultiply(r3.getNorm()));
+                .add(r3.crossProduct(r1).scalarMultiply(r2.getNorm()))
+                .add(r1.crossProduct(r2).scalarMultiply(r3.getNorm()));
 
         final Vector3D B = D.crossProduct(r2);
 

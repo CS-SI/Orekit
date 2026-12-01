@@ -1424,9 +1424,9 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
                                                            add(eppcfppP1_3.multiply(c2g2f).multiply(3 * oneMci2)));
 
             // δ2e
-            final UnivariateDerivative1 d2e = (w20.add(epp.multiply(t8))).multiply(ci2X3M1).
+            final UnivariateDerivative1 d2e = w20.add(epp.multiply(t8)).multiply(ci2X3M1).
                                                add(w20.add(epp.multiply(c2g2f)).multiply(3 * oneMci2)).
-                                               subtract((eppc2gf.multiply(3).add(eppc2g3f)).multiply(n2 * oneMci2)).
+                                               subtract(eppc2gf.multiply(3).add(eppc2g3f).multiply(n2 * oneMci2)).
                                               multiply(0.5 * yp2);
 
             // δ2I
@@ -1434,20 +1434,20 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
                                               multiply(0.5 * yp2 * ci * si);
 
             // e"δ2l
-            final UnivariateDerivative1 eppd2l = (w22.add(1).multiply(sfpp).multiply(2 * oneMci2).
+            final UnivariateDerivative1 eppd2l = w22.add(1).multiply(sfpp).multiply(2 * oneMci2).
                                                   add((w22.subtract(1).negate().multiply(s2gf)).
                                                        add(w22.add(1. / 3.).multiply(s2g3f)).
-                                                      multiply(3 * oneMci2))).
+                                                      multiply(3 * oneMci2)).
                                                  multiply(0.25 * yp2 * n3).negate();
 
             // sinI"δ2h
-            final UnivariateDerivative1 sIppd2h = (w21.subtract(w17.multiply(6))).
+            final UnivariateDerivative1 sIppd2h = w21.subtract(w17.multiply(6)).
                                                   multiply(0.5 * yp2 * ci * si);
 
             // δ2z = δ2l + δ2g + δ2h
-            final UnivariateDerivative1 d2z = (epp.multiply(eppd2l).multiply(t8 - 1.).divide(n3).
+            final UnivariateDerivative1 d2z = epp.multiply(eppd2l).multiply(t8 - 1.).divide(n3).
                                                add(w17.multiply(6. * (1. + ci * (2 - 5. * ci)))
-                                                   .subtract(w21.multiply(3. + ci * (2 - 5. * ci))).multiply(0.25 * yp2))).
+                                                   .subtract(w21.multiply(3. + ci * (2 - 5. * ci))).multiply(0.25 * yp2)).
                                                negate();
 
             // Assembling elements

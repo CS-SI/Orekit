@@ -1083,9 +1083,9 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
             final T oneMci  = one.subtract(ci);
 
             final T q1 = yp2.multiply(cA).subtract(fs13.multiply(cB)).multiply(0.125);
-            final T q2 = (yp2.multiply(p5p10).subtract(fs13.multiply(p5p2))).
+            final T q2 = yp2.multiply(p5p10).subtract(fs13.multiply(p5p2)).
                             multiply(epp2).multiply(ci).multiply(0.125);
-            final T q5 = (fs12.add(e2X3P4.multiply(fs14).multiply(cC).multiply(0.3125))).
+            final T q5 = fs12.add(e2X3P4.multiply(fs14).multiply(cC).multiply(0.3125)).
                             multiply(0.25);
             final T p2 = p5p2.multiply(epp).multiply(ci).multiply(si).multiply(e2X3P4).multiply(fs14).
                             multiply(0.46875);
@@ -1351,31 +1351,31 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
                                                                add(c2g2f.multiply(eppcfppP1_3).multiply(oneMci2).multiply(3.)));
 
             // δ2e
-            final FieldUnivariateDerivative1<T> d2e = (w20.add(epp.multiply(t8))).multiply(ci2X3M1).
-                                                       add((w20.add(epp.multiply(c2g2f))).multiply(oneMci2.multiply(3))).
+            final FieldUnivariateDerivative1<T> d2e = w20.add(epp.multiply(t8)).multiply(ci2X3M1).
+                                                       add(w20.add(epp.multiply(c2g2f)).multiply(oneMci2.multiply(3))).
                                                        subtract(eppc2gf.multiply(3).add(eppc2g3f).multiply(oneMci2.multiply(n2))).
                                                       multiply(yp2.multiply(0.5));
 
             // δ2I
-            final FieldUnivariateDerivative1<T> d2I = (c2g2f.add(eppc2gf).multiply(3).add(eppc2g3f)).
+            final FieldUnivariateDerivative1<T> d2I = c2g2f.add(eppc2gf).multiply(3).add(eppc2g3f).
                                                        multiply(yp2.divide(2.).multiply(ci).multiply(si));
 
             // e"δ2l
-            final FieldUnivariateDerivative1<T> eppd2l = (w22.add(1).multiply(sfpp).multiply(oneMci2).multiply(2.).
-                                                         add((w22.subtract(1).negate().multiply(s2gf)).
+            final FieldUnivariateDerivative1<T> eppd2l = w22.add(1).multiply(sfpp).multiply(oneMci2).multiply(2.).
+                                                         add(w22.subtract(1).negate().multiply(s2gf).
                                                               add(w22.add(1. / 3.).multiply(s2g3f)).
-                                                             multiply(oneMci2.multiply(3.)))).
+                                                             multiply(oneMci2.multiply(3.))).
                                                         multiply(yp2.divide(4.).multiply(n3)).negate();
 
             // sinI"δ2h
-            final FieldUnivariateDerivative1<T> sIppd2h = (w21.subtract(w17.multiply(6))).
+            final FieldUnivariateDerivative1<T> sIppd2h = w21.subtract(w17.multiply(6)).
                                                            multiply(yp2).multiply(ci).multiply(si).divide(2.);
 
             // δ2z = δ2l + δ2g + δ2h
             final T ttt = one.add(ci.multiply(ci.multiply(-5).add(2.)));
-            final FieldUnivariateDerivative1<T> d2z = (epp.multiply(eppd2l).multiply(t8.subtract(one)).divide(n3).
+            final FieldUnivariateDerivative1<T> d2z = epp.multiply(eppd2l).multiply(t8.subtract(one)).divide(n3).
                                                        add(w17.multiply(ttt).multiply(6).subtract(w21.multiply(ttt.add(2.))).
-                                                           multiply(yp2.divide(4.)))).
+                                                           multiply(yp2.divide(4.))).
                                                        negate();
 
             // Assembling elements

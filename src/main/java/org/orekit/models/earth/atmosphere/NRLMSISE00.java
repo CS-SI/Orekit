@@ -1026,7 +1026,7 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
 
         /** Apparent local solar time, computed as the satellite/true-Sun hour angle about
          * Earth's rotation axis. Includes the equation of time. */
-        APPARENT;
+        APPARENT
 
     }
 
@@ -3589,11 +3589,11 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
                 if (sw[11] != 0) {
                     t[10] =         plg[1][2].multiply(p[ 64]) .add(plg[1][4].multiply(p[ 65])).add(plg[1][6].multiply(p[ 66])).
                                 add(plg[1][1].multiply(p[103])).add(plg[1][3].multiply(p[104])).add(plg[1][5].multiply(p[105])).
-                                add((plg[1][1].multiply(p[109])).add(plg[1][3].multiply(p[110])).add(plg[1][5].multiply(p[111])).multiply(swc[5] * cd14)).
+                                add(plg[1][1].multiply(p[109]).add(plg[1][3].multiply(p[110])).add(plg[1][5].multiply(p[111])).multiply(swc[5] * cd14)).
                                 multiply(scLonr.cos()).
                             add(    plg[1][2].multiply(p[ 90]) .add(plg[1][4].multiply(p[ 91])).add(plg[1][6].multiply(p[ 92])).
                                 add(plg[1][1].multiply(p[106])).add(plg[1][3].multiply(p[107])).add(plg[1][5].multiply(p[108])).
-                                add((plg[1][1].multiply(p[112])).add(plg[1][3].multiply(p[113])).add(plg[1][5].multiply(p[114])).multiply(swc[5] * cd14)).
+                                add(plg[1][1].multiply(p[112]).add(plg[1][3].multiply(p[113])).add(plg[1][5].multiply(p[114])).multiply(swc[5] * cd14)).
                                 multiply(scLonr.sin())).
                             multiply(1.0 + p[80] * dfa * swc[1]);
                 }

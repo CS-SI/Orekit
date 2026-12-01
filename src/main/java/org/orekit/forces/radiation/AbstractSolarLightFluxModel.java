@@ -97,7 +97,7 @@ public abstract class AbstractSolarLightFluxModel extends AbstractLightFluxModel
     @Override
     protected <T extends CalculusFieldElement<T>> FieldVector3D<T> getUnoccultedFluxVector(final FieldVector3D<T> relativePosition) {
         final T squaredRadius = relativePosition.getNorm2Sq();
-        final T factor = (squaredRadius.multiply(squaredRadius.sqrt())).reciprocal().multiply(kRef);
+        final T factor = squaredRadius.multiply(squaredRadius.sqrt()).reciprocal().multiply(kRef);
         return relativePosition.scalarMultiply(factor);
     }
 

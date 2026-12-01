@@ -602,7 +602,7 @@ public class FieldDeepSDP4<T extends CalculusFieldElement<T>> extends FieldSDP4<
             final T sinok = scok.sin();
             final T cosok = scok.cos();
             final T alfdp =  ph.multiply(cosok).add((pinc.multiply(cosis).add(sinis)).multiply(sinok));
-            final T betdp = ph.negate().multiply(sinok).add((pinc.multiply(cosis).add(sinis)).multiply(cosok));
+            final T betdp = ph.negate().multiply(sinok).add(pinc.multiply(cosis).add(sinis).multiply(cosok));
             final T delta_xnode = MathUtils.normalizeAngle(FastMath.atan2(alfdp, betdp).subtract(xnode), t.getField().getZero());
             final T dls = xnode.negate().multiply(sinis).multiply(pinc);
             omgadf = omgadf.add(dls.subtract(cosis.multiply(delta_xnode)));

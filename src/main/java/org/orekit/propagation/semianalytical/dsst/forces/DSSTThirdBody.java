@@ -2936,8 +2936,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                 //Compute the C<sup>j</sup> coefficients
                 cjCoefs[0][j] = cjsjFourier.getCj(j);
                 cjCoefs[1][j] = cjsjFourier.getdCjda(j);
-                cjCoefs[2][j] = cjsjFourier.getdCjdk(j).subtract((cjsjFourier.getSjLambda(j - 1).subtract(cjsjFourier.getSjLambda(j + 1))).divide(2.));
-                cjCoefs[3][j] = cjsjFourier.getdCjdh(j).subtract((cjsjFourier.getCjLambda(j - 1).add(cjsjFourier.getCjLambda(j + 1))).divide(2.));
+                cjCoefs[2][j] = cjsjFourier.getdCjdk(j).subtract(cjsjFourier.getSjLambda(j - 1).subtract(cjsjFourier.getSjLambda(j + 1)).divide(2.));
+                cjCoefs[3][j] = cjsjFourier.getdCjdh(j).subtract(cjsjFourier.getCjLambda(j - 1).add(cjsjFourier.getCjLambda(j + 1)).divide(2.));
                 cjCoefs[4][j] = cjsjFourier.getdCjdalpha(j);
                 cjCoefs[5][j] = cjsjFourier.getdCjdbeta(j);
                 cjCoefs[6][j] = cjsjFourier.getdCjdgamma(j);
@@ -2946,8 +2946,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                 //Compute the S<sup>j</sup> coefficients
                 sjCoefs[0][j] = cjsjFourier.getSj(j);
                 sjCoefs[1][j] = cjsjFourier.getdSjda(j);
-                sjCoefs[2][j] = cjsjFourier.getdSjdk(j).add((cjsjFourier.getCjLambda(j - 1).subtract(cjsjFourier.getCjLambda(j + 1))).divide(2.));
-                sjCoefs[3][j] = cjsjFourier.getdSjdh(j).subtract((cjsjFourier.getSjLambda(j - 1).add(cjsjFourier.getSjLambda(j + 1))).divide(2.));
+                sjCoefs[2][j] = cjsjFourier.getdSjdk(j).add(cjsjFourier.getCjLambda(j - 1).subtract(cjsjFourier.getCjLambda(j + 1)).divide(2.));
+                sjCoefs[3][j] = cjsjFourier.getdSjdh(j).subtract(cjsjFourier.getSjLambda(j - 1).add(cjsjFourier.getSjLambda(j + 1)).divide(2.));
                 sjCoefs[4][j] = cjsjFourier.getdSjdalpha(j);
                 sjCoefs[5][j] = cjsjFourier.getdSjdbeta(j);
                 sjCoefs[6][j] = cjsjFourier.getdSjdgamma(j);

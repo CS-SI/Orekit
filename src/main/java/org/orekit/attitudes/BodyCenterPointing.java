@@ -140,7 +140,7 @@ public class BodyCenterPointing extends GroundPointing {
         final T vDot     = scInBodyFrame.getVelocity().getY().divide(ellipsoid.getB());
         final T wDot     = scInBodyFrame.getVelocity().getZ().divide(ellipsoid.getC());
         //we aren't using the linearCombination in the library
-        final T dDot     = (u.multiply(uDot).add(v.multiply(vDot)).add(w.multiply(wDot))).divide(d);
+        final T dDot     = u.multiply(uDot).add(v.multiply(vDot)).add(w.multiply(wDot)).divide(d);
         final T ratioDot = dDot.multiply(-1).divide(d2);
         final FieldVector3D<T> projectedV = new FieldVector3D<>(ratio,    scInBodyFrame.getVelocity(),
                                                                 ratioDot, scInBodyFrame.getPosition());
@@ -152,7 +152,7 @@ public class BodyCenterPointing extends GroundPointing {
         final T dDotDot      = u.multiply(uDotDot).add(v.multiply(vDotDot)).add(w.multiply( wDotDot)
                                          .add(uDot.pow(2).add(vDot.pow(2)).add(wDot.pow(2)).subtract(dDot.pow(2))))
                                          .divide(d);
-        final T ratioDotDot  = (dDot.pow(2).multiply(2).subtract(d.multiply(dDotDot))).divide(d.multiply(d2));
+        final T ratioDotDot  = dDot.pow(2).multiply(2).subtract(d.multiply(dDotDot)).divide(d.multiply(d2));
         final FieldVector3D<T> projectedA = new FieldVector3D<>(ratio,                scInBodyFrame.getAcceleration(),
                                                                 ratioDot.multiply(2), scInBodyFrame.getVelocity(),
                                                                 ratioDotDot,          scInBodyFrame.getPosition());
