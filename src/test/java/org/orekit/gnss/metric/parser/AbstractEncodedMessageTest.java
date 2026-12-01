@@ -129,7 +129,7 @@ public abstract class AbstractEncodedMessageTest {
             int size  = 0;
             for (int remaining = bits.length; remaining > 0; remaining -= size) {
                 size = FastMath.min(remaining, 1 + random.nextInt(63));
-                long ref = 0l;
+                long ref = 0L;
                 for (int k = 0; k < size; ++k) {
                     ref = (ref << 1) | bits[index++];
                 }

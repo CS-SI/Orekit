@@ -318,42 +318,42 @@ public enum DataType {
     INT_S_5(m -> {
         final long data = m.extractBits(5);
         final long mask = -(data >>> 4); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (16l - data));
+        return (~mask & data) | (mask & (16L - data));
     }),
 
     /** 11 bits sign-magnitude integer. */
     INT_S_11(m -> {
         final long data = m.extractBits(11);
         final long mask = -(data >>> 10); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (1024l - data));
+        return (~mask & data) | (mask & (1024L - data));
     }),
 
     /** 22 bits sign-magnitude integer. */
     INT_S_22(m -> {
         final long data = m.extractBits(22);
         final long mask = -(data >>> 21); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (2097152l - data));
+        return (~mask & data) | (mask & (2097152L - data));
     }),
 
     /** 24 bits sign-magnitude integer. */
     INT_S_24(m -> {
         final long data = m.extractBits(24);
         final long mask = -(data >>> 23); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (8388608l - data));
+        return (~mask & data) | (mask & (8388608L - data));
     }),
 
     /** 27 bits sign-magnitude integer. */
     INT_S_27(m -> {
         final long data = m.extractBits(27);
         final long mask = -(data >>> 26); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (67108864l - data));
+        return (~mask & data) | (mask & (67108864L - data));
     }),
 
     /** 32 bits sign-magnitude integer. */
     INT_S_32(m -> {
         final long data = m.extractBits(32);
         final long mask = -(data >>> 31); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (2147483648l - data));
+        return (~mask & data) | (mask & (2147483648L - data));
     });
 
     /** Decoding function. */

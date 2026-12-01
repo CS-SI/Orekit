@@ -81,7 +81,7 @@ class NutationCodec {
                 // this should never happen, we exceed the encoding capacity
                 throw new OrekitInternalError(null);
             }
-            key    = key | (((multiplier + 64l) &  0x7FL) << shift);
+            key    = key | (((multiplier + 64L) &  0x7FL) << shift);
             shift += 7;
         }
 
