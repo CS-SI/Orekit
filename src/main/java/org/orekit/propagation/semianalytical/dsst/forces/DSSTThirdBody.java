@@ -1539,7 +1539,7 @@ public class DSSTThirdBody implements DSSTForceModel {
             final double[] jac = JacobiPolynomials.getValueAndDerivative(l, absJmS, absJpS, context.getX());
 
             // the derivative of coef1 by c
-            final double dcoef1dc = -coef1 * 2. * c * (((double) n) / opc2tn[1] + ((double) l) / omc2tn[1]);
+            final double dcoef1dc = -coef1 * 2. * c * ((double) n / opc2tn[1] + (double) l / omc2tn[1]);
             // the derivative of coef1 by h
             final double dcoef1dh = dcoef1dc * dcdh;
             // the derivative of coef1 by k

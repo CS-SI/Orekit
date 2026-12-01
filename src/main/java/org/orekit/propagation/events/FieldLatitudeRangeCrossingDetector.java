@@ -187,7 +187,7 @@ public class FieldLatitudeRangeCrossingDetector <T extends CalculusFieldElement<
         @Override
         public <T extends CalculusFieldElement<T>> T value(final FieldSpacecraftState<T> fieldState) {
             final T latitude = transformToGeodeticPoint(fieldState).getLatitude();
-            return (latitude.subtract(minLatitude)).multiply(latitude.negate().add(maxLatitude));
+            return latitude.subtract(minLatitude).multiply(latitude.negate().add(maxLatitude));
         }
     }
 }

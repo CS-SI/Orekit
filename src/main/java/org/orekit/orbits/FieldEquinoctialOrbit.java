@@ -750,7 +750,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters

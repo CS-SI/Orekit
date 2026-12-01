@@ -1109,7 +1109,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
 
             vlh1I = si.multiply(q2).negate();
             vlh2I = epp.multiply(ci).multiply(q5).add(si.multiply(p2));
-            vlh3I = (epp2.multiply(ci).multiply(p4).add(si.multiply(p5))).negate();
+            vlh3I = epp2.multiply(ci).multiply(p4).add(si.multiply(p5)).negate();
 
             vls1 = q1.multiply(n3.subtract(one)).
                    subtract(q2).

@@ -3576,8 +3576,8 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
                 apdf = apd + (p45 - 1.0) * (apd + (FastMath.exp(-p44 * apd) - 1.0) / p44);
                 if (sw[9] != 0) {
                     t[8] =      plg[0][2].multiply(p[45]).add(plg[0][4].multiply(p[34])).add(p[32]).
-                           add((plg[0][1].multiply(p[100]).add(plg[0][3].multiply(p[101])).add(plg[0][5].multiply(p[102]))).multiply(cd14 * swc[5])).
-                           add((plg[1][1].multiply(p[121]).add(plg[1][3].multiply(p[122])).add(plg[1][5].multiply(p[123]))).multiply(swc[7]).multiply(hl.subtract(p[124]).multiply(HOUR_TO_RAD).cos())).
+                           add(plg[0][1].multiply(p[100]).add(plg[0][3].multiply(p[101])).add(plg[0][5].multiply(p[102])).multiply(cd14 * swc[5])).
+                           add(plg[1][1].multiply(p[121]).add(plg[1][3].multiply(p[122])).add(plg[1][5].multiply(p[123])).multiply(swc[7]).multiply(hl.subtract(p[124]).multiply(HOUR_TO_RAD).cos())).
                            multiply(apdf);
                 }
             }
@@ -3930,9 +3930,9 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
             final T a = xa[khi].subtract(x).divide(h);
             final T b = x.subtract(xa[klo]).divide(h);
             return a.multiply(ya[klo]).add(b.multiply(ya[khi])).
-                   add((    a.square().multiply(a).subtract(a).multiply(y2a[klo]).
-                        add(b.multiply(b).multiply(b).subtract(b).multiply(y2a[khi]))
-                       ).multiply(h).multiply(h).divide(6));
+                   add(    a.square().multiply(a).subtract(a).multiply(y2a[klo]).
+                        add(b.multiply(b).multiply(b).subtract(b).multiply(y2a[khi])).
+                multiply(h).multiply(h).divide(6));
         }
 
         /** Calculate 2nd derivatives of cubic spline interpolation function.
