@@ -70,7 +70,8 @@ public interface TimeInterval {
      * @return boolean on inclusion
      */
     default boolean contains(final TimeInterval interval) {
-        return (getEndDate().isAfterOrEqualTo(interval.getEndDate())) && (getStartDate().isBeforeOrEqualTo(interval.getStartDate()));
+        return getEndDate().isAfterOrEqualTo(interval.getEndDate()) &&
+               getStartDate().isBeforeOrEqualTo(interval.getStartDate());
     }
 
     /**
@@ -79,7 +80,8 @@ public interface TimeInterval {
      * @return boolean on intersection
      */
     default boolean intersects(final TimeInterval interval) {
-        return (getEndDate().isAfterOrEqualTo(interval.getStartDate())) && (getStartDate().isBeforeOrEqualTo(interval.getEndDate()));
+        return getEndDate().isAfterOrEqualTo(interval.getStartDate()) &&
+               getStartDate().isBeforeOrEqualTo(interval.getEndDate());
     }
 
     /**

@@ -49,7 +49,7 @@ public class FastScientificFormatter extends FastDoubleFormatter {
     static {
         SCALING[0] = new SubNormalNumberFormatter();
         for (int i = 1; i < SCALING.length; ++i) {
-            final double d = Double.longBitsToDouble(((long) i) << 52);
+            final double d = Double.longBitsToDouble((long) i << 52);
             SCALING[i] = new NormalNumberFormatter((int) FastMath.floor(FastMath.log10(d)));
         }
     }

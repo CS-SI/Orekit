@@ -735,7 +735,7 @@ class TopocentricFrameTest {
     @Test
     void testPointAtDistance() {
 
-        RandomGenerator random = new Well1024a(0xa1e6bd5cd0578779l);
+        RandomGenerator random = new Well1024a( 0xa1e6bd5cd0578779L);
         final OneAxisEllipsoid earth =
             new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS, Constants.WGS84_EARTH_FLATTENING,
                                  itrf);

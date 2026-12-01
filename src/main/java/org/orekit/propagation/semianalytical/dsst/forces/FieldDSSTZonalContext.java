@@ -91,7 +91,7 @@ public class FieldDSSTZonalContext<T extends CalculusFieldElement<T>> extends Fi
         // (k² - h²) / 2.
         k2mh2o2 = k2mh2.divide(2.);
         // 1 / (n² * a²) = 1 / (n * A)
-        oon2a2 = (getA().multiply(getMeanMotion())).reciprocal();
+        oon2a2 = getA().multiply(getMeanMotion()).reciprocal();
         // 1 / (n² * a) = a / (n * A)
         oon2a = auxiliaryElements.getSma().multiply(oon2a2);
         // χ³ / (n² * a)

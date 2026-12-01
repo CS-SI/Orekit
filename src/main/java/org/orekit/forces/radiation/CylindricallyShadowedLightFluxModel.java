@@ -105,7 +105,7 @@ public class CylindricallyShadowedLightFluxModel extends AbstractSolarLightFluxM
         final Vector3D occultedBodyDirection = occultedBodyPosition.normalize();
         final double dotProduct = position.dotProduct(occultedBodyDirection);
         if (dotProduct < 0.) {
-            final double distanceToCylinderAxis = (position.subtract(occultedBodyDirection.scalarMultiply(dotProduct))).getNorm();
+            final double distanceToCylinderAxis = position.subtract(occultedBodyDirection.scalarMultiply(dotProduct)).getNorm();
             if (distanceToCylinderAxis <= getOccultingBodyRadius()) {
                 return 0.;
             }
@@ -121,7 +121,7 @@ public class CylindricallyShadowedLightFluxModel extends AbstractSolarLightFluxM
         final FieldVector3D<T> occultedBodyDirection = occultedBodyPosition.normalize();
         final T dotProduct = position.dotProduct(occultedBodyDirection);
         if (dotProduct.getReal() < 0.) {
-            final T distanceToCylinderAxis = (position.subtract(occultedBodyDirection.scalarMultiply(dotProduct))).getNorm();
+            final T distanceToCylinderAxis = position.subtract(occultedBodyDirection.scalarMultiply(dotProduct)).getNorm();
             if (distanceToCylinderAxis.getReal() <= getOccultingBodyRadius()) {
                 return field.getZero();
             }

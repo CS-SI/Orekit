@@ -750,7 +750,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -962,7 +962,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
 
         // dEx
         final T d1 = a.negate().multiply(ratio).divide(r3);
-        final T d2 = (hy.multiply(xDot).subtract(hx.multiply(yDot))).divide(sqrtMuA.multiply(epsilon));
+        final T d2 = hy.multiply(xDot).subtract(hx.multiply(yDot)).divide(sqrtMuA.multiply(epsilon));
         final T d3 = hx.multiply(y).subtract(hy.multiply(x)).divide(sqrtMuA);
         final FieldVector3D<T> vectorExRDot =
             new FieldVector3D<>(x.multiply(2).multiply(yDot).subtract(xDot.multiply(y)).divide(mu), g, y.negate().multiply(yDot).divide(mu), f, ey.negate().multiply(d3).divide(epsilon), w);
@@ -976,7 +976,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         fillHalfRow(getOne(), vectorEyRDot, jacobian[2], 3);
 
         // dHx
-        final T h = (hx2.add(1).add(hy2)).divide(sqrtMuA.multiply(2).multiply(epsilon));
+        final T h = hx2.add(1).add(hy2).divide(sqrtMuA.multiply(2).multiply(epsilon));
         fillHalfRow( h.negate().multiply(xDot), w, jacobian[3], 0);
         fillHalfRow( h.multiply(x),    w, jacobian[3], 3);
 
@@ -1099,7 +1099,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final T ksi;
         if (type == PositionAngleType.ECCENTRIC) {
             sc = FastMath.sinCos(FieldEquinoctialLongitudeArgumentUtility.convertL(cachedType, l, ex, ey, type));
-            ksi = ((ex.multiply(sc.cos())).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
+            ksi = ex.multiply(sc.cos()).add(ey.multiply(sc.sin())).negate().add(1).reciprocal();
             return n.multiply(ksi);
         } else {
             sc = FastMath.sinCos(FieldEquinoctialLongitudeArgumentUtility.convertL(cachedType, l, ex, ey, type));

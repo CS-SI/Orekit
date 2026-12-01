@@ -102,7 +102,7 @@ public abstract class AbstractEncodedMessageTest {
 
     @Test
     public void testRandom() {
-        Random random = new Random(0x9454c64b36d9b1b1l);
+        Random random = new Random( 0x9454c64b36d9b1b1L);
         for (int i = 0; i < 1000; ++i) {
 
             // generate a random byte array, and the corresponding bits array
@@ -129,7 +129,7 @@ public abstract class AbstractEncodedMessageTest {
             int size  = 0;
             for (int remaining = bits.length; remaining > 0; remaining -= size) {
                 size = FastMath.min(remaining, 1 + random.nextInt(63));
-                long ref = 0l;
+                long ref = 0L;
                 for (int k = 0; k < size; ++k) {
                     ref = (ref << 1) | bits[index++];
                 }

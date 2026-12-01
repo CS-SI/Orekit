@@ -221,11 +221,11 @@ public class FieldTeardropCircularWaypointCalculator<T extends CalculusFieldElem
             final double maneuverDistanceReal = maneuverDistance.getReal();
             final double targetMeanMotionReal = targetMeanMotion.getReal();
             final double turnAroundDistanceReal = turnAroundDistance.getReal();
-            return (t.multiply(3 * maneuverDistanceReal * targetMeanMotionReal)
+            return t.multiply(3 * maneuverDistanceReal * targetMeanMotionReal)
                      .subtract(t.multiply(3 * targetMeanMotionReal * turnAroundDistanceReal)
                                 .multiply(t.multiply(targetMeanMotionReal).cos()))
                      .subtract(t.multiply(targetMeanMotionReal).sin()
-                                .multiply(4 * (maneuverDistanceReal - turnAroundDistanceReal)))).divide(
+                                .multiply(4 * (maneuverDistanceReal - turnAroundDistanceReal))).divide(
                             t.multiply(targetMeanMotionReal).cos().add(-1).multiply(2));
 
         }

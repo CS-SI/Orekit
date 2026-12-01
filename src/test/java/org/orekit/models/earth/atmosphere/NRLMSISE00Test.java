@@ -607,7 +607,7 @@ class NRLMSISE00Test {
 
     @Test
     void testGlobe7SwitchesOn() {
-        RandomGenerator random = new Well19937a(0xb9d06451353d23cbl);
+        RandomGenerator random = new Well19937a( 0xb9d06451353d23cbL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 1);
@@ -617,7 +617,7 @@ class NRLMSISE00Test {
 
     @Test
     void testGlobe7SwitchesOff() {
-        RandomGenerator random = new Well19937a(0x778b486a40464b8fl);
+        RandomGenerator random = new Well19937a( 0x778b486a40464b8fL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 0);
@@ -627,7 +627,7 @@ class NRLMSISE00Test {
 
     @Test
     void testGlobe7SwitchesRandom() {
-        RandomGenerator random = new Well19937a(0xe20a69235cc9583dl);
+        RandomGenerator random = new Well19937a( 0xe20a69235cc9583dL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, random.nextInt(3) - 2);
@@ -637,7 +637,7 @@ class NRLMSISE00Test {
 
     @Test
     void testGlob7sSwitchesOn() {
-        RandomGenerator random = new Well19937a(0xc7c218fabec5e98cl);
+        RandomGenerator random = new Well19937a( 0xc7c218fabec5e98cL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 1);
@@ -647,7 +647,7 @@ class NRLMSISE00Test {
 
     @Test
     void testGlob7sSwitchesOff() {
-        RandomGenerator random = new Well19937a(0x141f7aa933299a83l);
+        RandomGenerator random = new Well19937a( 0x141f7aa933299a83L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 0);
@@ -657,7 +657,7 @@ class NRLMSISE00Test {
 
     @Test
     void testGlob7sSwitchesRandom() {
-        RandomGenerator random = new Well19937a(0x3671893ce741fc5cl);
+        RandomGenerator random = new Well19937a( 0x3671893ce741fc5cL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, random.nextInt(3) - 2);
@@ -667,7 +667,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgts7SwitchesOn() {
-        RandomGenerator random = new Well19937a(0xb6dcf73ed5e5d985l);
+        RandomGenerator random = new Well19937a( 0xb6dcf73ed5e5d985L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 1);
@@ -677,7 +677,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgts7SwitchesOff() {
-        RandomGenerator random = new Well19937a(0x0c953641bea0f6d2l);
+        RandomGenerator random = new Well19937a( 0x0c953641bea0f6d2L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 0);
@@ -687,7 +687,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgts7SwitchesRandom() {
-        RandomGenerator random = new Well19937a(0x7347cacb946cb93bl);
+        RandomGenerator random = new Well19937a( 0x7347cacb946cb93bL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, random.nextInt(3) - 2);
@@ -697,7 +697,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgtd7SwitchesOn() {
-        RandomGenerator random = new Well19937a(0x3439206bdd4dff5dl);
+        RandomGenerator random = new Well19937a( 0x3439206bdd4dff5dL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 1);
@@ -707,7 +707,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgtd7SwitchesOff() {
-        RandomGenerator random = new Well19937a(0x3dc1f824e1033d1bl);
+        RandomGenerator random = new Well19937a( 0x3dc1f824e1033d1bL);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 0);
@@ -717,7 +717,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgtd7SwitchesRandom() {
-        RandomGenerator random = new Well19937a(0xa12175ef0b689b04l);
+        RandomGenerator random = new Well19937a( 0xa12175ef0b689b04L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, random.nextInt(3) - 2);
@@ -727,7 +727,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgtd7dSwitchesOn() {
-        RandomGenerator random = new Well19937a(0x4bbb424422a1b909l);
+        RandomGenerator random = new Well19937a( 0x4bbb424422a1b909L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 1);
@@ -737,7 +737,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgtd7dSwitchesOff() {
-        RandomGenerator random = new Well19937a(0x7f6da37655e30103l);
+        RandomGenerator random = new Well19937a( 0x7f6da37655e30103L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, 0);
@@ -747,7 +747,7 @@ class NRLMSISE00Test {
 
     @Test
     void testgtd7dSwitchesRandom() {
-        RandomGenerator random = new Well19937a(0x4a75e29ddf23ccd7l);
+        RandomGenerator random = new Well19937a( 0x4a75e29ddf23ccd7L);
         NRLMSISE00 atm = new NRLMSISE00(null, null, null);
         for (int i = 1; i <= 23; ++i) {
             atm = atm.withSwitch(i, random.nextInt(3) - 2);

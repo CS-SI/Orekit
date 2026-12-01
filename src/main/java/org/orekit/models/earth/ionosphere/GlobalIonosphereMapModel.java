@@ -783,7 +783,7 @@ public class GlobalIonosphereMapModel extends AbstractIonosphericModel  {
             final double a = parseDouble(line, 2, 6);
             final double b = parseDouble(line, 8, 6);
             final double c = parseDouble(line, 14, 6);
-            final double[] coordinate = new double[((int) FastMath.abs((a - b) / c)) + 1];
+            final double[] coordinate = new double[(int) FastMath.abs((a - b) / c) + 1];
             int i = 0;
             for (double cor = FastMath.min(a, b); cor <= FastMath.max(a, b); cor += FastMath.abs(c)) {
                 coordinate[i] = FastMath.toRadians(cor);

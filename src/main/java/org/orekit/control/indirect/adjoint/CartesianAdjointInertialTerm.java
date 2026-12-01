@@ -98,8 +98,8 @@ public class CartesianAdjointInertialTerm extends AbstractCartesianAdjointEquati
         final T[] accelerationYgradient = acceleration.getY().getGradient();
         final T[] accelerationZgradient = acceleration.getZ().getGradient();
         for (int i = 0; i < 6; i++) {
-            contribution[i] = (accelerationXgradient[i].multiply(adjointVariables[3])
-                .add(accelerationYgradient[i].multiply(adjointVariables[4])).add(accelerationZgradient[i].multiply(adjointVariables[5]))).negate();
+            contribution[i] = accelerationXgradient[i].multiply(adjointVariables[3])
+                .add(accelerationYgradient[i].multiply(adjointVariables[4])).add(accelerationZgradient[i].multiply(adjointVariables[5])).negate();
         }
         return contribution;
     }

@@ -600,7 +600,7 @@ public class ShortTermEncounter2DDefinition {
         final double sigmaXSquared = combinedPositionalCovarianceMatrixProjectedOntoBPlane.getEntry(0, 0);
         final double sigmaYSquared = combinedPositionalCovarianceMatrixProjectedOntoBPlane.getEntry(1, 1);
         final double crossTerm     = combinedPositionalCovarianceMatrixProjectedOntoBPlane.getEntry(0, 1);
-        final double correlation   = crossTerm / (FastMath.sqrt(sigmaXSquared * sigmaYSquared));
+        final double correlation   = crossTerm / FastMath.sqrt(sigmaXSquared * sigmaYSquared);
 
         // If the matrix is not initially diagonalized
         final double theta;

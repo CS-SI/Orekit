@@ -202,7 +202,7 @@ public abstract class Orbit
             return false;
         }
 
-        if ((aTimesR2.add(p.normalize().scalarMultiply(mu))).getNorm() > tolerance) {
+        if (aTimesR2.add(p.normalize().scalarMultiply(mu)).getNorm() > tolerance) {
             // we have a relevant acceleration, we can compute derivatives
             return true;
         } else {

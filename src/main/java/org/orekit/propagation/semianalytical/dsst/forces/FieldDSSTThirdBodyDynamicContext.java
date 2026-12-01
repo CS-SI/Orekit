@@ -143,7 +143,7 @@ public class FieldDSSTThirdBodyDynamicContext<T extends CalculusFieldElement<T>>
         // B / A
         BoA = aux.getB().divide(A);
         // 1 / AB
-        ooAB = (A.multiply(aux.getB())).reciprocal();
+        ooAB = A.multiply(aux.getB()).reciprocal();
         // -C / 2AB
         mCo2AB = aux.getC().multiply(ooAB).divide(2.).negate();
         // B / A(1 + B)

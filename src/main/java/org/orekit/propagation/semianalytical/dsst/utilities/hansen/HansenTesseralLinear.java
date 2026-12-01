@@ -94,7 +94,7 @@ public class HansenTesseralLinear {
 
         // The first 4 values are computed with series. No linear combination is needed.
         final int size = N0 - Nmin;
-        this.numSlices = (int) FastMath.max(FastMath.ceil(((double) size) / SLICE), 1);
+        this.numSlices = (int) FastMath.max(FastMath.ceil((double) size / SLICE), 1);
         hansenRoot = new double[numSlices][4];
         hansenDerivRoot = new double[numSlices][4];
         if (size > 0) {

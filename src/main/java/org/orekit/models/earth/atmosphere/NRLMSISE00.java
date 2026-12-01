@@ -1026,7 +1026,7 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
 
         /** Apparent local solar time, computed as the satellite/true-Sun hour angle about
          * Earth's rotation axis. Includes the equation of time. */
-        APPARENT;
+        APPARENT
 
     }
 
@@ -3565,8 +3565,8 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
                     final double p24 = FastMath.max(p[24], 1.0e-4);
                     apt = sg0(min(0.99999, exp1), p24, p[25]);
                     t[8] =      plg[0][2].multiply(p[96]).add(plg[0][4].multiply(p[54])).add(p[50]).
-                           add((plg[0][1].multiply(p[125]).add(plg[0][3].multiply(p[126])).add(plg[0][5].multiply(p[127]))).multiply(cd14 * swc[5])).
-                           add((plg[1][1].multiply(p[128]).add(plg[1][3].multiply(p[129])).add(plg[1][5].multiply(p[130]))).multiply(swc[7]).multiply(hl.subtract(p[131]).multiply(HOUR_TO_RAD).cos())).
+                           add(plg[0][1].multiply(p[125]).add(plg[0][3].multiply(p[126])).add(plg[0][5].multiply(p[127])).multiply(cd14 * swc[5])).
+                           add(plg[1][1].multiply(p[128]).add(plg[1][3].multiply(p[129])).add(plg[1][5].multiply(p[130])).multiply(swc[7]).multiply(hl.subtract(p[131]).multiply(HOUR_TO_RAD).cos())).
                            multiply(apt);
                 }
             } else {
@@ -3576,8 +3576,8 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
                 apdf = apd + (p45 - 1.0) * (apd + (FastMath.exp(-p44 * apd) - 1.0) / p44);
                 if (sw[9] != 0) {
                     t[8] =      plg[0][2].multiply(p[45]).add(plg[0][4].multiply(p[34])).add(p[32]).
-                           add((plg[0][1].multiply(p[100]).add(plg[0][3].multiply(p[101])).add(plg[0][5].multiply(p[102]))).multiply(cd14 * swc[5])).
-                           add((plg[1][1].multiply(p[121]).add(plg[1][3].multiply(p[122])).add(plg[1][5].multiply(p[123]))).multiply(swc[7]).multiply(hl.subtract(p[124]).multiply(HOUR_TO_RAD).cos())).
+                           add(plg[0][1].multiply(p[100]).add(plg[0][3].multiply(p[101])).add(plg[0][5].multiply(p[102])).multiply(cd14 * swc[5])).
+                           add(plg[1][1].multiply(p[121]).add(plg[1][3].multiply(p[122])).add(plg[1][5].multiply(p[123])).multiply(swc[7]).multiply(hl.subtract(p[124]).multiply(HOUR_TO_RAD).cos())).
                            multiply(apdf);
                 }
             }
@@ -3589,11 +3589,11 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
                 if (sw[11] != 0) {
                     t[10] =         plg[1][2].multiply(p[ 64]) .add(plg[1][4].multiply(p[ 65])).add(plg[1][6].multiply(p[ 66])).
                                 add(plg[1][1].multiply(p[103])).add(plg[1][3].multiply(p[104])).add(plg[1][5].multiply(p[105])).
-                                add((plg[1][1].multiply(p[109])).add(plg[1][3].multiply(p[110])).add(plg[1][5].multiply(p[111])).multiply(swc[5] * cd14)).
+                                add(plg[1][1].multiply(p[109]).add(plg[1][3].multiply(p[110])).add(plg[1][5].multiply(p[111])).multiply(swc[5] * cd14)).
                                 multiply(scLonr.cos()).
                             add(    plg[1][2].multiply(p[ 90]) .add(plg[1][4].multiply(p[ 91])).add(plg[1][6].multiply(p[ 92])).
                                 add(plg[1][1].multiply(p[106])).add(plg[1][3].multiply(p[107])).add(plg[1][5].multiply(p[108])).
-                                add((plg[1][1].multiply(p[112])).add(plg[1][3].multiply(p[113])).add(plg[1][5].multiply(p[114])).multiply(swc[5] * cd14)).
+                                add(plg[1][1].multiply(p[112]).add(plg[1][3].multiply(p[113])).add(plg[1][5].multiply(p[114])).multiply(swc[5] * cd14)).
                                 multiply(scLonr.sin())).
                             multiply(1.0 + p[80] * dfa * swc[1]);
                 }
@@ -3930,9 +3930,9 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
             final T a = xa[khi].subtract(x).divide(h);
             final T b = x.subtract(xa[klo]).divide(h);
             return a.multiply(ya[klo]).add(b.multiply(ya[khi])).
-                   add((    a.square().multiply(a).subtract(a).multiply(y2a[klo]).
-                        add(b.multiply(b).multiply(b).subtract(b).multiply(y2a[khi]))
-                       ).multiply(h).multiply(h).divide(6));
+                   add(    a.square().multiply(a).subtract(a).multiply(y2a[klo]).
+                        add(b.multiply(b).multiply(b).subtract(b).multiply(y2a[khi])).
+                multiply(h).multiply(h).divide(6));
         }
 
         /** Calculate 2nd derivatives of cubic spline interpolation function.
@@ -4164,7 +4164,7 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
             // Correction for issue 1365 - protection against "densu" being infinite
             if (!Double.isFinite(densu.getReal())) {
                 if (expl.getReal() < MIN_TEMP) {
-                    densu = dlb.multiply(FastMath.exp((FastMath.log(tlb.divide(tt)).multiply(gamma.add(alpha + 1))).
+                    densu = dlb.multiply(FastMath.exp(FastMath.log(tlb.divide(tt)).multiply(gamma.add(alpha + 1)).
                                                       subtract(s2.multiply(gamma).multiply(zg2))));
                 } else {
                     throw new OrekitException(OrekitMessages.INFINITE_NRLMSISE00_DENSITY);

@@ -158,8 +158,8 @@ public class Alfano2005 extends AbstractShortTermEncounter2DPOCMethod {
      */
     private int computeOrderM(final double xm, final double ym, final double sigmaX, final double sigmaY,
                               final double radius) {
-        final int M = (int) (5 * radius / (FastMath.min(FastMath.min(sigmaX, sigmaY),
-                                                        FastMath.min(sigmaX, FastMath.sqrt(xm * xm + ym * ym)))));
+        final int M = (int) (5 * radius / FastMath.min(FastMath.min(sigmaX, sigmaY),
+                                                       FastMath.min(sigmaX, FastMath.sqrt(xm * xm + ym * ym))));
         final int LOWER_LIMIT = 10;
         final int UPPER_LIMIT = 100000;
 

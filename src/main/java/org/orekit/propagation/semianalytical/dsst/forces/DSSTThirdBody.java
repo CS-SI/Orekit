@@ -347,15 +347,15 @@ public class DSSTThirdBody implements DSSTForceModel {
         // U(beta,gamma) = beta * dU/dgamma - gamma * dU/dbeta
         final T UBetaGamma    = udu.getdUdGa().multiply(context.getBeta()).subtract(udu.getdUdBe().multiply(context.getGamma()));
         // Common factor
-        final T pUAGmIqUBGoAB = (UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I))).multiply(context.getOoAB());
+        final T pUAGmIqUBGoAB = UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I)).multiply(context.getOoAB());
 
         // Compute mean elements rates [Eq. 3.1-(1)]
         final T da =  zero;
         final T dh =  udu.getdUdk().multiply(context.getBoA()).add(pUAGmIqUBGoAB.multiply(auxiliaryElements.getK()));
-        final T dk =  ((udu.getdUdh().multiply(context.getBoA())).negate()).subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
+        final T dk =  udu.getdUdh().multiply(context.getBoA()).negate().subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
         final T dp =  UBetaGamma.multiply(context.getMCo2AB());
         final T dq =  UAlphaGamma.multiply(I).multiply(context.getMCo2AB());
-        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getM2aoA())).add((udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK()))).multiply(context.getBoABpo()));
+        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getM2aoA())).add(udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK())).multiply(context.getBoABpo()));
 
         final T[] elements = MathArrays.buildArray(field, 6);
         elements[0] = da;
@@ -1146,8 +1146,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                             final T[] wmjnp1semjms = wnsjEtomjmsCoefficient.computeWjnsEmjmsAndDeriv(-j, s, n + 1, context, field);
 
                             // compute common factors
-                            final T coef1 = (wjnp1semjms[0].multiply(ABDECoefficients.getCoefA()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefB()))).negate();
-                            final T coef2 =  wjnp1semjms[0].multiply(ABDECoefficients.getCoefD()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefE()));
+                            final T coef1 = wjnp1semjms[0].multiply(ABDECoefficients.getCoefA()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefB())).negate();
+                            final T coef2 = wjnp1semjms[0].multiply(ABDECoefficients.getCoefD()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefE()));
 
                             //Compute C<sup>j</sup>
                             cj[0][j] = cj[0][j].add(gns.getGns(n, s).multiply(coef1));
@@ -1539,7 +1539,7 @@ public class DSSTThirdBody implements DSSTForceModel {
             final double[] jac = JacobiPolynomials.getValueAndDerivative(l, absJmS, absJpS, context.getX());
 
             // the derivative of coef1 by c
-            final double dcoef1dc = -coef1 * 2. * c * (((double) n) / opc2tn[1] + ((double) l) / omc2tn[1]);
+            final double dcoef1dc = -coef1 * 2. * c * ((double) n / opc2tn[1] + (double) l / omc2tn[1]);
             // the derivative of coef1 by h
             final double dcoef1dh = dcoef1dc * dcdh;
             // the derivative of coef1 by k
@@ -2936,8 +2936,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                 //Compute the C<sup>j</sup> coefficients
                 cjCoefs[0][j] = cjsjFourier.getCj(j);
                 cjCoefs[1][j] = cjsjFourier.getdCjda(j);
-                cjCoefs[2][j] = cjsjFourier.getdCjdk(j).subtract((cjsjFourier.getSjLambda(j - 1).subtract(cjsjFourier.getSjLambda(j + 1))).divide(2.));
-                cjCoefs[3][j] = cjsjFourier.getdCjdh(j).subtract((cjsjFourier.getCjLambda(j - 1).add(cjsjFourier.getCjLambda(j + 1))).divide(2.));
+                cjCoefs[2][j] = cjsjFourier.getdCjdk(j).subtract(cjsjFourier.getSjLambda(j - 1).subtract(cjsjFourier.getSjLambda(j + 1)).divide(2.));
+                cjCoefs[3][j] = cjsjFourier.getdCjdh(j).subtract(cjsjFourier.getCjLambda(j - 1).add(cjsjFourier.getCjLambda(j + 1)).divide(2.));
                 cjCoefs[4][j] = cjsjFourier.getdCjdalpha(j);
                 cjCoefs[5][j] = cjsjFourier.getdCjdbeta(j);
                 cjCoefs[6][j] = cjsjFourier.getdCjdgamma(j);
@@ -2946,8 +2946,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                 //Compute the S<sup>j</sup> coefficients
                 sjCoefs[0][j] = cjsjFourier.getSj(j);
                 sjCoefs[1][j] = cjsjFourier.getdSjda(j);
-                sjCoefs[2][j] = cjsjFourier.getdSjdk(j).add((cjsjFourier.getCjLambda(j - 1).subtract(cjsjFourier.getCjLambda(j + 1))).divide(2.));
-                sjCoefs[3][j] = cjsjFourier.getdSjdh(j).subtract((cjsjFourier.getSjLambda(j - 1).add(cjsjFourier.getSjLambda(j + 1))).divide(2.));
+                sjCoefs[2][j] = cjsjFourier.getdSjdk(j).add(cjsjFourier.getCjLambda(j - 1).subtract(cjsjFourier.getCjLambda(j + 1)).divide(2.));
+                sjCoefs[3][j] = cjsjFourier.getdSjdh(j).subtract(cjsjFourier.getSjLambda(j - 1).add(cjsjFourier.getSjLambda(j + 1)).divide(2.));
                 sjCoefs[4][j] = cjsjFourier.getdSjdalpha(j);
                 sjCoefs[5][j] = cjsjFourier.getdSjdbeta(j);
                 sjCoefs[6][j] = cjsjFourier.getdSjdgamma(j);

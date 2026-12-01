@@ -63,7 +63,7 @@ public class FieldSmaChangingImpulseProvider<T extends CalculusFieldElement<T>> 
         final FieldVector3D<T> velocity = orbit.getVelocity();
         final T mu = orbit.getMu();
         final T targetEnergy = mu.negate().divide(targetSemiMajorAxis.multiply(2));
-        final T targetSpeed = FastMath.sqrt((targetEnergy.add(mu.divide(position.getNorm2()))).multiply(2));
+        final T targetSpeed = FastMath.sqrt(targetEnergy.add(mu.divide(position.getNorm2())).multiply(2));
         return velocity.normalize().scalarMultiply(targetSpeed.subtract(velocity.getNorm2()));
     }
 }

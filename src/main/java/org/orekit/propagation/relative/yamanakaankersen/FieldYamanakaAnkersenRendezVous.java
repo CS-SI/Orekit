@@ -180,7 +180,7 @@ public class FieldYamanakaAnkersenRendezVous<T extends CalculusFieldElement<T>> 
                                                                    .add(e.multiply(sinCosNu.cos()))
                                                                    .multiply(chaserPVTInitialLof.getPosition()
                                                                                                 .getY())))
-                            .divide((finalTrueAnomaly.subtract(initialTrueAnomaly)).sin());
+                            .divide(finalTrueAnomaly.subtract(initialTrueAnomaly).sin());
 
         // Compute out of plane (y_axis) velocity at t = Δt on the transfer orbit.
         final T[] yCoordsPostManArray = MathArrays.buildArray(e.getField(), 2);

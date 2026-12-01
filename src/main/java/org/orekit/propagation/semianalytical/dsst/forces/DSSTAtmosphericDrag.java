@@ -182,7 +182,7 @@ public class DSSTAtmosphericDrag extends AbstractGaussianContribution {
             return tab;
         }
         // Else, trajectory partialy within of the atmosphere
-        final T fb = FastMath.acos(((auxiliaryElements.getSma().multiply(auxiliaryElements.getEcc().multiply(auxiliaryElements.getEcc()).negate().add(1.)).divide(rbar)).subtract(1.)).divide(auxiliaryElements.getEcc()));
+        final T fb = FastMath.acos(auxiliaryElements.getSma().multiply(auxiliaryElements.getEcc().multiply(auxiliaryElements.getEcc()).negate().add(1.)).divide(rbar).subtract(1.).divide(auxiliaryElements.getEcc()));
         final T wW = FastMath.atan2(auxiliaryElements.getH(), auxiliaryElements.getK());
 
         tab[0] = wW.subtract(fb);

@@ -103,7 +103,7 @@ public class FieldDSSTTesseralContext<T extends CalculusFieldElement<T>> extends
         final FieldStaticTransform<T> t = getBodyFixedToInertialTransform();
         final FieldVector3D<T> xB = t.transformVector(FieldVector3D.getPlusI(field));
         final FieldVector3D<T> yB = t.transformVector(FieldVector3D.getPlusJ(field));
-        theta = FastMath.atan2(auxiliaryElements.getVectorF().dotProduct(yB).negate().add((auxiliaryElements.getVectorG().dotProduct(xB)).multiply(I)),
+        theta = FastMath.atan2(auxiliaryElements.getVectorF().dotProduct(yB).negate().add(auxiliaryElements.getVectorG().dotProduct(xB).multiply(I)),
                                auxiliaryElements.getVectorF().dotProduct(xB).add(auxiliaryElements.getVectorG().dotProduct(yB).multiply(I)));
 
         // Ratio of satellite to central body periods to define resonant terms

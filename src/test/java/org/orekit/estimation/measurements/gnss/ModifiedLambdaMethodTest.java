@@ -52,7 +52,7 @@ public class ModifiedLambdaMethodTest extends AbstractLambdaMethodTest {
    @Test
    public void testReduction() {
 
-        RandomGenerator random = new Well19937a(0xf824c33093974ee5l);
+        RandomGenerator random = new Well19937a( 0xf824c33093974ee5L);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));

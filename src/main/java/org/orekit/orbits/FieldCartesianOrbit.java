@@ -238,7 +238,7 @@ public class FieldCartesianOrbit<T extends CalculusFieldElement<T>> extends Fiel
             final T rV2OnMu = pvP.getNorm().multiply(pvV.getNorm2Sq()).divide(getMu());
             final T eSE     = FieldVector3D.dotProduct(pvP, pvV).divide(muA.sqrt());
             final T eCE     = rV2OnMu.subtract(1);
-            return (eCE.square().add(eSE.square())).sqrt();
+            return eCE.square().add(eSE.square()).sqrt();
         } else {
             // hyperbolic orbit
             final FieldVector3D<T> pvM = getPVCoordinates().getMomentum();

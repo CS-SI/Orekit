@@ -178,9 +178,9 @@ public class FieldDeepSDP4<T extends CalculusFieldElement<T>> extends FieldSDP4<
         final T aqnv = a0dp.reciprocal();
 
         // Compute julian days since 1900
-        final double daysSince1900 = (tle.getDate()
+        final double daysSince1900 = tle.getDate()
                 .getComponents(utc)
-                .offsetFrom(DateTimeComponents.JULIAN_EPOCH)) /
+                .offsetFrom(DateTimeComponents.JULIAN_EPOCH) /
                 Constants.JULIAN_DAY - 2415020;
 
         double cc = TLEConstants.C1SS;
@@ -336,8 +336,8 @@ public class FieldDeepSDP4<T extends CalculusFieldElement<T>> extends FieldSDP4<
         sse = sse.add(se);
         ssi = ssi.add(si);
         ssl = ssl.add(sl);
-        ssg = ssg.add(sgh).subtract((tle.getI().getReal() < pi.divide(60.0).getReal()) ? zero : (cosi0.divide(sini0).multiply(sh)));
-        ssh = ssh.add((tle.getI().getReal() < pi.divide(60.0).getReal()) ? zero : sh.divide(sini0));
+        ssg = ssg.add(sgh).subtract(tle.getI().getReal() < pi.divide(60.0).getReal() ? zero : cosi0.divide(sini0).multiply(sh));
+        ssh = ssh.add(tle.getI().getReal() < pi.divide(60.0).getReal() ? zero : sh.divide(sini0));
 
 
 
@@ -601,8 +601,8 @@ public class FieldDeepSDP4<T extends CalculusFieldElement<T>> extends FieldSDP4<
             final FieldSinCos<T> scok = FastMath.sinCos(xnode);
             final T sinok = scok.sin();
             final T cosok = scok.cos();
-            final T alfdp =  ph.multiply(cosok).add((pinc.multiply(cosis).add(sinis)).multiply(sinok));
-            final T betdp = ph.negate().multiply(sinok).add((pinc.multiply(cosis).add(sinis)).multiply(cosok));
+            final T alfdp =  ph.multiply(cosok).add(pinc.multiply(cosis).add(sinis).multiply(sinok));
+            final T betdp = ph.negate().multiply(sinok).add(pinc.multiply(cosis).add(sinis).multiply(cosok));
             final T delta_xnode = MathUtils.normalizeAngle(FastMath.atan2(alfdp, betdp).subtract(xnode), t.getField().getZero());
             final T dls = xnode.negate().multiply(sinis).multiply(pinc);
             omgadf = omgadf.add(dls.subtract(cosis.multiply(delta_xnode)));

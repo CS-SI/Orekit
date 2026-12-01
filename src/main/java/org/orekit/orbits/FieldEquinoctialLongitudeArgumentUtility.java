@@ -92,7 +92,7 @@ public class FieldEquinoctialLongitudeArgumentUtility {
      * @return intermediate variable referred to as epsilon.
      */
     private static <T extends CalculusFieldElement<T>> T eccentricAndTrueEpsilon(final T ex, final T ey) {
-        return (ex.square().negate().subtract(ey.square()).add(1.)).sqrt();
+        return ex.square().negate().subtract(ey.square()).add(1.).sqrt();
     }
 
     /**
@@ -104,7 +104,7 @@ public class FieldEquinoctialLongitudeArgumentUtility {
      * @return arc-tangent of ratio of inputs times two.
      */
     private static <T extends CalculusFieldElement<T>> T eccentricAndTrueAtan(final T num, final T den) {
-        return (num.divide(den)).atan().multiply(2);
+        return num.divide(den).atan().multiply(2);
     }
 
     /**

@@ -320,8 +320,8 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T xP      = pvP.getX();
         final T yP      = pvP.getY();
         final T zP      = pvP.getZ();
-        final T x2      = (xP.multiply(scRaan.cos()).add(yP .multiply(scRaan.sin()))).divide(a);
-        final T y2      = (yP.multiply(scRaan.cos()).subtract(xP.multiply(scRaan.sin()))).multiply(scI.cos()).add(zP.multiply(scI.sin())).divide(a);
+        final T x2      = xP.multiply(scRaan.cos()).add(yP .multiply(scRaan.sin())).divide(a);
+        final T y2      = yP.multiply(scRaan.cos()).subtract(xP.multiply(scRaan.sin())).multiply(scI.cos()).add(zP.multiply(scI.sin())).divide(a);
 
         // compute eccentricity vector
         final T eSE    = FieldVector3D.dotProduct(pvP, pvV).divide(a.multiply(mu).sqrt());
@@ -335,9 +335,8 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         ey = a2OnR2.multiply(f.multiply(y2).subtract(g.multiply(x2)));
 
         // compute latitude argument
-        final T beta = (ex.multiply(ex).add(ey.multiply(ey)).negate().add(1)).sqrt().add(1).reciprocal();
-        cachedAlpha = FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, y2.add(ey).add(eSE.multiply(beta).multiply(ex)).atan2(x2.add(ex).subtract(eSE.multiply(beta).multiply(ey)))
-        );
+        final T beta = ex.multiply(ex).add(ey.multiply(ey)).negate().add(1).sqrt().add(1).reciprocal();
+        cachedAlpha = FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, y2.add(ey).add(eSE.multiply(beta).multiply(ex)).atan2(x2.add(ex).subtract(eSE.multiply(beta).multiply(ey))));
 
         partialPV = pvCoordinates;
 
@@ -873,15 +872,15 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         // inclination-related intermediate parameters
         final T hx2   = hx.multiply(hx);
         final T hy2   = hy.multiply(hy);
-        final T factH = (hx2.add(1).add(hy2)).reciprocal();
+        final T factH = hx2.add(1).add(hy2).reciprocal();
 
         // reference axes defining the orbital plane
-        final T ux = (hx2.add(1).subtract(hy2)).multiply(factH);
+        final T ux = hx2.add(1).subtract(hy2).multiply(factH);
         final T uy =  hx.multiply(2).multiply(hy).multiply(factH);
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -901,7 +900,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T x      = a.multiply(beta.negate().multiply(ey2).add(1).multiply(cLe).add(beta.multiply(exey).multiply(sLe)).subtract(equEx));
         final T y      = a.multiply(beta.negate().multiply(ex2).add(1).multiply(sLe).add(beta.multiply(exey).multiply(cLe)).subtract(equEy));
 
-        final T factor = (getMu().divide(a).sqrt()).divide(exCeyS.negate().add(1));
+        final T factor = getMu().divide(a).sqrt().divide(exCeyS.negate().add(1));
         final T xdot   = factor.multiply( beta.multiply(equEy).multiply(exCeyS).subtract(sLe ));
         final T ydot   = factor.multiply( cLe.subtract(beta.multiply(equEx).multiply(exCeyS)));
 
@@ -978,15 +977,15 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         // inclination-related intermediate parameters
         final T hx2   = hx.multiply(hx);
         final T hy2   = hy.multiply(hy);
-        final T factH = (hx2.add(1).add(hy2)).reciprocal();
+        final T factH = hx2.add(1).add(hy2).reciprocal();
 
         // reference axes defining the orbital plane
-        final T ux = (hx2.add(1).subtract(hy2)).multiply(factH);
+        final T ux = hx2.add(1).subtract(hy2).multiply(factH);
         final T uy =  hx.multiply(2).multiply(hy).multiply(factH);
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -1277,11 +1276,11 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T sle = v.divide(a).add(ey).add(eSinE.multiply(beta).multiply(ex));
         final T m1  = beta.multiply(eCosE);
         final T m2  = m1.multiply(eCosE).negate().add(1);
-        final T m3  = (u.multiply(ey).subtract(v.multiply(ex))).add(eSinE.multiply(beta).multiply(u.multiply(ex).add(v.multiply(ey))));
+        final T m3  = u.multiply(ey).subtract(v.multiply(ex)).add(eSinE.multiply(beta).multiply(u.multiply(ex).add(v.multiply(ey))));
         final T m4  = sle.negate().add(cle.multiply(eSinE).multiply(beta));
         final T m5  = cle.add(sle.multiply(eSinE).multiply(beta));
         final T kk = m3.multiply(2).divide(r).add(aOr.multiply(eSinE)).add(m1.multiply(eSinE).multiply(m1.add(1).subtract(aOr.add(1).multiply(m2))).divide(epsilon)).divide(r2);
-        final T jj = (m1.multiply(m2).divide(epsilon).subtract(1)).multiply(oOsqrtMuA);
+        final T jj = m1.multiply(m2).divide(epsilon).subtract(1).multiply(oOsqrtMuA);
         fillHalfRow(kk, position,
                     jj, velocity,
                     m4, dexP,
@@ -1289,7 +1288,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
                     sle.negate().divide(a), duP,
                     cle.divide(a), dvP,
                     jacobian[5], 0);
-        final T ll = (m1.multiply(m2).divide(epsilon ).subtract(1)).multiply(oOsqrtMuA);
+        final T ll = m1.multiply(m2).divide(epsilon ).subtract(1).multiply(oOsqrtMuA);
         final T mm = m3.multiply(2).add(eSinE.multiply(a)).add(m1.multiply(eSinE).multiply(r).multiply(eCosE.multiply(beta).multiply(2).subtract(aOr.multiply(m2))).divide(epsilon)).divide(mu);
 
         fillHalfRow(ll, position,
@@ -1357,14 +1356,14 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T eSinE             = ex.multiply(sinAe).subtract(ey.multiply(cosAe));
         final T ecosE             = ex.multiply(cosAe).add(ey.multiply(sinAe));
         final T e2                = ex.multiply(ex).add(ey.multiply(ey));
-        final T epsilon           = (getOne().subtract(e2)).sqrt();
+        final T epsilon           = getOne().subtract(e2).sqrt();
         final T onePeps           = getOne().add(epsilon);
         final T d                 = onePeps.subtract(ecosE);
-        final T cT                = (d.multiply(d).add(eSinE.multiply(eSinE))).divide(2);
+        final T cT                = d.multiply(d).add(eSinE.multiply(eSinE)).divide(2);
         final T cE                = ecosE.multiply(onePeps).subtract(e2);
         final T cX                = ex.multiply(eSinE).divide(epsilon).subtract(ey).add(sinAe.multiply(onePeps));
         final T cY                = ey.multiply(eSinE).divide(epsilon).add(ex).subtract(cosAe.multiply(onePeps));
-        final T factorLe          = (cT.add(cE)).divide(cT);
+        final T factorLe          = cT.add(cE).divide(cT);
         final T factorEx          = cX.divide(cT);
         final T factorEy          = cY.divide(cT);
 
@@ -1409,7 +1408,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T ksi;
         if (type == PositionAngleType.ECCENTRIC) {
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));
-            ksi  = ((ex.multiply(sc.cos())).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
+            ksi  = ex.multiply(sc.cos()).add(ey.multiply(sc.sin())).negate().add(1).reciprocal();
             return n.multiply(ksi);
         } else {  // TRUE
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));

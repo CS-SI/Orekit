@@ -18,6 +18,8 @@ package org.orekit.frames;
 
 import org.orekit.time.DateComponents;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Comparator;
 
 /** Container for EOP entry.
@@ -26,7 +28,12 @@ import java.util.Comparator;
  * @since 14.0
  * @author Luc Maisonobe
  */
-public record EOPOrigin(DateComponents publicationDate, String fileName) implements Comparable<EOPOrigin> {
+public record EOPOrigin(DateComponents publicationDate, String fileName)
+    implements Comparable<EOPOrigin>, Serializable {
+
+    /** Serializable UID. */
+    @Serial
+    private static final long serialVersionUID = 20260923L;
 
     /** Internal comparator. */
     private static final Comparator<EOPOrigin> COMPARATOR =

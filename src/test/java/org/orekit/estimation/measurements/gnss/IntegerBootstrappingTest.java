@@ -26,8 +26,6 @@ import org.hipparchus.util.MathArrays.Position;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.io.FileNotFoundException;
-import java.io.UnsupportedEncodingException;
 import java.util.Arrays;
 
 public class IntegerBootstrappingTest {
@@ -56,8 +54,8 @@ public class IntegerBootstrappingTest {
     }
 
     @Test
-    public void testRandomProblems() throws FileNotFoundException, UnsupportedEncodingException {
-        RandomGenerator random = new Well19937a(0x1c68f36088a9133al);
+    public void testRandomProblems() {
+        RandomGenerator random = new Well19937a( 0x1c68f36088a9133aL);
         int[] count = new int[3];
         for (int k = 0; k < 10000; ++k) {
             // generate random test data
@@ -79,8 +77,10 @@ public class IntegerBootstrappingTest {
         // Initialize comparator
         final IntegerLeastSquareComparator comparator = new IntegerLeastSquareComparator();
         // Verify
-        Assertions.assertEquals(0,  comparator.compare(new IntegerLeastSquareSolution(new long[] { 1l, 2l, 3l}, 4.0), new IntegerLeastSquareSolution(new long[] { 9l, 9l, 9l}, 4.0)));
-        Assertions.assertEquals(-1, comparator.compare(new IntegerLeastSquareSolution(new long[] { 1l, 2l, 3l}, 4.0), new IntegerLeastSquareSolution(new long[] { 9l, 9l, 9l}, 9.0)));
+        Assertions.assertEquals(0,  comparator.compare(new IntegerLeastSquareSolution(new long[] { 1L, 2L, 3L }, 4.0),
+                                                       new IntegerLeastSquareSolution(new long[] { 9L, 9L, 9L }, 4.0)));
+        Assertions.assertEquals(-1, comparator.compare(new IntegerLeastSquareSolution(new long[] { 1L, 2L, 3L }, 4.0),
+                                                       new IntegerLeastSquareSolution(new long[] { 9L, 9L, 9L }, 9.0)));
     }
 
     private int doTestILS(final RandomGenerator random,

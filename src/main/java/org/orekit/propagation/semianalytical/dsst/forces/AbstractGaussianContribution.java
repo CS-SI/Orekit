@@ -833,7 +833,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
          * @return δh/δv
          */
         private FieldVector3D<T> getHoV(final T X, final T Y, final T Xdot, final T Ydot) {
-            final T kf = (Xdot.multiply(Y).multiply(2.).subtract(X.multiply(Ydot))).multiply(context.getOoMU());
+            final T kf = Xdot.multiply(Y).multiply(2.).subtract(X.multiply(Ydot)).multiply(context.getOoMU());
             final T kg = X.multiply(Xdot).multiply(context.getOoMU());
             final T kw = auxiliaryElements.getK().multiply(
                     auxiliaryElements.getQ().multiply(Y).multiply(I).subtract(auxiliaryElements.getP().multiply(X)))
@@ -856,7 +856,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
          */
         private FieldVector3D<T> getKoV(final T X, final T Y, final T Xdot, final T Ydot) {
             final T kf = Y.multiply(Ydot).multiply(context.getOoMU());
-            final T kg = (X.multiply(Ydot).multiply(2.).subtract(Xdot.multiply(Y))).multiply(context.getOoMU());
+            final T kg = X.multiply(Ydot).multiply(2.).subtract(Xdot.multiply(Y)).multiply(context.getOoMU());
             final T kw = auxiliaryElements.getH().multiply(
                     auxiliaryElements.getQ().multiply(Y).multiply(I).subtract(auxiliaryElements.getP().multiply(X)))
                     .multiply(context.getOOAB());
@@ -1462,7 +1462,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         private <T extends CalculusFieldElement<T>> void transform(final T[] points, final T[] weights, final T a,
                 final T b) {
             // Scaling
-            final T scale = (b.subtract(a)).divide(2.);
+            final T scale = b.subtract(a).divide(2.);
             final T shift = a.add(scale);
             for (int i = 0; i < points.length; i++) {
                 points[i] = scale.multiply(points[i]).add(shift);
@@ -1539,7 +1539,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                 for (int j = 0; j < v.length; j++) {
                     y[j] = v[j].multiply(w).subtract(c[j]);
                     t[j] = y[j].add(s[j]);
-                    c[j] = (t[j].subtract(s[j])).subtract(y[j]);
+                    c[j] = t[j].subtract(s[j]).subtract(y[j]);
                     s[j] = t[j];
                 }
             }

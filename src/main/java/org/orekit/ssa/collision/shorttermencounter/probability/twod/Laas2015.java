@@ -429,7 +429,7 @@ public class Laas2015 extends AbstractShortTermEncounter2DPOCMethod {
 
             }
             final T value =
-                    sum.multiply((rescalingCounter.multiply(FastMath.log(10.)).subtract(pTimesRadiusSquared)).exp());
+                    sum.multiply(rescalingCounter.multiply(FastMath.log(10.)).subtract(pTimesRadiusSquared).exp());
 
             return new FieldProbabilityOfCollision<>(value, l0, u0, getName(), isAMaximumProbabilityOfCollisionMethod());
             // CHECKSTYLE: resume Indentation check

@@ -92,7 +92,7 @@ public class CircularFieldOfViewTest extends AbstractSmoothFieldOfViewTest {
     @Test
     public void testBoundary() {
         doTestBoundary(new CircularFieldOfView(Vector3D.MINUS_K, FastMath.toRadians(3.0), 0.01),
-                       new Well19937a(0x2fdf54d1c6f679afl),
+                       new Well19937a( 0x2fdf54d1c6f679afL),
                        2.0e-15);
     }
 

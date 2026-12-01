@@ -462,7 +462,7 @@ public class TurnAroundRange extends SignalBasedMeasurement<TurnAroundRange> {
 
         // Turn-around range value = Total time of flight for the 2 legs divided by 2 and multiplied by c
         final double cOver2 = 0.5 * Constants.SPEED_OF_LIGHT;
-        final Gradient turnAroundRange = (tauLeg2.add(tauLeg1)).multiply(cOver2);
+        final Gradient turnAroundRange = tauLeg2.add(tauLeg1).multiply(cOver2);
         estimated.setEstimatedValue(turnAroundRange.getValue());
 
         // Turn-around range first order derivatives with respect to state

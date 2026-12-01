@@ -71,7 +71,7 @@ public abstract class AbstractEncodedMessage implements EncodedMessage {
         }
 
         // initialization
-        long value = 0l;
+        long value = 0L;
 
         // bits gathering loop
         int needed = n;

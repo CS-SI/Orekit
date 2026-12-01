@@ -585,7 +585,7 @@ class PVCoordinatesTest {
     @Test
     void testNormalize() {
         DSFactory factory = new DSFactory(1, 2);
-        RandomGenerator generator = new Well19937a(0xb2011ffd25412067l);
+        RandomGenerator generator = new Well19937a( 0xb2011ffd25412067L);
         FiniteDifferencesDifferentiator differentiator = new FiniteDifferencesDifferentiator(5, 1.0e-3);
         for (int i = 0; i < 200; ++i) {
             final PVCoordinates pv = randomPVCoordinates(generator, 1e6, 1e3, 1.0);
@@ -623,7 +623,7 @@ class PVCoordinatesTest {
     @Test
     void testCrossProduct() {
         DSFactory factory = new DSFactory(1, 2);
-        RandomGenerator generator = new Well19937a(0x85c592b3be733d23l);
+        RandomGenerator generator = new Well19937a( 0x85c592b3be733d23L);
         FiniteDifferencesDifferentiator differentiator = new FiniteDifferencesDifferentiator(5, 1.0e-3);
         for (int i = 0; i < 200; ++i) {
             final PVCoordinates pv1 = randomPVCoordinates(generator, 1.0, 1.0, 1.0);

@@ -63,175 +63,175 @@ public enum DataType {
 
     /** 6 bits signed integer. */
     INT_6(m -> {
-        final long msb = 0x20l;
+        final long msb =  0x20L;
         final long signed = (m.extractBits(6) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 8 bits signed integer. */
     INT_8(m -> {
-        final long msb = 0x80l;
+        final long msb =  0x80L;
         final long signed = (m.extractBits(8) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 9 bits signed integer. */
     INT_9(m -> {
-        final long msb = 0x100l;
+        final long msb =  0x100L;
         final long signed = (m.extractBits(9) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 10 bits signed integer. */
     INT_10(m -> {
-        final long msb = 0x200l;
+        final long msb =  0x200L;
         final long signed = (m.extractBits(10) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 11 bits signed integer. */
     INT_11(m -> {
-        final long msb = 0x400l;
+        final long msb =  0x400L;
         final long signed = (m.extractBits(11) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 14 bits signed integer. */
     INT_14(m -> {
-        final long msb = 0x2000l;
+        final long msb =  0x2000L;
         final long signed = (m.extractBits(14) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 15 bits signed integer. */
     INT_15(m -> {
-        final long msb = 0x4000l;
+        final long msb =  0x4000L;
         final long signed = (m.extractBits(15) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 16 bits signed integer. */
     INT_16(m -> {
-        final long msb    = 0x8000l;
+        final long msb    =  0x8000L;
         final long signed = (m.extractBits(16) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 17 bits signed integer. */
     INT_17(m -> {
-        final long msb    = 0x10000l;
+        final long msb    =  0x10000L;
         final long signed = (m.extractBits(17) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 18 bits signed integer. */
     INT_18(m -> {
-        final long msb    = 0x20000l;
+        final long msb    =  0x20000L;
         final long signed = (m.extractBits(18) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 19 bits signed integer. */
     INT_19(m -> {
-        final long msb    = 0x40000l;
+        final long msb    =  0x40000L;
         final long signed = (m.extractBits(19) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 20 bits signed integer. */
     INT_20(m -> {
-        final long msb    = 0x80000l;
+        final long msb    =  0x80000L;
         final long signed = (m.extractBits(20) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 21 bits signed integer. */
     INT_21(m -> {
-        final long msb    = 0x100000l;
+        final long msb    =  0x100000L;
         final long signed = (m.extractBits(21) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 22 bits signed integer. */
     INT_22(m -> {
-        final long msb    = 0x200000l;
+        final long msb    =  0x200000L;
         final long signed = (m.extractBits(22) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 23 bits signed integer. */
     INT_23(m -> {
-        final long msb    = 0x400000l;
+        final long msb    =  0x400000L;
         final long signed = (m.extractBits(23) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 24 bits signed integer. */
     INT_24(m -> {
-        final long msb    = 0x800000l;
+        final long msb    =  0x800000L;
         final long signed = (m.extractBits(24) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 25 bits signed integer. */
     INT_25(m -> {
-        final long msb    = 0x1000000l;
+        final long msb    =  0x1000000L;
         final long signed = (m.extractBits(25) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 26 bits signed integer. */
     INT_26(m -> {
-        final long msb    = 0x2000000l;
+        final long msb    =  0x2000000L;
         final long signed = (m.extractBits(26) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 27 bits signed integer. */
     INT_27(m -> {
-        final long msb    = 0x4000000l;
+        final long msb    =  0x4000000L;
         final long signed = (m.extractBits(27) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 30 bits signed integer. */
     INT_30(m -> {
-        final long msb    = 0x20000000l;
+        final long msb    =  0x20000000L;
         final long signed = (m.extractBits(30) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 31 bits signed integer. */
     INT_31(m -> {
-        final long msb    = 0x40000000l;
+        final long msb    =  0x40000000L;
         final long signed = (m.extractBits(31) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 32 bits signed integer. */
     INT_32(m -> {
-        final long msb    = 0x80000000l;
+        final long msb    =  0x80000000L;
         final long signed = (m.extractBits(32) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 34 bits signed integer. */
     INT_34(m -> {
-        final long msb    = 0x200000000l;
+        final long msb    =  0x200000000L;
         final long signed = (m.extractBits(34) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 35 bits signed integer. */
     INT_35(m -> {
-        final long msb    = 0x400000000l;
+        final long msb    =  0x400000000L;
         final long signed = (m.extractBits(35) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
 
     /** 38 bits signed integer. */
     INT_38(m -> {
-        final long msb = 0x2000000000l;
+        final long msb =  0x2000000000L;
         final long signed = (m.extractBits(38) ^ msb) - msb;
         return signed == -msb ? null : signed; // return null for the special value meaning no data
     }),
@@ -318,42 +318,42 @@ public enum DataType {
     INT_S_5(m -> {
         final long data = m.extractBits(5);
         final long mask = -(data >>> 4); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (16l - data));
+        return (~mask & data) | (mask & (16L - data));
     }),
 
     /** 11 bits sign-magnitude integer. */
     INT_S_11(m -> {
         final long data = m.extractBits(11);
         final long mask = -(data >>> 10); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (1024l - data));
+        return (~mask & data) | (mask & (1024L - data));
     }),
 
     /** 22 bits sign-magnitude integer. */
     INT_S_22(m -> {
         final long data = m.extractBits(22);
         final long mask = -(data >>> 21); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (2097152l - data));
+        return (~mask & data) | (mask & (2097152L - data));
     }),
 
     /** 24 bits sign-magnitude integer. */
     INT_S_24(m -> {
         final long data = m.extractBits(24);
         final long mask = -(data >>> 23); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (8388608l - data));
+        return (~mask & data) | (mask & (8388608L - data));
     }),
 
     /** 27 bits sign-magnitude integer. */
     INT_S_27(m -> {
         final long data = m.extractBits(27);
         final long mask = -(data >>> 26); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (67108864l - data));
+        return (~mask & data) | (mask & (67108864L - data));
     }),
 
     /** 32 bits sign-magnitude integer. */
     INT_S_32(m -> {
         final long data = m.extractBits(32);
         final long mask = -(data >>> 31); // this mask allows avoiding a conditional below
-        return (~mask & data) | (mask & (2147483648l - data));
+        return (~mask & data) | (mask & (2147483648L - data));
     });
 
     /** Decoding function. */

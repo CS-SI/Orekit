@@ -25,8 +25,6 @@ import org.hipparchus.util.Precision;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.util.Comparator;
-
 public class LambdaMethodTest extends AbstractLambdaMethodTest {
 
     protected AbstractLambdaMethod buildReducer() {
@@ -42,7 +40,7 @@ public class LambdaMethodTest extends AbstractLambdaMethodTest {
     @Test
     public void testPermutation() {
 
-        RandomGenerator random = new Well19937a(0xf824c33093974ee5l);
+        RandomGenerator random = new Well19937a( 0xf824c33093974ee5L);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));
@@ -75,23 +73,16 @@ public class LambdaMethodTest extends AbstractLambdaMethodTest {
 
         // Using this comparator, only one solution can be added to the list
         // In reality, two solutions are found with these inputs (see testJoostenTiberiusFAQ())
-        reducer.setComparator(new Comparator<IntegerLeastSquareSolution>() {
-
-            @Override
-            public int compare(final IntegerLeastSquareSolution o1,
-                               final IntegerLeastSquareSolution o2) {
-                return 0;
-            }
-        });
+        reducer.setComparator((o1, o2) -> 0);
 
         IntegerLeastSquareSolution[] solutions = reducer.solveILS(1, floatAmbiguities, indirection, covariance);
 
         // Verify
         Assertions.assertEquals(1, solutions.length);
         Assertions.assertEquals(0.2183310953369383, solutions[0].getSquaredDistance(), 1.0e-15);
-        Assertions.assertEquals(5l, solutions[0].getSolution()[0]);
-        Assertions.assertEquals(3l, solutions[0].getSolution()[1]);
-        Assertions.assertEquals(4l, solutions[0].getSolution()[2]);
+        Assertions.assertEquals(5L, solutions[0].getSolution()[0]);
+        Assertions.assertEquals(3L, solutions[0].getSolution()[1]);
+        Assertions.assertEquals(4L, solutions[0].getSolution()[2]);
     }
 
     private void doTestPermutation(final RandomGenerator random,
@@ -149,7 +140,7 @@ public class LambdaMethodTest extends AbstractLambdaMethodTest {
     @Test
     public void testIntegerGaussTransformation() {
 
-        RandomGenerator random = new Well19937a(0x08e9e32dcd0f9dbdl);
+        RandomGenerator random = new Well19937a( 0x08e9e32dcd0f9dbdL);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));
@@ -173,8 +164,7 @@ public class LambdaMethodTest extends AbstractLambdaMethodTest {
         final AbstractLambdaMethod reducer = buildReducer();
         initializeProblem(reducer, floatAmbiguities, indirection, covariance, 2);
         reducer.ltdlDecomposition();
-        RealMatrix identity = MatrixUtils.createRealIdentityMatrix(n);
-        RealMatrix zRef     = identity;
+        RealMatrix zRef     = MatrixUtils.createRealIdentityMatrix(n);
         RealMatrix lowRef   = getLow(reducer);
         RealMatrix diagRef  = getDiag(reducer);
         double[]   aBase    = getDecorrelated(reducer).clone();

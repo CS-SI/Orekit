@@ -71,7 +71,7 @@ public class ShapiroModel {
                                                                         final FieldVector3D<T> positionReceiver) {
         final T   rEpR      = positionEmitter.getNorm().add(positionReceiver.getNorm());
         final T   d         = FieldVector3D.distance(positionEmitter, positionReceiver);
-        return FastMath.log((rEpR.add(d)).divide(rEpR.subtract(d))).multiply(schwarzschildRadius);
+        return FastMath.log(rEpR.add(d).divide(rEpR.subtract(d))).multiply(schwarzschildRadius);
     }
 
     /** Compute Shapiro path delay between two points in a gravity field.

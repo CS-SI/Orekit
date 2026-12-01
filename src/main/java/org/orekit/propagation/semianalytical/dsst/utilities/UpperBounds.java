@@ -212,8 +212,8 @@ public class UpperBounds {
                     dpn2ml = dpn1ml;
                     pn1ml  = pnml;
                     dpn1ml = dpnml;
-                    pnml   = (coef.multiply(pn1ml).subtract(pn2ml.multiply(nnmnm))).divide(nnlnl);
-                    dpnml  = (coef.multiply(dpn1ml).subtract(dpn2ml.multiply(nnmnm)).add(pn1ml.multiply(c2nne))).divide(nnlnl);
+                    pnml   = coef.multiply(pn1ml).subtract(pn2ml.multiply(nnmnm)).divide(nnlnl);
+                    dpnml  = coef.multiply(dpn1ml).subtract(dpn2ml.multiply(nnmnm)).add(pn1ml.multiply(c2nne)).divide(nnlnl);
                 }
             }
             // Bound for index > 0

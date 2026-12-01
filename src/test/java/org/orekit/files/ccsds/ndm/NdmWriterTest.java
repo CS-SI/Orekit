@@ -170,7 +170,7 @@ public class NdmWriterTest {
         // pool of constituents
         List<NdmConstituent<?, ?>> pool = buildPool(pb);
 
-        RandomGenerator random = new Well19937a(0x4a21ffc6d5b7dbe6l);
+        RandomGenerator random = new Well19937a( 0x4a21ffc6d5b7dbe6L);
         for (int i = 0; i < 100; ++i) {
 
             final String[] comments = new String[random.nextInt(3)];

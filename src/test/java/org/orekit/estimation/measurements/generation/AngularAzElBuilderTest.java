@@ -78,12 +78,12 @@ class AngularAzElBuilderTest extends AbstractGroundMeasurementBuilderTest<Angula
 
     @Test
     void testForward() {
-        doTest(0x527ebeb15d630624l, 0.4, 0.9, 128, 6. * SIGMA);
+        doTest( 0x527ebeb15d630624L, 0.4, 0.9, 128, 6. * SIGMA);
     }
 
     @Test
     void testBackward() {
-        doTest(0x5300b1314adab8cbl, -0.2, -0.6, 100, 6. * SIGMA);
+        doTest( 0x5300b1314adab8cbL, -0.2, -0.6, 100, 6. * SIGMA);
     }
 
 }

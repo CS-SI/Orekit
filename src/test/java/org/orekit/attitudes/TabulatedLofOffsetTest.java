@@ -83,7 +83,7 @@ class TabulatedLofOffsetTest {
     @Test
     void testConstantOffset() {
 
-        RandomGenerator random = new Well19937a(0x1199d4bb8f53d2b6l);
+        RandomGenerator random = new Well19937a( 0x1199d4bb8f53d2b6L);
         for (LOFType type : LOFType.values()) {
             for (int i = 0; i < 100; ++i) {
                 double a1 = random.nextDouble() * MathUtils.TWO_PI;

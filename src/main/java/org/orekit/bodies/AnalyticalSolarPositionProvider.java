@@ -89,7 +89,7 @@ public class AnalyticalSolarPositionProvider extends AbstractAnalyticalPositionP
         final T M = FastMath.toRadians(tt.multiply(35999.049).add(357.5256));
         final FieldSinCos<T> sinCosM = FastMath.sinCos(M);
         final FieldSinCos<T> sinCos2M = FastMath.sinCos(M.multiply(2));
-        final T r = (sinCosM.cos().multiply(-2.499).subtract(sinCos2M.cos().multiply(0.021)).add(149.619)).multiply(1.0e9);
+        final T r = sinCosM.cos().multiply(-2.499).subtract(sinCos2M.cos().multiply(0.021)).add(149.619).multiply(1.0e9);
         final T lambda = M.add(INTERMEDIATE_ANGLE).add(FastMath.toRadians(
             sinCosM.sin().multiply(6892.0).add(sinCos2M.sin().multiply(72.0)).divide(3600.0)));
         final FieldSinCos<T> sinCosLambda = FastMath.sinCos(lambda);

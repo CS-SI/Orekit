@@ -56,8 +56,8 @@ abstract class FieldAbstractSignalTravelTime<T extends CalculusFieldElement<T>> 
      * @param <S> field type
      */
     static <S extends CalculusFieldElement<S>> ConvergenceChecker<S> getDefaultConvergenceChecker() {
-        return (iteration, previous, current) -> iteration != 0 && (iteration > DEFAULT_MAX_ITER ||
-                (previous.subtract(current)).norm() <= 2 * FastMath.ulp(current).getReal());
+        return (iteration, previous, current) -> iteration != 0 &&
+               (iteration > DEFAULT_MAX_ITER || previous.subtract(current).norm() <= 2 * FastMath.ulp(current).getReal());
     }
 
     /**

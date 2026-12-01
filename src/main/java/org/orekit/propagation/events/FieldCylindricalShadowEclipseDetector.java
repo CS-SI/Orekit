@@ -93,7 +93,7 @@ public class FieldCylindricalShadowEclipseDetector<T extends CalculusFieldElemen
         if (dotProduct.getReal() >= 0.) {
             return position.getNorm().divide(occultingBodyRadius);
         } else {
-            final T distanceToCylinderAxis = (position.subtract(sunDirection.scalarMultiply(dotProduct))).getNorm();
+            final T distanceToCylinderAxis = position.subtract(sunDirection.scalarMultiply(dotProduct)).getNorm();
             return distanceToCylinderAxis.divide(occultingBodyRadius).subtract(1.);
         }
     }

@@ -73,8 +73,8 @@ public class FieldEquinoctialParametersConverter<T extends CalculusFieldElement<
         final T hy =  d.multiply(w.getX());
 
         // compute true longitude argument
-        final T cLv = (pvP.getX().subtract(d.multiply(pvP.getZ()).multiply(w.getX()))).divide(r);
-        final T sLv = (pvP.getY().subtract(d.multiply(pvP.getZ()).multiply(w.getY()))).divide(r);
+        final T cLv = pvP.getX().subtract(d.multiply(pvP.getZ()).multiply(w.getX())).divide(r);
+        final T sLv = pvP.getY().subtract(d.multiply(pvP.getZ()).multiply(w.getY())).divide(r);
         final T trueLongitude = sLv.atan2(cLv);
 
         // compute eccentricity vector
@@ -119,7 +119,7 @@ public class FieldEquinoctialParametersConverter<T extends CalculusFieldElement<
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters

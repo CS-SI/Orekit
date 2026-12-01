@@ -237,7 +237,7 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
                 return false;
             }
 
-            if ((aTimesR2.add(p.normalize().scalarMultiply(mu))).getNorm().getReal() > tolerance) {
+            if (aTimesR2.add(p.normalize().scalarMultiply(mu)).getNorm().getReal() > tolerance) {
                 // we have a relevant acceleration, we can compute derivatives
                 return true;
             } else {

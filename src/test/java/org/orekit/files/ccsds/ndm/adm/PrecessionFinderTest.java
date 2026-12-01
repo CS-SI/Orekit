@@ -99,7 +99,7 @@ public class PrecessionFinderTest {
 
     @Test
     public void testRandom() {
-        RandomGenerator random = new Well19937a(0x7a1ac34897e52f1fl);
+        RandomGenerator random = new Well19937a( 0x7a1ac34897e52f1fL);
         UnitSphereRandomVectorGenerator us = new UnitSphereRandomVectorGenerator(3, random);
         double maxAngleError     = 0;
         double maxRateError      = 0;

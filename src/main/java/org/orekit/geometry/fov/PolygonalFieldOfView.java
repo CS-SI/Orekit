@@ -139,7 +139,7 @@ public class PolygonalFieldOfView extends AbstractFieldOfView {
     /** {@inheritDoc} */
     @Override
     public Vector3D projectToBoundary(final Vector3D lineOfSight) {
-        return (zone.projectToBoundary(new S2Point(lineOfSight)).getProjected()).getVector();
+        return zone.projectToBoundary(new S2Point(lineOfSight)).getProjected().getVector();
     }
 
     /** {@inheritDoc} */

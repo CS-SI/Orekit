@@ -160,7 +160,7 @@ public class GenericTimeStampedCacheTest {
     @Test
     public void testRandomCallsGoodConfiguration() throws TimeStampedCacheException {
         GenericTimeStampedCache<AbsoluteDate> cache = createCache(30, 3600, 13);
-        Assertions.assertEquals(5000, testMultipleSingleThread(cache, new RandomMode(64394632125212l), 5));
+        Assertions.assertEquals(5000, testMultipleSingleThread(cache, new RandomMode(64394632125212L), 5));
         Assertions.assertEquals(5000, cache.getGetNeighborsCalls());
         Assertions.assertTrue(cache.getGenerateCalls() < 250);
         Assertions.assertEquals(0, cache.getSlotsEvictions());
@@ -169,7 +169,7 @@ public class GenericTimeStampedCacheTest {
     @Test
     public void testRandomCallsBadConfiguration() throws TimeStampedCacheException {
         GenericTimeStampedCache<AbsoluteDate> cache = createCache(3, 3600, 13);
-        Assertions.assertEquals(5000, testMultipleSingleThread(cache, new RandomMode(64394632125212l), 5));
+        Assertions.assertEquals(5000, testMultipleSingleThread(cache, new RandomMode(64394632125212L), 5));
         Assertions.assertEquals(5000, cache.getGetNeighborsCalls());
         Assertions.assertTrue(cache.getGenerateCalls()  > 400);
         Assertions.assertTrue(cache.getSlotsEvictions() > 300);
@@ -237,42 +237,28 @@ public class GenericTimeStampedCacheTest {
 
     @Test
     public void testNotEnoughSlots() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            createCache(0, 3600.0, 13);
-        });
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createCache(0, 3600.0, 13));
     }
 
     @Test
     public void testNotEnoughNeighbors() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            createCache(10, 3600.0, 1);
-        });
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createCache(10, 3600.0, 1));
     }
 
     @Test
     public void testNoEarliestEntry() {
-        Assertions.assertThrows(IllegalStateException.class, () -> {
-            createCache(10, 3600.0, 3).getEarliest();
-        });
+        Assertions.assertThrows(IllegalStateException.class, () -> createCache(10, 3600.0, 3).getEarliest());
     }
 
     @Test
     public void testNoLatestEntry() {
-        Assertions.assertThrows(IllegalStateException.class, () -> {
-            createCache(10, 3600.0, 3).getLatest();
-        });
+        Assertions.assertThrows(IllegalStateException.class, () -> createCache(10, 3600.0, 3).getLatest());
     }
 
     @Test
     public void testNoGeneratedData() throws TimeStampedCacheException {
         Assertions.assertThrows(TimeStampedCacheException.class, () -> {
-            TimeStampedGenerator<AbsoluteDate> nullGenerator =
-                    new TimeStampedGenerator<AbsoluteDate>() {
-                        public List<AbsoluteDate> generate(AbsoluteDate existingDate,
-                                AbsoluteDate date) {
-                            return new ArrayList<>();
-                        }
-                    };
+            TimeStampedGenerator<AbsoluteDate> nullGenerator = (existingDate, date) -> new ArrayList<>();
             new GenericTimeStampedCache<>(2, 10, Constants.JULIAN_YEAR, Constants.JULIAN_DAY,
                     nullGenerator).getNeighbors(AbsoluteDate.J2000_EPOCH);
         });
@@ -281,12 +267,7 @@ public class GenericTimeStampedCacheTest {
     @Test
     public void testNoDataBefore() throws TimeStampedCacheException {
         TimeStampedGenerator<AbsoluteDate> nullGenerator =
-                new TimeStampedGenerator<AbsoluteDate>() {
-                    public List<AbsoluteDate> generate(AbsoluteDate existingDate,
-                                                       AbsoluteDate date) {
-                        return Collections.singletonList(AbsoluteDate.J2000_EPOCH);
-                    }
-                };
+            (existingDate, date) -> Collections.singletonList(AbsoluteDate.J2000_EPOCH);
         AbsoluteDate central = AbsoluteDate.J2000_EPOCH.shiftedBy(-10);
         GenericTimeStampedCache<AbsoluteDate> cache = new GenericTimeStampedCache<>(
                 2, 10, Constants.JULIAN_YEAR, Constants.JULIAN_DAY, nullGenerator);
@@ -302,12 +283,7 @@ public class GenericTimeStampedCacheTest {
     @Test
     public void testNoDataAfter() throws TimeStampedCacheException {
         TimeStampedGenerator<AbsoluteDate> nullGenerator =
-                new TimeStampedGenerator<AbsoluteDate>() {
-            public List<AbsoluteDate> generate(AbsoluteDate existingDate,
-                                               AbsoluteDate date) {
-                return Collections.singletonList(AbsoluteDate.J2000_EPOCH);
-            }
-        };
+            (existingDate, date) -> Collections.singletonList(AbsoluteDate.J2000_EPOCH);
         AbsoluteDate central = AbsoluteDate.J2000_EPOCH.shiftedBy(+10);
         GenericTimeStampedCache<AbsoluteDate> cache = new GenericTimeStampedCache<>(
                 2, 10, Constants.JULIAN_YEAR, Constants.JULIAN_DAY, nullGenerator);
@@ -324,7 +300,7 @@ public class GenericTimeStampedCacheTest {
     public void testUnsortedEntries() throws TimeStampedCacheException {
         Assertions.assertThrows(TimeStampedCacheException.class, () -> {
             TimeStampedGenerator<AbsoluteDate> reversedGenerator =
-                    new TimeStampedGenerator<AbsoluteDate>() {
+                    new TimeStampedGenerator<>() {
                         /** {@inheritDoc} */
                         public List<AbsoluteDate> generate(AbsoluteDate existingDate, AbsoluteDate date) {
                             List<AbsoluteDate> list = new ArrayList<>();
@@ -345,7 +321,7 @@ public class GenericTimeStampedCacheTest {
         final double step = 3600.0;
 
         TimeStampedGenerator<AbsoluteDate> duplicatingGenerator =
-                new TimeStampedGenerator<AbsoluteDate>() {
+                new TimeStampedGenerator<>() {
 
             /** {@inheritDoc} */
             public List<AbsoluteDate> generate(AbsoluteDate existingDate, AbsoluteDate date) {
@@ -374,7 +350,7 @@ public class GenericTimeStampedCacheTest {
 
         final GenericTimeStampedCache<AbsoluteDate> cache =
                 new GenericTimeStampedCache<>(5, 10, Constants.JULIAN_YEAR, Constants.JULIAN_DAY,
-                        duplicatingGenerator);
+                                              duplicatingGenerator);
 
         final AbsoluteDate start = AbsoluteDate.GALILEO_EPOCH;
         final List<AbsoluteDate> firstSet = cache.getNeighbors(start).toList();
@@ -440,7 +416,7 @@ public class GenericTimeStampedCacheTest {
         // one nanosecond before a cached entry: the former one microsecond quantization rounded the
         // date up to that entry, so both returned neighbors were after the requested date
         final AbsoluteDate       central   = entry.shiftedBy(new TimeOffset(-1L, TimeOffset.NANOSECOND));
-        final List<AbsoluteDate> neighbors = cache.getNeighbors(central).collect(Collectors.toList());
+        final List<AbsoluteDate> neighbors = cache.getNeighbors(central).toList();
 
         // THEN
         Assertions.assertEquals(2, neighbors.size());
@@ -473,7 +449,7 @@ public class GenericTimeStampedCacheTest {
         // the slot initially holds the entries 0 and 1 only, so this covers its boundaries as well
         for (final int index : new int[] { 0, 1, 5 }) {
             final AbsoluteDate       central   = anchor.shiftedBy(index * step).shiftedBy(offset);
-            final List<AbsoluteDate> neighbors = cache.getNeighbors(central).collect(Collectors.toList());
+            final List<AbsoluteDate> neighbors = cache.getNeighbors(central).toList();
             Assertions.assertEquals(2, neighbors.size());
             Assertions.assertTrue(neighbors.get(0).compareTo(central) <= 0,
                                   "first neighbor " + neighbors.get(0) + " is after " + central);
@@ -533,7 +509,7 @@ public class GenericTimeStampedCacheTest {
 
         // WHEN
         final AbsoluteDate       central   = entry.shiftedBy(new TimeOffset(-1L, TimeOffset.NANOSECOND));
-        final List<AbsoluteDate> neighbors = cache.getNeighbors(central).collect(Collectors.toList());
+        final List<AbsoluteDate> neighbors = cache.getNeighbors(central).toList();
 
         // THEN
         Assertions.assertEquals(2, neighbors.size());
@@ -642,23 +618,21 @@ public class GenericTimeStampedCacheTest {
         ExecutorService executorService = Executors.newFixedThreadPool(threadPoolSize);
 
         for (final AbsoluteDate central : centralDates) {
-            executorService.execute(new Runnable() {
-                public void run() {
-                    try {
-                        final List<AbsoluteDate> neighbors = cache.getNeighbors(central).collect(Collectors.toList());
-                        Assertions.assertEquals(n, neighbors.size());
-                        for (final AbsoluteDate date : neighbors) {
-                            if (date.durationFrom(central) < -(n + 1) * step ||
-                                date.durationFrom(central) > n * step) {
-                                AbsoluteDate[] dates = new AbsoluteDate[n + 1];
-                                dates[0] = central;
-                                System.arraycopy(neighbors, 0, dates, 1, n);
-                                failedDates.set(dates);
-                            }
+            executorService.execute(() -> {
+                try {
+                    final List<AbsoluteDate> neighbors = cache.getNeighbors(central).collect(Collectors.toList());
+                    Assertions.assertEquals(n, neighbors.size());
+                    for (final AbsoluteDate date : neighbors) {
+                        if (date.durationFrom(central) < -(n + 1) * step ||
+                            date.durationFrom(central) > n * step) {
+                            AbsoluteDate[] dates = new AbsoluteDate[n + 1];
+                            dates[0] = central;
+                            System.arraycopy(neighbors, 0, dates, 1, n);
+                            failedDates.set(dates);
                         }
-                    } catch (TimeStampedCacheException tce) {
-                        caught.set(tce);
                     }
+                } catch (TimeStampedCacheException tce) {
+                    caught.set(tce);
                 }
             });
         }
@@ -678,7 +652,7 @@ public class GenericTimeStampedCacheTest {
         if (failedDates.get() != null) {
             AbsoluteDate[] dates = failedDates.get();
             StringBuilder builder = new StringBuilder();
-            String eol = System.getProperty("line.separator");
+            String eol = System.lineSeparator();
             builder.append("central = ").append(dates[0]).append(eol);
             builder.append("step = ").append(step).append(eol);
             builder.append("neighbors =").append(eol);
@@ -738,7 +712,7 @@ public class GenericTimeStampedCacheTest {
         List<AbsoluteDate> generateDates(AbsoluteDate[] base, double duration, double step);
     }
 
-    private class SequentialMode implements Mode {
+    private static class SequentialMode implements Mode {
 
         public List<AbsoluteDate> generateDates(AbsoluteDate[] base, double duration, double step) {
             List<AbsoluteDate> list = new ArrayList<>();
@@ -752,7 +726,7 @@ public class GenericTimeStampedCacheTest {
 
     }
 
-    private class AlternateMode implements Mode {
+    private static class AlternateMode implements Mode {
 
         public List<AbsoluteDate> generateDates(AbsoluteDate[] base, double duration, double step) {
             List<AbsoluteDate> list = new ArrayList<>();
@@ -766,9 +740,9 @@ public class GenericTimeStampedCacheTest {
 
     }
 
-    private class RandomMode implements Mode {
+    private static class RandomMode implements Mode {
 
-        private RandomGenerator random;
+        private final RandomGenerator random;
 
         public RandomMode(long seed) {
             random = new Well1024a(seed);

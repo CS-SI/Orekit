@@ -472,7 +472,7 @@ public class LambertSolver {
             F0 = (eta * eta * eta * Q + 4.0 * sigma * eta) / 2.0 - tau;
         } else {
             final double psi = calculatePsi(x, y, sigma);
-            F0 = ( (psi + nRevs * FastMath.PI) / (FastMath.sqrt(FastMath.abs(1.0 - x * x))) - x + sigma * y) / (1.0 - x * x) - tau;
+            F0 = ( (psi + nRevs * FastMath.PI) / FastMath.sqrt(FastMath.abs(1.0 - x * x)) - x + sigma * y) / (1.0 - x * x) - tau;
         }
         return F0;
     }

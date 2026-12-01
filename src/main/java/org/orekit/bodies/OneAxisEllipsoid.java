@@ -686,7 +686,7 @@ public class OneAxisEllipsoid extends Ellipsoid implements BodyShape {
                 final T oldH   = h;
                 final T an3    = an2.multiply(an);
                 final T csncn  = sn.multiply(cn).multiply(c);
-                bn    = csncn.multiply(1.5).multiply((r.multiply(sn).subtract(zc.multiply(cn))).multiply(an).subtract(csncn));
+                bn    = csncn.multiply(1.5).multiply(r.multiply(sn).subtract(zc.multiply(cn)).multiply(an).subtract(csncn));
                 sn    = zc.multiply(an3).add(sn2.multiply(sn).multiply(c)).multiply(an3).subtract(bn.multiply(sn));
                 cn    = r.multiply(an3).subtract(cn2.multiply(cn).multiply(c)).multiply(an3).subtract(bn.multiply(cn));
                 if (sn.getReal() * oldSn.getReal() < 0 || cn.getReal() < 0) {

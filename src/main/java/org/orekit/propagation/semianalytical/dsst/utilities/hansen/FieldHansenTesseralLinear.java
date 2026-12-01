@@ -104,7 +104,7 @@ public class FieldHansenTesseralLinear <T extends CalculusFieldElement<T>> {
 
         // The first 4 values are computed with series. No linear combination is needed.
         final int size = N0 - Nmin;
-        this.numSlices = (int) FastMath.max(FastMath.ceil(((double) size) / SLICE), 1);
+        this.numSlices = (int) FastMath.max(FastMath.ceil((double) size / SLICE), 1);
         hansenRoot = MathArrays.buildArray(field, numSlices, 4);
         hansenDerivRoot = MathArrays.buildArray(field, numSlices, 4);
         if (size > 0) {

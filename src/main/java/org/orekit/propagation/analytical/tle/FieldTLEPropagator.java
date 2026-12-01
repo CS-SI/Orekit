@@ -320,7 +320,7 @@ public abstract class FieldTLEPropagator<T extends CalculusFieldElement<T>> exte
 
         final FieldTLEPropagator<T> propagator;
         // Period >= 225 minutes is deep space
-        if (MathUtils.TWO_PI / (xn0dp.multiply(TLEConstants.MINUTES_PER_DAY).getReal()) >= (1.0 / 6.4)) {
+        if (MathUtils.TWO_PI / xn0dp.multiply(TLEConstants.MINUTES_PER_DAY).getReal() >= 1.0 / 6.4) {
             propagator = new FieldDeepSDP4<>(tle, attitudeProvider, mass, teme);
         } else {
             propagator = new FieldSGP4<>(tle, attitudeProvider, mass, teme);
