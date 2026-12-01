@@ -137,9 +137,9 @@ public class FieldHansenZonalLinear <T extends CalculusFieldElement<T>> {
                 //Compute the root derivatives
                 hansenDerivRoot[i][j] = mv[1].value(chi).multiply(hansenDerivRoot[i - 1][1]).
                                         add(mv[0].value(chi).multiply(hansenDerivRoot[i - 1][0])).
-                                        add((sv[1].value(chi).multiply(hansenRoot[i - 1][1]).
-                                        add(sv[0].value(chi).multiply(hansenRoot[i - 1][0]))
-                                        ).divide(chi));
+                                        add(sv[1].value(chi).multiply(hansenRoot[i - 1][1]).
+                                        add(sv[0].value(chi).multiply(hansenRoot[i - 1][0])).
+                                        divide(chi));
                 hansenRoot[i][j] =     mv[1].value(chi).multiply(hansenRoot[i - 1][1]).
                                        add(mv[0].value(chi).multiply(hansenRoot[i - 1][0]));
 

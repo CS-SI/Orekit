@@ -1150,7 +1150,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
         fillHalfRow(cosPA.divide(sinI), sDot, sinPA.negate().divide(sinI), tDot, jacobian[3], 3);
 
         // dRaan
-        final T factorRaanR = (a.multiply(mu).multiply(oMe2).multiply(sinI).multiply(sinI)).reciprocal();
+        final T factorRaanR = a.multiply(mu).multiply(oMe2).multiply(sinI).multiply(sinI).reciprocal();
         fillHalfRow( factorRaanR.negate().multiply(my), new FieldVector3D<>(getZero(), vz, vy.negate()),
                      factorRaanR.multiply(mx), new FieldVector3D<>(vz.negate(), getZero(),  vx),
                      jacobian[4], 0);

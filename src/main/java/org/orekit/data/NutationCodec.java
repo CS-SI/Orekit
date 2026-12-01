@@ -100,7 +100,7 @@ class NutationCodec {
             multiplier = 0;
         } else {
             // there is a stored value for this coefficient
-            multiplier = ((int) ((key >>> shift) &  0x7FL)) - 64;
+            multiplier = (int) ((key >>> shift) &  0x7FL) - 64;
             shift += 7;
         }
 

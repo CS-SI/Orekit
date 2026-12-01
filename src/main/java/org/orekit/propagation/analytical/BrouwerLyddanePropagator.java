@@ -1435,7 +1435,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
 
             // e"δ2l
             final UnivariateDerivative1 eppd2l = w22.add(1).multiply(sfpp).multiply(2 * oneMci2).
-                                                  add((w22.subtract(1).negate().multiply(s2gf)).
+                                                  add(w22.subtract(1).negate().multiply(s2gf).
                                                        add(w22.add(1. / 3.).multiply(s2g3f)).
                                                       multiply(3 * oneMci2)).
                                                  multiply(0.25 * yp2 * n3).negate();

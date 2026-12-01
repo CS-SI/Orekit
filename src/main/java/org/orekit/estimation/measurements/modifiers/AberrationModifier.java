@@ -299,8 +299,8 @@ public class AberrationModifier implements EstimationModifier<AngularRaDec> {
         final FieldVector3D<Gradient> direction = new FieldVector3D<>(raDec[0], raDec[1]);
 
         // Coefficients for calculations
-        final Gradient inverseBeta = (velocity.getNorm2Sq().negate().add(1.0)).sqrt();
-        final Gradient velocityScale = (direction.dotProduct(velocity)).divide(inverseBeta.add(1.0)).add(1.0);
+        final Gradient inverseBeta = velocity.getNorm2Sq().negate().add(1.0).sqrt();
+        final Gradient velocityScale = direction.dotProduct(velocity).divide(inverseBeta.add(1.0)).add(1.0);
 
         // From Seidelmann, equation 3.252-3 (unnormalised)
         final FieldVector3D<Gradient> transformDirection = (direction.scalarMultiply(inverseBeta))

@@ -87,14 +87,14 @@ public class FieldKeplerianParametersConverter<T extends CalculusFieldElement<T>
             // elliptic or circular orbit
             final T eSE = FieldVector3D.dotProduct(pvP, pvV).divide(muA.sqrt());
             final T eCE = rV2OnMu.subtract(1);
-            e = (eSE.multiply(eSE).add(eCE.multiply(eCE))).sqrt();
+            e = eSE.multiply(eSE).add(eCE.multiply(eCE)).sqrt();
             eccentricAnomaly = eSE.atan2(eCE);
         } else {
             // hyperbolic orbit
             final T eSH = FieldVector3D.dotProduct(pvP, pvV).divide(muA.negate().sqrt());
             final T eCH = rV2OnMu.subtract(1);
-            e = (m2.negate().divide(muA).add(1)).sqrt();
-            eccentricAnomaly = (eCH.add(eSH)).divide(eCH.subtract(eSH)).log().divide(2);
+            e = m2.negate().divide(muA).add(1).sqrt();
+            eccentricAnomaly = eCH.add(eSH).divide(eCH.subtract(eSH)).log().divide(2);
         }
 
         // compute periapsis argument

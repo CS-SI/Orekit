@@ -140,7 +140,7 @@ public class HolmesFeatherstoneAttractionModel implements ForceModel, TideSystem
         for (int m = degree; m >= 0; --m) {
             final int j = (m == 0) ? 2 : 1;
             for (int n = FastMath.max(2, m + 1); n <= degree; ++n) {
-                final double f = ((double) (n - m)) * (n + m + 1);
+                final double f = (double) (n - m) * (n + m + 1);
                 gnmOj[index] = 2 * (m + 1) / FastMath.sqrt(j * f);
                 hnmOj[index] = FastMath.sqrt((n + m + 2) * (n - m - 1) / (j * f));
                 enm[index]   = FastMath.sqrt(f / j);

@@ -516,7 +516,7 @@ public class IodGooding {
             // Specifically, f is the P-coordinate and g the N-coordinate.
             // They should be zero when line of sight 2 and current direction for 2 from O2 are aligned.
             final Vector3D u = lineOfSight2.crossProduct(C);
-            final Vector3D P = (u.crossProduct(lineOfSight2)).normalize();
+            final Vector3D P = u.crossProduct(lineOfSight2).normalize();
             final Vector3D ENt = lineOfSight2.crossProduct(P);
 
             // if ENt is zero we have a solution!

@@ -3164,7 +3164,7 @@ public enum IERSConventions {
             // split the date offset as a full number of days plus a smaller part
             final int secondsInDay = 86400;
             final T dt  = date.durationFrom(referenceDate);
-            final long days  = ((long) dt.getReal()) / secondsInDay;
+            final long days  = (long) dt.getReal() / secondsInDay;
             final double dtA = secondsInDay * days;
             final T dtB = dt.subtract(dtA).add(ut1.offsetFromTAI(date.toAbsoluteDate()).toDouble());
 

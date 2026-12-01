@@ -217,8 +217,8 @@ public class IodGauss {
 
         final double v2EquationCoeff = 1. / (f1 * g3 - f3 * g1);
         // velocity at the central position of the satellite, corresponding to the second observation
-        final RealVector v2 = (posMatrix.getRowVector(0).mapMultiply(-f3).add(
-                posMatrix.getRowVector(2).mapMultiply(f1))).mapMultiply(v2EquationCoeff);
+        final RealVector v2 = posMatrix.getRowVector(0).mapMultiply(-f3).add(
+                posMatrix.getRowVector(2).mapMultiply(f1)).mapMultiply(v2EquationCoeff);
 
         // position at the central position of the satellite, corresponding to the second observation
         final RealVector p2 = posMatrix.getRowVector(1);

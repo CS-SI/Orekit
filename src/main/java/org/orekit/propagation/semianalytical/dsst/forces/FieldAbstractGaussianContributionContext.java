@@ -95,7 +95,7 @@ public class FieldAbstractGaussianContributionContext<T extends CalculusFieldEle
         // 1 / (1 + B)
         ooBpo = auxiliaryElements.getB().add(1.).reciprocal();
         // 2 / (n² * a)
-        ton2a = (n.multiply(n).multiply(auxiliaryElements.getSma())).divide(2.).reciprocal();
+        ton2a = n.multiply(n).multiply(auxiliaryElements.getSma()).divide(2.).reciprocal();
         // 1 / mu
         ooMu = mu.reciprocal();
 

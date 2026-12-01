@@ -174,11 +174,11 @@ public class TeardropCircularWaypointCalculator {
         }
 
         public <T extends Derivative<T>> T value(final T t) {
-            return (t.multiply(3 * maneuverDistance * targetMeanMotion)
+            return t.multiply(3 * maneuverDistance * targetMeanMotion)
                      .subtract(t.multiply(3 * targetMeanMotion * turnAroundDistance)
                                 .multiply(t.multiply(targetMeanMotion).cos()))
                      .subtract(t.multiply(targetMeanMotion).sin()
-                                .multiply(4 * (maneuverDistance - turnAroundDistance)))).divide(
+                                .multiply(4 * (maneuverDistance - turnAroundDistance))).divide(
                             t.multiply(targetMeanMotion).cos().add(-1).multiply(2));
         }
     }

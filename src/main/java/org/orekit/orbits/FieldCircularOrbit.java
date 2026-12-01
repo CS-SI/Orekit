@@ -320,8 +320,8 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T xP      = pvP.getX();
         final T yP      = pvP.getY();
         final T zP      = pvP.getZ();
-        final T x2      = (xP.multiply(scRaan.cos()).add(yP .multiply(scRaan.sin()))).divide(a);
-        final T y2      = (yP.multiply(scRaan.cos()).subtract(xP.multiply(scRaan.sin()))).multiply(scI.cos()).add(zP.multiply(scI.sin())).divide(a);
+        final T x2      = xP.multiply(scRaan.cos()).add(yP .multiply(scRaan.sin())).divide(a);
+        final T y2      = yP.multiply(scRaan.cos()).subtract(xP.multiply(scRaan.sin())).multiply(scI.cos()).add(zP.multiply(scI.sin())).divide(a);
 
         // compute eccentricity vector
         final T eSE    = FieldVector3D.dotProduct(pvP, pvV).divide(a.multiply(mu).sqrt());
@@ -335,9 +335,8 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         ey = a2OnR2.multiply(f.multiply(y2).subtract(g.multiply(x2)));
 
         // compute latitude argument
-        final T beta = (ex.multiply(ex).add(ey.multiply(ey)).negate().add(1)).sqrt().add(1).reciprocal();
-        cachedAlpha = FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, y2.add(ey).add(eSE.multiply(beta).multiply(ex)).atan2(x2.add(ex).subtract(eSE.multiply(beta).multiply(ey)))
-        );
+        final T beta = ex.multiply(ex).add(ey.multiply(ey)).negate().add(1).sqrt().add(1).reciprocal();
+        cachedAlpha = FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, y2.add(ey).add(eSE.multiply(beta).multiply(ex)).atan2(x2.add(ex).subtract(eSE.multiply(beta).multiply(ey))));
 
         partialPV = pvCoordinates;
 
@@ -1409,7 +1408,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T ksi;
         if (type == PositionAngleType.ECCENTRIC) {
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));
-            ksi  = (ex.multiply(sc.cos()).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
+            ksi  = ex.multiply(sc.cos()).add(ey.multiply(sc.sin())).negate().add(1).reciprocal();
             return n.multiply(ksi);
         } else {  // TRUE
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));
