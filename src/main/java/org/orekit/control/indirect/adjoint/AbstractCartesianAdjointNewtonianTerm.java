@@ -90,7 +90,7 @@ public abstract class AbstractCartesianAdjointNewtonianTerm extends AbstractCart
         final T z2 = z.multiply(z);
         final T r2 = x2.add(y2).add(z2);
         final T r = r2.sqrt();
-        final T factor = (r2.multiply(r2).multiply(r)).reciprocal().multiply(getMu());
+        final T factor = r2.multiply(r2).multiply(r).reciprocal().multiply(getMu());
         final T xy = x.multiply(y);
         final T xz = x.multiply(z);
         final T yz = y.multiply(z);
@@ -130,7 +130,7 @@ public abstract class AbstractCartesianAdjointNewtonianTerm extends AbstractCart
     protected <T extends CalculusFieldElement<T>> FieldVector3D<T> getFieldNewtonianAcceleration(final T[] position) {
         final FieldVector3D<T> positionVector = new FieldVector3D<>(position[0], position[1], position[2]);
         final T squaredRadius = positionVector.getNorm2Sq();
-        final T factor = (squaredRadius.multiply(FastMath.sqrt(squaredRadius))).reciprocal().multiply(-getMu());
+        final T factor = squaredRadius.multiply(FastMath.sqrt(squaredRadius)).reciprocal().multiply(-getMu());
         return positionVector.scalarMultiply(factor);
     }
 }

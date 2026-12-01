@@ -347,12 +347,12 @@ public class DSSTThirdBody implements DSSTForceModel {
         // U(beta,gamma) = beta * dU/dgamma - gamma * dU/dbeta
         final T UBetaGamma    = udu.getdUdGa().multiply(context.getBeta()).subtract(udu.getdUdBe().multiply(context.getGamma()));
         // Common factor
-        final T pUAGmIqUBGoAB = (UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I))).multiply(context.getOoAB());
+        final T pUAGmIqUBGoAB = UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I)).multiply(context.getOoAB());
 
         // Compute mean elements rates [Eq. 3.1-(1)]
         final T da =  zero;
         final T dh =  udu.getdUdk().multiply(context.getBoA()).add(pUAGmIqUBGoAB.multiply(auxiliaryElements.getK()));
-        final T dk =  (udu.getdUdh().multiply(context.getBoA()).negate()).subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
+        final T dk =  udu.getdUdh().multiply(context.getBoA()).negate().subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
         final T dp =  UBetaGamma.multiply(context.getMCo2AB());
         final T dq =  UAlphaGamma.multiply(I).multiply(context.getMCo2AB());
         final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getM2aoA())).add(udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK())).multiply(context.getBoABpo()));
@@ -1146,8 +1146,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                             final T[] wmjnp1semjms = wnsjEtomjmsCoefficient.computeWjnsEmjmsAndDeriv(-j, s, n + 1, context, field);
 
                             // compute common factors
-                            final T coef1 = (wjnp1semjms[0].multiply(ABDECoefficients.getCoefA()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefB()))).negate();
-                            final T coef2 =  wjnp1semjms[0].multiply(ABDECoefficients.getCoefD()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefE()));
+                            final T coef1 = wjnp1semjms[0].multiply(ABDECoefficients.getCoefA()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefB())).negate();
+                            final T coef2 = wjnp1semjms[0].multiply(ABDECoefficients.getCoefD()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefE()));
 
                             //Compute C<sup>j</sup>
                             cj[0][j] = cj[0][j].add(gns.getGns(n, s).multiply(coef1));

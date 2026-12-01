@@ -164,7 +164,7 @@ public class BistaticRange extends BistaticRangeRelatedMeasurement<BistaticRange
         final Gradient dtr = getReceiver().getFieldOffsetValue(nbParams, paramIndices, receptionDate.toAbsoluteDate());
 
         // Range value
-        final Gradient tau   = (shifts[1].add(shifts[2])).negate().add(dtr).subtract(dte);
+        final Gradient tau   = shifts[1].add(shifts[2]).negate().add(dtr).subtract(dte);
         final Gradient range = tau.multiply(Constants.SPEED_OF_LIGHT);
 
         fillEstimation(range, paramIndices, estimated);

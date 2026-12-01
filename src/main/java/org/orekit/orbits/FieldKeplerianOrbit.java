@@ -662,7 +662,7 @@ public class FieldKeplerianOrbit<T extends CalculusFieldElement<T>> extends Fiel
     /** {@inheritDoc} */
     @Override
     public T getEquinoctialEy() {
-        return e.multiply((pa.add(raan)).sin());
+        return e.multiply(pa.add(raan).sin());
     }
 
     /** {@inheritDoc} */

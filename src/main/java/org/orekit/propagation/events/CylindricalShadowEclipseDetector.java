@@ -86,7 +86,7 @@ public class CylindricalShadowEclipseDetector extends AbstractDetector<Cylindric
         if (dotProduct >= 0.) {
             return position.getNorm() / occultingBodyRadius;
         } else {
-            final double distanceToCylinderAxis = (position.subtract(sunDirection.scalarMultiply(dotProduct))).getNorm();
+            final double distanceToCylinderAxis = position.subtract(sunDirection.scalarMultiply(dotProduct)).getNorm();
             return distanceToCylinderAxis / occultingBodyRadius - 1.;
         }
     }

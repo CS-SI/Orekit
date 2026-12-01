@@ -736,7 +736,7 @@ public class TimeOffset
                 closeSeconds++;
                 signedAttoSeconds -= ATTOS_IN_SECOND;
             }
-            return closeSeconds + ((double) signedAttoSeconds) / ATTOS_IN_SECOND;
+            return closeSeconds + (double) signedAttoSeconds / ATTOS_IN_SECOND;
         } else {
             // special values
             return isNaN() ? Double.NaN : FastMath.copySign(Double.POSITIVE_INFINITY, seconds);

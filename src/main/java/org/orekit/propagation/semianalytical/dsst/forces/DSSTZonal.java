@@ -441,7 +441,7 @@ public class DSSTZonal implements DSSTForceModel {
                         // Compute magnitude of current spherical harmonic term.
                         if (m < l) {
                             term =  csnm * xmuran *
-                                    (CombinatoricsUtils.factorialDouble(maxDeg - l) / (CombinatoricsUtils.factorialDouble(maxDeg - m))) *
+                                    (CombinatoricsUtils.factorialDouble(maxDeg - l) / CombinatoricsUtils.factorialDouble(maxDeg - m)) *
                                     (CombinatoricsUtils.factorialDouble(maxDeg + l) / (CombinatoricsUtils.factorialDouble(nsld2) * CombinatoricsUtils.factorialDouble(nsld2 + l))) *
                                     eccPwr[l] * UpperBounds.getDnl(context.getChi2(), chiPwr[l], maxDeg, l) *
                                     (UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, 1, I) + UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, -1, I));
@@ -547,7 +547,7 @@ public class DSSTZonal implements DSSTForceModel {
                         // Compute magnitude of current spherical harmonic term.
                         if (m < l) {
                             term = csnm.multiply(xmuran).
-                                   multiply((CombinatoricsUtils.factorialDouble(maxDeg - l) / (CombinatoricsUtils.factorialDouble(maxDeg - m))) *
+                                   multiply((CombinatoricsUtils.factorialDouble(maxDeg - l) / CombinatoricsUtils.factorialDouble(maxDeg - m)) *
                                    (CombinatoricsUtils.factorialDouble(maxDeg + l) / (CombinatoricsUtils.factorialDouble(nsld2) * CombinatoricsUtils.factorialDouble(nsld2 + l)))).
                                    multiply(eccPwr[l]).multiply(UpperBounds.getDnl(context.getChi2(), chiPwr[l], maxDeg, l)).
                                    multiply(UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, 1, I).add(UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, -1, I)));

@@ -4164,7 +4164,7 @@ public class NRLMSISE00 extends AbstractSunInfluencedAtmosphere {
             // Correction for issue 1365 - protection against "densu" being infinite
             if (!Double.isFinite(densu.getReal())) {
                 if (expl.getReal() < MIN_TEMP) {
-                    densu = dlb.multiply(FastMath.exp((FastMath.log(tlb.divide(tt)).multiply(gamma.add(alpha + 1))).
+                    densu = dlb.multiply(FastMath.exp(FastMath.log(tlb.divide(tt)).multiply(gamma.add(alpha + 1)).
                                                       subtract(s2.multiply(gamma).multiply(zg2))));
                 } else {
                     throw new OrekitException(OrekitMessages.INFINITE_NRLMSISE00_DENSITY);

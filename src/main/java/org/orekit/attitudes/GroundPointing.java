@@ -199,7 +199,7 @@ public abstract class GroundPointing implements AttitudeProvider {
 
         final FieldPVCoordinates<T> los    = delta.normalize();
 
-        final FieldPVCoordinates<T> normal = (delta.crossProduct(velocity)).normalize();
+        final FieldPVCoordinates<T> normal = delta.crossProduct(velocity).normalize();
 
         final FieldVector3D<T> zero  = FieldVector3D.getZero(r.getField());
         final FieldVector3D<T> plusK = FieldVector3D.getPlusK(r.getField());

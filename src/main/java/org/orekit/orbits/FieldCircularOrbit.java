@@ -872,10 +872,10 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         // inclination-related intermediate parameters
         final T hx2   = hx.multiply(hx);
         final T hy2   = hy.multiply(hy);
-        final T factH = (hx2.add(1).add(hy2)).reciprocal();
+        final T factH = hx2.add(1).add(hy2).reciprocal();
 
         // reference axes defining the orbital plane
-        final T ux = (hx2.add(1).subtract(hy2)).multiply(factH);
+        final T ux = hx2.add(1).subtract(hy2).multiply(factH);
         final T uy =  hx.multiply(2).multiply(hy).multiply(factH);
         final T uz = hy.multiply(-2).multiply(factH);
 
@@ -1363,7 +1363,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T cE                = ecosE.multiply(onePeps).subtract(e2);
         final T cX                = ex.multiply(eSinE).divide(epsilon).subtract(ey).add(sinAe.multiply(onePeps));
         final T cY                = ey.multiply(eSinE).divide(epsilon).add(ex).subtract(cosAe.multiply(onePeps));
-        final T factorLe          = (cT.add(cE)).divide(cT);
+        final T factorLe          = cT.add(cE).divide(cT);
         final T factorEx          = cX.divide(cT);
         final T factorEy          = cY.divide(cT);
 

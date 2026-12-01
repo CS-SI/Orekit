@@ -58,7 +58,7 @@ public class SignalTravelTimeModel {
             @Override
             public <T extends CalculusFieldElement<T>> ConvergenceChecker<T> getChecker(final Field<T> field) {
                 return (iteration, previous, current) -> iteration != 0 && (iteration > AbstractSignalTravelTime.DEFAULT_MAX_ITER ||
-                        (previous.subtract(current)).norm() <= 2 * FastMath.ulp(current).getReal());
+                        previous.subtract(current).norm() <= 2 * FastMath.ulp(current).getReal());
             }
         });
     }

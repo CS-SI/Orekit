@@ -174,9 +174,9 @@ public class DeepSDP4 extends SDP4 {
         final double aqnv = 1.0 / a0dp;
 
         // Compute julian days since 1900
-        final double daysSince1900 = (tle.getDate()
+        final double daysSince1900 = tle.getDate()
                 .getComponents(utc)
-                .offsetFrom(DateTimeComponents.JULIAN_EPOCH)) /
+                .offsetFrom(DateTimeComponents.JULIAN_EPOCH) /
                 Constants.JULIAN_DAY - 2415020;
 
         double cc = TLEConstants.C1SS;

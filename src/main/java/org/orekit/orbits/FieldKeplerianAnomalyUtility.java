@@ -102,7 +102,7 @@ public class FieldKeplerianAnomalyUtility {
     public static <T extends CalculusFieldElement<T>> T ellipticTrueToEccentric(final T e, final T v) {
         final T beta = e.divide(e.square().negate().add(1).sqrt().add(1));
         final FieldSinCos<T> scv = FastMath.sinCos(v);
-        return v.subtract((beta.multiply(scv.sin()).divide(beta.multiply(scv.cos()).add(1))).atan().multiply(2));
+        return v.subtract(beta.multiply(scv.sin()).divide(beta.multiply(scv.cos()).add(1)).atan().multiply(2));
     }
 
     /**
@@ -132,7 +132,7 @@ public class FieldKeplerianAnomalyUtility {
                 E = reducedM;
             } else {
                 // this is the standard S12 starter
-                E = reducedM.add(e.multiply((reducedM.multiply(6).cbrt()).subtract(reducedM)));
+                E = reducedM.add(e.multiply(reducedM.multiply(6).cbrt().subtract(reducedM)));
             }
         } else {
             final T pi = e.getPi();
@@ -161,7 +161,7 @@ public class FieldKeplerianAnomalyUtility {
 
             if (noCancellationRisk) {
 
-                f = (E.subtract(fdd)).subtract(reducedM);
+                f = E.subtract(fdd).subtract(reducedM);
                 fd = fddd.negate().add(1);
             } else {
 
@@ -195,7 +195,7 @@ public class FieldKeplerianAnomalyUtility {
      * @return E - e sin(E)
      */
     private static <T extends CalculusFieldElement<T>> T eMeSinE(final T e, final T E) {
-        T x = (e.negate().add(1)).multiply(E.sin());
+        T x = e.negate().add(1).multiply(E.sin());
         final T mE2 = E.square().negate();
         T term = E;
         double d = 0;

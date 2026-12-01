@@ -541,9 +541,8 @@ public class FieldTLETest {
             FieldTLETest.class.getResourceAsStream("/tle/extrapolationTest-data/SatCode-entry");
         rEntry = new BufferedReader(new InputStreamReader(inEntry));
 
-        try {
-            InputStream inResults =
-                FieldTLETest.class.getResourceAsStream("/tle/extrapolationTest-data/SatCode-results");
+        try (InputStream inResults =
+                FieldTLETest.class.getResourceAsStream("/tle/extrapolationTest-data/SatCode-results")) {
             rResults = new BufferedReader(new InputStreamReader(inResults));
 
             try {

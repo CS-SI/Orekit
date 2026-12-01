@@ -333,7 +333,7 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> imple
     public FieldVector3D<T> getPosition(final FieldAbsoluteDate<T> otherDate, final Frame outputFrame) {
         final T duration = otherDate.durationFrom(getDate());
         final FieldVector3D<T> position = duration.isZero() ? getPosition() :
-                getPosition().add((getVelocity().add(getAcceleration().scalarMultiply(duration.divide(2)))).scalarMultiply(duration));
+                getPosition().add(getVelocity().add(getAcceleration().scalarMultiply(duration.divide(2))).scalarMultiply(duration));
 
         if (outputFrame == frame) {
             return position;

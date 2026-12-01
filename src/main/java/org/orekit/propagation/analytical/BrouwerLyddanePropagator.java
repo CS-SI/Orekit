@@ -1430,7 +1430,7 @@ public class BrouwerLyddanePropagator extends AbstractAnalyticalPropagator imple
                                               multiply(0.5 * yp2);
 
             // δ2I
-            final UnivariateDerivative1 d2I = (c2g2f.add(eppc2gf).multiply(3).add(eppc2g3f)).
+            final UnivariateDerivative1 d2I = c2g2f.add(eppc2gf).multiply(3).add(eppc2g3f).
                                               multiply(0.5 * yp2 * ci * si);
 
             // e"δ2l

@@ -184,7 +184,7 @@ public class AberrationModifier implements EstimationModifier<AngularRaDec> {
         final double velocityScale = 1.0 + direction.dotProduct(velocity) / (1.0 + inverseBeta);
 
         // From Seidelmann, equation 3.252-3 (unnormalised)
-        final Vector3D transformDirection = (direction.scalarMultiply(inverseBeta))
+        final Vector3D transformDirection = direction.scalarMultiply(inverseBeta)
                 .add(velocity.scalarMultiply(velocityScale));
         return new double[] {transformDirection.getAlpha(), transformDirection.getDelta()};
     }
@@ -303,7 +303,7 @@ public class AberrationModifier implements EstimationModifier<AngularRaDec> {
         final Gradient velocityScale = direction.dotProduct(velocity).divide(inverseBeta.add(1.0)).add(1.0);
 
         // From Seidelmann, equation 3.252-3 (unnormalised)
-        final FieldVector3D<Gradient> transformDirection = (direction.scalarMultiply(inverseBeta))
+        final FieldVector3D<Gradient> transformDirection = direction.scalarMultiply(inverseBeta)
                 .add(velocity.scalarMultiply(velocityScale));
         return new Gradient[] {transformDirection.getAlpha(), transformDirection.getDelta()};
     }

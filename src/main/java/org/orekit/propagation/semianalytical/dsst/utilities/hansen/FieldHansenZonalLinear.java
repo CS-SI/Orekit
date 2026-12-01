@@ -102,7 +102,7 @@ public class FieldHansenZonalLinear <T extends CalculusFieldElement<T>> {
         mpvec      = new PolynomialFunction[size][];
         mpvecDeriv = new PolynomialFunction[size][];
 
-        this.numSlices  = FastMath.max((int) FastMath.ceil(((double) size) / SLICE), 1);
+        this.numSlices  = FastMath.max((int) FastMath.ceil((double) size / SLICE), 1);
         hansenRoot      = MathArrays.buildArray(field, numSlices, 2);
         hansenDerivRoot = MathArrays.buildArray(field, numSlices, 2);
 
