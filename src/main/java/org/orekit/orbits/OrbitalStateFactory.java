@@ -131,7 +131,9 @@ public interface OrbitalStateFactory<P extends OrbitalState> extends Cloneable {
      */
     RealMatrix getJacobianWrtCartesian();
 
-    /** Javadoc TODO. {@inheritDoc} */
+    /** Create an independent clone of the instance.
+     * @return clone of the instance.
+     */
     OrbitalStateFactory<P> clone();
 
 }

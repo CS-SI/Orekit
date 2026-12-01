@@ -74,7 +74,7 @@ public interface DoubleList {
      * Adds the specified element to the end of this list.
      *
      * @param d element to be appended to this list
-     * @throws UnsupportedOperationException if the <tt>add</tt> operation is
+     * @throws UnsupportedOperationException if the {@code add} operation is
      *                                       not supported by this list
      * @see List#add(Object)
      */
@@ -86,7 +86,7 @@ public interface DoubleList {
      *
      * @param index   index at which the specified element is to be inserted
      * @param element element to be inserted
-     * @throws UnsupportedOperationException if the <tt>add</tt> operation is
+     * @throws UnsupportedOperationException if the {@code add} operation is
      *                                       not supported by this list
      * @throws IndexOutOfBoundsException     if the index is out of range
      * @see List#add(int, Object)
@@ -100,7 +100,7 @@ public interface DoubleList {
      * list as {@code d} results in undefined behavior.
      *
      * @param d elements to be added to this list
-     * @throws UnsupportedOperationException if the <tt>addAll</tt> operation is
+     * @throws UnsupportedOperationException if the {@code addAll} operation is
      *                                       not supported by this list
      * @see #add(double)
      * @see List#addAll(Collection)
@@ -115,7 +115,7 @@ public interface DoubleList {
      *
      * @param index index at which to insert the first element
      * @param d     elements to be added to this list
-     * @throws UnsupportedOperationException if the <tt>addAll</tt> operation is
+     * @throws UnsupportedOperationException if the {@code addAll} operation is
      *                                       not supported by this list
      * @throws IndexOutOfBoundsException     if the index is out of range
      * @see List#addAll(int, Collection)
@@ -125,7 +125,7 @@ public interface DoubleList {
     /**
      * Removes all the elements from this list.
      *
-     * @throws UnsupportedOperationException if the <tt>clear</tt> operation is
+     * @throws UnsupportedOperationException if the {@code clear} operation is
      *                                       not supported by this list
      * @see List#clear()
      */
@@ -136,7 +136,7 @@ public interface DoubleList {
      *
      * @param index to remove.
      * @return removed element.
-     * @throws UnsupportedOperationException if the <tt>remove</tt> operation is
+     * @throws UnsupportedOperationException if the {@code remove} operation is
      *                                       not supported by this list
      * @throws IndexOutOfBoundsException     if the index is out of range
      * @see List#remove(int)
@@ -148,7 +148,7 @@ public interface DoubleList {
      *
      * @param fromIndex inclusive.
      * @param toIndex   exclusive.
-     * @throws UnsupportedOperationException if the <tt>remove</tt> operation is
+     * @throws UnsupportedOperationException if the {@code remove} operation is
      *                                       not supported by this list
      * @throws IndexOutOfBoundsException     if {@code fromIndex} or
      *                                       {@code toIndex} is out of range
@@ -160,9 +160,8 @@ public interface DoubleList {
      *
      * @param index of the element to return
      * @return the element at the specified position in this list
-     * @throws IndexOutOfBoundsException if the index is out of range (
-     *                                   <tt>index &lt; 0 || index &gt;=
-     *                                   size()</tt>)
+     * @throws IndexOutOfBoundsException if the index is out of range
+     *                                   ({@code index < 0 || index >=size()})
      * @see List#get(int)
      */
     double get(int index);
@@ -192,18 +191,17 @@ public interface DoubleList {
      * @param index   of the element to replace
      * @param element to be stored at the specified position
      * @return the element previously at the specified position
-     * @throws UnsupportedOperationException if the <tt>set</tt> operation is
+     * @throws UnsupportedOperationException if the {@code set} operation is
      *                                       not supported by this list
-     * @throws IndexOutOfBoundsException     if the index is out of range (
-     *                                       <tt>index &lt; 0 || index &gt;=
-     *                                       size()</tt>)
+     * @throws IndexOutOfBoundsException     if the index is out of range
+     *                                       ({@code index < 0 || index >=size()})
      * @see List#set(int, Object)
      */
     double set(int index, double element);
 
     /**
      * Returns a view of the portion of this list between the specified
-     * <tt>fromIndex</tt>, inclusive, and <tt>toIndex</tt>, exclusive. The
+     * {@code fromIndex}, inclusive, and {@code toIndex}, exclusive. The
      * returned list is backed by this list, so non-structural changes in the
      * returned list are reflected in this list, and vice versa. The returned
      * list supports all the optional list operations supported by this list.
@@ -217,9 +215,8 @@ public interface DoubleList {
      * @param fromIndex low endpoint (inclusive) of the subList
      * @param toIndex   high endpoint (exclusive) of the subList
      * @return a view of the specified range within this list
-     * @throws IndexOutOfBoundsException for an illegal endpoint index value (
-     *                                   <tt>fromIndex &lt; 0 || toIndex &gt;
-     *                                   size || fromIndex &gt; toIndex</tt>)
+     * @throws IndexOutOfBoundsException for an illegal endpoint index value
+     *                                   ({@code fromIndex < 0 || toIndex > size || fromIndex > toIndex})
      * @see List#subList(int, int)
      */
     DoubleList subList(int fromIndex, int toIndex);
@@ -227,7 +224,7 @@ public interface DoubleList {
     /**
      * {@inheritDoc}
      *
-     * <p>Returns <tt>true</tt> if and only if the specified object is also a
+     * <p>Returns {@code true} if and only if the specified object is also a
      * list, both lists have the same size, and all corresponding pairs of
      * elements in the two lists are <i>equal</i>. In other words, two lists are
      * defined to be equal if they contain the same elements in the same order.
@@ -235,7 +232,7 @@ public interface DoubleList {
      * different implementations of the {@link DoubleList} interface.
      *
      * @param o the object to be compared for equality with this list
-     * @return <tt>true</tt> if the specified object is equal to this list
+     * @return {@code true} if the specified object is equal to this list
      * @see List#equals(Object)
      * @see #equals(DoubleList, Object)
      */
@@ -247,17 +244,16 @@ public interface DoubleList {
      *
      * <p>Returns the hash code value for this list. The hash code of a list is
      * defined to be the result of the following calculation:
-     * <p/>
+     * </p>
      * <pre>
      * int hashCode = 1;
      * for (double e : list)
      *     hashCode = 31 * hashCode + Double.hashcode(e);
      * </pre>
-     * <p/>
-     * This ensures that <tt>list1.equals(list2)</tt> implies that
-     * <tt>list1.hashCode()==list2.hashCode()</tt> for any two lists,
-     * <tt>list1</tt> and
-     * <tt>list2</tt>, as required by the general contract of
+     * This ensures that {@code list1.equals(list2)} implies that
+     * {@code list1.hashCode()==list2.hashCode()} for any two lists,
+     * {@code list1} and
+     * {@code list2}, as required by the general contract of
      * {@link Object#hashCode}.
      *
      * @return the hash code value for this list
@@ -279,8 +275,7 @@ public interface DoubleList {
      * {@link DoubleList#equals(Object)}.
      */
     static boolean equals(final DoubleList self, final Object obj) {
-        if (obj instanceof DoubleList) {
-            final DoubleList other = (DoubleList) obj;
+        if (obj instanceof final DoubleList other) {
             // check size
             if (self.size() != other.size()) {
                 return false;

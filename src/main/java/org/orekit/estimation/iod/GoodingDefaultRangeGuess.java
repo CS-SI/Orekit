@@ -34,6 +34,17 @@ import org.hipparchus.util.Pair;
  */
 public class GoodingDefaultRangeGuess implements IodGoodingRangeGuess {
 
+    /** Empty constructor.
+     * <p>
+     * This constructor is not strictly necessary, but it prevents spurious
+     * javadoc warnings with JDK 18 and later.
+     * </p>
+     * @since 14.0
+     */
+    public GoodingDefaultRangeGuess() {
+        // nothing to do
+    }
+
     @Override
     public Pair<Double, Double> getRangeGuess(final Vector3D observer1,
                                               final Vector3D observer2,

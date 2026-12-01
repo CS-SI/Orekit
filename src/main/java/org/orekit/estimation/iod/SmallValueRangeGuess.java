@@ -28,6 +28,17 @@ public class SmallValueRangeGuess implements IodGoodingRangeGuess {
     /** Observer location scaling factor. */
     private static final double SCALE = 1e-3;
 
+    /** Empty constructor.
+     * <p>
+     * This constructor is not strictly necessary, but it prevents spurious
+     * javadoc warnings with JDK 18 and later.
+     * </p>
+     * @since 14.0
+     */
+    public SmallValueRangeGuess() {
+        // nothing to do
+    }
+
     @Override
     public Pair<Double, Double> getRangeGuess(final Vector3D observer1,
                                               final Vector3D observer2,
