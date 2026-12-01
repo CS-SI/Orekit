@@ -168,13 +168,6 @@ public interface LOF {
      * <p>
      * If the input frame is the instance itself, the identity is returned directly, without evaluating
      * {@code pv}.
-     * <p>
-     * Both local orbital frames are centered on the spacecraft. If they are both
-     * {@link #isQuasiInertial() quasi-inertial} or both not quasi-inertial, their origins share the same motion, so the
-     * transform is a pure rotation (with rotation rate and acceleration) built only from the rotation parts of the
-     * transforms from the inertial frame. This avoids adding and subtracting the spacecraft position, velocity and
-     * acceleration and the corresponding loss of accuracy. Otherwise, the transform is composed through the inertial
-     * frame and also includes the relative motion of the origins.
      *
      * @param fromLOF input local orbital frame
      * @param date date of the transform
@@ -350,13 +343,6 @@ public interface LOF {
      * <p>
      * If the input frame is the instance itself, the identity is returned directly, without evaluating
      * {@code pv}.
-     * <p>
-     * Both local orbital frames are centered on the spacecraft. If they are both
-     * {@link #isQuasiInertial() quasi-inertial} or both not quasi-inertial, their origins share the same motion, so the
-     * transform is a pure rotation (with rotation rate and acceleration) built only from the rotation parts of the
-     * transforms from the inertial frame. This avoids adding and subtracting the spacecraft position, velocity and
-     * acceleration and the corresponding loss of accuracy. Otherwise, the transform is composed through the inertial
-     * frame and also includes the relative motion of the origins.
      *
      * @param fromLOF input local orbital frame
      * @param date date of the transform
