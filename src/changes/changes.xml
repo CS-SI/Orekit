@@ -20,8 +20,17 @@
   </properties>
   <body>
       <release version="14.0" date="TBD" description="TBD">
+          <action dev="luc" type="fix" issue="2064">
+              Fixed singularity in NeQuick computation of azimuth of satellite as seen from ray-periapsis.
+          </action>
+          <action dev="serrof" type="add" issue="2038">
+              Introduced common interface for PVCoordinates and AbsolutePVCoordinates.
+          </action>
           <action dev="jtabeaud" type="fix" issue="2033">
               Fix precision problem with KeplerianExtendedPositionProvider.
+          </action>
+          <action dev="jtabeaud" type="update" issue="2032">
+              Add fast path for LOFin = LOFout for LOF-to-LOF transformations.
           </action>
           <action dev="serrof" type="update" issue="2031">
               Append Measurement to Position and PV classes' name.
@@ -497,38 +506,55 @@
               Update PredefinedIAUPoles to WGCCRE 2015 report
           </action>
     </release>
-    <release version="13.1.9" date="TBD" description="TBD">
+    <release version="13.1.10" date="2026-11-17" description="Orekit 13.1.10 is a patch release. It solves a few bugs including a long-standing one with the L1 Lagrange point.">
+        <action dev="serrof" type="fix" issue="2042">
+            Fixed non-Keplerian acceleration in (Field)Orbit shiftedBy with zero.
+        </action>
+        <action dev="v.montal" type="add" issue="2036">
+            Allow interrupting EllipsoidTessellator computations.
+        </action>
+        <action dev="sepoma" type="fix" issue="2035">
+            Fixed wrong sign in L1TransformProvider.
+        </action>
+        <action dev="soaringred" type="fix" issue="2027">
+            Fixed SGP4/SDP4 compatibility with Vallado's reference implementation by using
+            the full-precision Earth rotation rate and the same low-eccentricity threshold.
+        </action>
+    </release>
+    <release version="13.1.9" date="2026-10-03" description="Orekit 13.1.9 is a patch release. It solves a range of bugs including some related to Albedo and EOPs.">
         <action dev="luc" type="fix" issue="2028" due-to="LordRaptor">
-          Fixed power computation of units containing a current part.
+            Fixed power computation of units containing a current part.
+        </action>
+        <action dev="rodrigomarcelino" type="fix" issue="2025">
+            Fix wrong term in Coppola's encounter duration.
         </action>
         <action dev="nlowing" type="fix" issue="2026">
-          Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
+            Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
         </action>
         <action dev="luc" type="fix" issue="2023">
-          Fixed EOP fitting when leap seconds are present.
+            Fixed EOP fitting when leap seconds are present.
+        </action>
+        <action dev="scottshambaugh" type="fix" issue="2022">
+            Fixed area calculations leading to too-high albedo flux in KnockeRediffusedForceModel.
         </action>
         <action dev="luc" type="fix" issue="2019">
-          Improved tidal displacement performance.
+            Improved tidal displacement performance.
         </action>
         <action dev="luc" type="fix" issue="2018">
-          Avoid unnecessary recomputation in Vienna 3 tropospheric model.
+            Avoid unnecessary recomputation in Vienna 3 tropospheric model.
         </action>
         <action dev="nlowing" type="fix" issue="2016">
-          Fix implementation of OrekitCcsdsFrameMapper equals method.
-        </action>
-        <action dev="luc" type="fix" issue="2012">
-          Fixed spurious non-zero velocity appearing when transforming
-          SP3 files between Earth and inertial frames.
+            Fix implementation of OrekitCcsdsFrameMapper equals method.
         </action>
         <action dev="marconugnes" type="fix" issue="2008">
-          Replaced geocentric position vector with relative position vector in KnockeRediffusedForceModel.
+            Replaced geocentric position vector with relative position vector in KnockeRediffusedForceModel.
         </action>
         <action dev="luc" type="fix" issue="1965" due-to="Julian Rengstorf">
-          Align OpsStatus enum with the SANA Operational Status registry.
+            Align OpsStatus enum with the SANA Operational Status registry.
         </action>
         <action dev="vcucchie" type="fix" issue="1738">
-          Fixed date indexing in GenericTimeStampedCache, which used a 1 microsecond
-          quantization. Exact time offsets are now used instead (attosecond accuracy).
+            Fixed date indexing in GenericTimeStampedCache, which used a 1 microsecond
+            quantization. Exact time offsets are now used instead (attosecond accuracy).
         </action>
     </release>
     <release version="13.1.8" date="2026-08-30" description="Orekit 13.1.8 is a patch release. It solves bugs related to NRLMSISE, numerical state transition matrix and rates in pseudo-inertial frames.">

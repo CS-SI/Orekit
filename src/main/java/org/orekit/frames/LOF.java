@@ -76,7 +76,7 @@ public interface LOF {
      * @param pv position-velocity of the spacecraft in some inertial frame
      * @param <T> type of the field elements
      *
-     * @return rotation from input to output local orbital frame.
+     * @return transform from input to output local orbital frame.
      *
      * @since 11.3
      */
@@ -114,7 +114,7 @@ public interface LOF {
      * @param date date of the transform
      * @param pv position-velocity of the spacecraft in some inertial frame
      *
-     * @return rotation from input to output local orbital frame
+     * @return transform from input to output local orbital frame
      *
      * @since 11.3
      */
@@ -129,6 +129,9 @@ public interface LOF {
      * This rotation does not include any time derivatives. If first time derivatives (i.e. rotation rate) is needed as well,
      * the full {@link #transformFromLOF(LOF, FieldAbsoluteDate, FieldPVCoordinates)}   method must be called and
      * the complete rotation transform must be extracted from it.
+     * <p>
+     * If the input frame is the instance itself, the identity is returned directly, without evaluating
+     * {@code pv}.
      *
      * @param field field to which the elements belong
      * @param fromLOF input local orbital frame
@@ -145,6 +148,11 @@ public interface LOF {
                                                                                  final FieldAbsoluteDate<T> date,
                                                                                  final FieldPVCoordinates<T> pv) {
 
+        // Fast path: same input and output local orbital frames
+        if (this.equals(fromLOF)) {
+            return FieldRotation.getIdentity(field);
+        }
+
         // First compute the rotation from the input LOF to the pivot inertial
         final FieldRotation<T> fromLOFToInertial = fromLOF.rotationToInertial(field, date, pv);
 
@@ -156,20 +164,35 @@ public interface LOF {
     }
 
     /**
-     * Get the rotation from input {@link LOF commonly used local orbital frame} to the instance.
+     * Get the transform from input {@link LOF commonly used local orbital frame} to the instance.
+     * <p>
+     * If the input frame is the instance itself, the identity is returned directly, without evaluating
+     * {@code pv}.
+     * <p>
+     * Both local orbital frames are centered on the spacecraft. If they are both
+     * {@link #isQuasiInertial() quasi-inertial} or both not quasi-inertial, their origins share the same motion, so the
+     * transform is a pure rotation (with rotation rate and acceleration) built only from the rotation parts of the
+     * transforms from the inertial frame. This avoids adding and subtracting the spacecraft position, velocity and
+     * acceleration and the corresponding loss of accuracy. Otherwise, the transform is composed through the inertial
+     * frame and also includes the relative motion of the origins.
      *
      * @param fromLOF input local orbital frame
      * @param date date of the transform
      * @param pv position-velocity of the spacecraft in some inertial frame
      * @param <T> type of the field elements
      *
-     * @return rotation from input local orbital frame to the instance
+     * @return transform from input local orbital frame to the instance
      *
      * @since 11.3
      */
     default <T extends CalculusFieldElement<T>> FieldTransform<T> transformFromLOF(final LOF fromLOF,
                                                                                    final FieldAbsoluteDate<T> date,
                                                                                    final FieldPVCoordinates<T> pv) {
+
+        // Fast path: same input and output local orbital frames
+        if (this.equals(fromLOF)) {
+            return FieldTransform.getIdentity(date.getField());
+        }
 
         // Get transform from input local orbital frame to inertial
         final FieldTransform<T> fromLOFToInertial = fromLOF.transformToInertial(date, pv);
@@ -293,6 +316,9 @@ public interface LOF {
      * This rotation does not include any time derivatives. If first time derivatives (i.e. rotation rate) is needed as well,
      * the full {@link #transformFromLOF(LOF, AbsoluteDate, PVCoordinates)}  method must be called and
      * the complete rotation transform must be extracted from it.
+     * <p>
+     * If the input frame is the instance itself, the identity is returned directly, without evaluating
+     * {@code pv}.
      *
      * @param fromLOF input local orbital frame
      * @param date date of the rotation
@@ -303,6 +329,11 @@ public interface LOF {
      * @since 11.3
      */
     default Rotation rotationFromLOF(final LOF fromLOF, final AbsoluteDate date, final PVCoordinates pv) {
+
+        // Fast path: same input and output local orbital frames
+        if (this.equals(fromLOF)) {
+            return Rotation.IDENTITY;
+        }
 
         // First compute the rotation from the input LOF to the pivot inertial
         final Rotation fromLOFToInertial = fromLOF.rotationToInertial(date, pv);
@@ -315,25 +346,40 @@ public interface LOF {
     }
 
     /**
-     * Get the rotation from input {@link LOF local orbital frame} to the instance.
+     * Get the transform from input {@link LOF local orbital frame} to the instance.
+     * <p>
+     * If the input frame is the instance itself, the identity is returned directly, without evaluating
+     * {@code pv}.
+     * <p>
+     * Both local orbital frames are centered on the spacecraft. If they are both
+     * {@link #isQuasiInertial() quasi-inertial} or both not quasi-inertial, their origins share the same motion, so the
+     * transform is a pure rotation (with rotation rate and acceleration) built only from the rotation parts of the
+     * transforms from the inertial frame. This avoids adding and subtracting the spacecraft position, velocity and
+     * acceleration and the corresponding loss of accuracy. Otherwise, the transform is composed through the inertial
+     * frame and also includes the relative motion of the origins.
      *
      * @param fromLOF input local orbital frame
      * @param date date of the transform
      * @param pv position-velocity of the spacecraft in some inertial frame
      *
-     * @return rotation from input local orbital frame to the instance
+     * @return transform from input local orbital frame to the instance
      *
      * @since 11.3
      */
     default Transform transformFromLOF(final LOF fromLOF, final AbsoluteDate date, final PVCoordinates pv) {
 
-        // First compute the rotation from the input LOF to the pivot inertial
+        // Fast path: same input and output local orbital frames
+        if (this.equals(fromLOF)) {
+            return Transform.IDENTITY;
+        }
+
+        // First compute the transform from the input LOF to the pivot inertial
         final Transform fromLOFToInertial = fromLOF.transformToInertial(date, pv);
 
-        // Then compute the rotation from the pivot inertial to the output LOF
+        // Then compute the transform from the pivot inertial to the output LOF
         final Transform inertialToThis = this.transformFromInertial(date, pv);
 
-        // Output composed rotation
+        // Output composed transform
         return new Transform(date, fromLOFToInertial, inertialToThis);
     }
 

@@ -829,12 +829,16 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
     /** {@inheritDoc} */
     @Override
     public FieldEquinoctialOrbit<T> shiftedBy(final T dt) {
+        if (dt.isZero()) {  // for performance
+            return new FieldEquinoctialOrbit<>(a, ex, ey, hx, hy, cachedL, aDot, exDot, eyDot, hxDot, hyDot, cachedLDot,
+                    cachedPositionAngleType, getFrame(), getDate(), getMu());
+        }
 
         // use Keplerian-only motion
         final FieldEquinoctialOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
-        if (!dt.isZero() && hasNonKeplerianRates()) {
+        if (hasNonKeplerianRates()) {
             return new FieldEquinoctialOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dt),
                     getFrame(), getDate().shiftedBy(dt), getMu());
         }
@@ -861,7 +865,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final FieldEquinoctialOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
-        if (!dtValue.isZero() && hasNonKeplerianRates()) {
+        if (hasNonKeplerianRates()) {
             return new FieldEquinoctialOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dtValue),
                     getFrame(), getDate().shiftedBy(dt), getMu());
         }
@@ -879,13 +883,9 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @return shifted orbit
      */
     protected FieldEquinoctialOrbit<T> keplerianShiftedBy(final T dt) {
-        return new FieldEquinoctialOrbit<>(a, ex, ey, hx, hy,
-                                           getLM().add(getKeplerianMeanMotion().multiply(dt)),
-                                           PositionAngleType.MEAN,
-                                           cachedPositionAngleType,
-                                           getFrame(),
-                                           getDate().shiftedBy(dt),
-                                           getMu());
+        final FieldEquinoctialParameters<T> shiftedParameters = new FieldEquinoctialParameters<>(a, ex, ey, hx, hy,
+                getLM().add(getKeplerianMeanMotion().multiply(dt)), PositionAngleType.MEAN);
+        return new FieldEquinoctialOrbit<>(shiftedParameters, getFrame(), getDate().shiftedBy(dt), getMu());
 
     }
 
@@ -897,13 +897,9 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @return shifted orbit
      */
     private FieldEquinoctialOrbit<T> keplerianShiftedBy(final TimeOffset dt) {
-        return new FieldEquinoctialOrbit<>(a, ex, ey, hx, hy,
-                                           getLM().add(getKeplerianMeanMotion().multiply(dt.toDouble())),
-                                           PositionAngleType.MEAN,
-                                           cachedPositionAngleType,
-                                           getFrame(),
-                                           getDate().shiftedBy(dt),
-                                           getMu());
+        final FieldEquinoctialParameters<T> shiftedParameters = new FieldEquinoctialParameters<>(a, ex, ey, hx, hy,
+                getLM().add(getKeplerianMeanMotion().multiply(dt.toDouble())), PositionAngleType.MEAN);
+        return new FieldEquinoctialOrbit<>(shiftedParameters, getFrame(), getDate().shiftedBy(dt), getMu());
 
     }
 

@@ -112,6 +112,28 @@ class KeplerianOrbitTest {
     }
 
     @Test
+    void testGetPositionVelocity() {
+        final Orbit orbit =
+                new KeplerianOrbit(new PVCoordinates(new Vector3D(1, 0.1, 10),
+                        new Vector3D(-1, -0.1, 10), new Vector3D(10, 1.0, 100)),
+                        FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, 1.);
+        Assertions.assertArrayEquals(orbit.getPosition().toArray(), orbit.getPosition(orbit.getFrame()).toArray());
+        Assertions.assertArrayEquals(orbit.getVelocity().toArray(), orbit.getVelocity(orbit.getFrame()).toArray());
+    }
+
+    @Test
+    void testGetPVCoordinates() {
+        final Orbit orbit =
+                new KeplerianOrbit(new PVCoordinates(new Vector3D(1, 0.1, 10),
+                        new Vector3D(-1, -0.1, 10), new Vector3D(10, 1.0, 100)),
+                        FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, 1.);
+        final Frame frame = FramesFactory.getGCRF();
+        final PVCoordinates pv = orbit.getPVCoordinates(frame);
+        Assertions.assertArrayEquals(pv.getPosition().toArray(), orbit.getPosition(frame).toArray(), 1e-10);
+        Assertions.assertArrayEquals(pv.getVelocity().toArray(), orbit.getVelocity(frame).toArray());
+    }
+
+    @Test
     void testKeplerianToKeplerian() {
 
         // elliptic orbit
@@ -1012,6 +1034,31 @@ class KeplerianOrbitTest {
                             MathUtils.normalizeAngle(converted.getRightAscensionOfAscendingNode() +
                                                      converted.getPeriapsisArgument(), FastMath.PI),
                             1.0e-10);
+    }
+
+    @Test
+    void testShiftedByZero() {
+        // GIVEN
+        final Vector3D position = new Vector3D(-29536113.0, 30329259.0, -100125.0);
+        final Vector3D velocity = new Vector3D(-2194.0, -2141.0, -8.0);
+        final Vector3D acceleration = new Vector3D(1.0, 0.0, 0.0);
+        final PVCoordinates pvCoordinates = new PVCoordinates(position, velocity, acceleration);
+        final KeplerianOrbit expected = new KeplerianOrbit(pvCoordinates, FramesFactory.getGCRF(), date, mu);
+        // WHEN
+        final KeplerianOrbit actual = expected.shiftedBy(0.);
+        // THEN
+        Assertions.assertEquals(expected.getMu(), actual.getMu());
+        Assertions.assertEquals(expected.getDate(), actual.getDate());
+        Assertions.assertEquals(expected.getFrame(), actual.getFrame());
+        final double[] actualElements = new double[6];
+        final double[] actualRates = actualElements.clone();
+        final double[] expectedElements = new double[6];
+        final double[] expectedRates = expectedElements.clone();
+        final OrbitParamsType orbitType = expected.getType();
+        orbitType.mapOrbitToArray(expected, expected.getCachedPositionAngleType(), expectedElements, expectedRates);
+        orbitType.mapOrbitToArray(actual, actual.getCachedPositionAngleType(), actualElements, actualRates);
+        Assertions.assertArrayEquals(expectedElements, actualElements, 1e-7);
+        Assertions.assertArrayEquals(expectedRates, actualRates, 1e-10);
     }
 
     @Test

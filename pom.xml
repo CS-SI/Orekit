@@ -47,7 +47,7 @@
     <orekit.orekit.cyclonedx-maven-plugin.version>2.9.1</orekit.orekit.cyclonedx-maven-plugin.version>
     <orekit.mathjax.config>&lt;script type="text/x-mathjax-config"&gt;MathJax.Hub.Config({ TeX: { extensions: ["autoload.js"]}});&lt;/script&gt;</orekit.mathjax.config>
     <orekit.mathjax.enable>&lt;script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-AMS_CHTML"&gt;&lt;/script&gt;</orekit.mathjax.enable>
-    <orekit.hipparchus.version>4.1-SNAPSHOT</orekit.hipparchus.version>
+    <orekit.hipparchus.version>5.0</orekit.hipparchus.version>
     <orekit.junit.version>6.0.3</orekit.junit.version>
     <orekit.hamcrest.version>3.0</orekit.hamcrest.version>
     <orekit.compiler.release>21</orekit.compiler.release>
@@ -256,6 +256,9 @@
       <name>Francesco Coccoluto</name>
     </contributor>
     <contributor>
+      <name>Frédéric Combes</name>
+    </contributor>
+    <contributor>
       <name>Romain Cuvillon</name>
     </contributor>
     <contributor>
@@ -352,6 +355,9 @@
       <name>Julien Leblond</name>
     </contributor>
     <contributor>
+      <name>Nicholas Lowing</name>
+    </contributor>
+    <contributor>
       <name>Anne-Laure Lugan</name>
     </contributor>
     <contributor>
@@ -361,7 +367,13 @@
       <name>Rodrigo Marcelino</name>
     </contributor>
     <contributor>
+      <name>Pontus Markström</name>
+    </contributor>
+    <contributor>
       <name>Tanner Mills</name>
+    </contributor>
+    <contributor>
+      <name>Valentin Montal</name>
     </contributor>
     <contributor>
       <name>Ryan Moser</name>
@@ -374,6 +386,9 @@
     </contributor>
     <contributor>
       <name>Lars Næsbye Christensen</name>
+    </contributor>
+    <contributor>
+      <name>Marco Nugnes</name>
     </contributor>
     <contributor>
       <name>Emmanuel Papanagiotou</name>
@@ -389,6 +404,12 @@
     </contributor>
     <contributor>
       <name>Joseph Reed</name>
+    </contributor>
+    <contributor>
+      <name>Julian Rengstorf</name>
+    </contributor>
+    <contributor>
+      <name>Redmond Riddell</name>
     </contributor>
     <contributor>
       <name>Silvia Ríos Bergantiños</name>
@@ -419,6 +440,9 @@
     </contributor>
     <contributor>
       <name>Gabriele Serafini</name>
+    </contributor>
+    <contributor>
+      <name>Scott Shambaugh</name>
     </contributor>
     <contributor>
       <name>David Soulard</name>
