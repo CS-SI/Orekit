@@ -54,12 +54,12 @@ class RangeBuilderTest extends AbstractGroundMeasurementBuilderTest<Range> {
 
     @Test
     void testForward() {
-        doTest(0x01e226dd859c2c9dl, 0.4, 0.9, 128, 6. * SIGMA);
+        doTest( 0x01e226dd859c2c9dL, 0.4, 0.9, 128, 6. * SIGMA);
     }
 
     @Test
     void testBackward() {
-        doTest(0xd4e49e3716605903l, -0.2, -0.6, 100, 6. * SIGMA);
+        doTest( 0xd4e49e3716605903L, -0.2, -0.6, 100, 6. * SIGMA);
     }
 
 }

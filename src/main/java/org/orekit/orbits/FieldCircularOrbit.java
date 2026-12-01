@@ -881,7 +881,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -1360,7 +1360,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T epsilon           = (getOne().subtract(e2)).sqrt();
         final T onePeps           = getOne().add(epsilon);
         final T d                 = onePeps.subtract(ecosE);
-        final T cT                = (d.multiply(d).add(eSinE.multiply(eSinE))).divide(2);
+        final T cT                = d.multiply(d).add(eSinE.multiply(eSinE)).divide(2);
         final T cE                = ecosE.multiply(onePeps).subtract(e2);
         final T cX                = ex.multiply(eSinE).divide(epsilon).subtract(ey).add(sinAe.multiply(onePeps));
         final T cY                = ey.multiply(eSinE).divide(epsilon).add(ex).subtract(cosAe.multiply(onePeps));
@@ -1409,7 +1409,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T ksi;
         if (type == PositionAngleType.ECCENTRIC) {
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));
-            ksi  = ((ex.multiply(sc.cos())).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
+            ksi  = (ex.multiply(sc.cos()).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
             return n.multiply(ksi);
         } else {  // TRUE
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));

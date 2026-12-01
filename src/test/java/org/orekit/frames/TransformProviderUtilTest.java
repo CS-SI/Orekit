@@ -180,14 +180,14 @@ public class TransformProviderUtilTest {
 
     @Test
     public void testIdentity() {
-        RandomGenerator random = new Well19937a(0x87c3a5c51fb0235el);
+        RandomGenerator random = new Well19937a( 0x87c3a5c51fb0235eL);
         final AbsoluteDate date = AbsoluteDate.J2000_EPOCH;
         checkNoTransform(TransformProviderUtils.IDENTITY_PROVIDER.getTransform(date), random);
     }
 
     @Test
     public void testIdentityField() {
-        RandomGenerator random = new Well19937a(0x7086a8e4ad1265b0l);
+        RandomGenerator random = new Well19937a( 0x7086a8e4ad1265b0L);
         final FieldAbsoluteDate<Binary64> date = new FieldAbsoluteDate<>(Binary64Field.getInstance(),
                                                                           AbsoluteDate.J2000_EPOCH);
         checkNoTransform(TransformProviderUtils.IDENTITY_PROVIDER.getTransform(date), random);
@@ -195,7 +195,7 @@ public class TransformProviderUtilTest {
 
     @Test
     public void testReverse() {
-        RandomGenerator random = new Well19937a(0xba49d4909717ec6cl);
+        RandomGenerator random = new Well19937a( 0xba49d4909717ec6cL);
         final AbsoluteDate date = AbsoluteDate.J2000_EPOCH;
         for (int i = 0; i < 20; ++i) {
             TransformProvider tp = constantProvider(random);
@@ -207,7 +207,7 @@ public class TransformProviderUtilTest {
 
     @Test
     public void testReverseField() {
-        RandomGenerator random = new Well19937a(0xd74443b3079403e7l);
+        RandomGenerator random = new Well19937a( 0xd74443b3079403e7L);
         final FieldAbsoluteDate<Binary64> date = new FieldAbsoluteDate<>(Binary64Field.getInstance(),
                                                                           AbsoluteDate.J2000_EPOCH);
         for (int i = 0; i < 20; ++i) {
@@ -220,7 +220,7 @@ public class TransformProviderUtilTest {
 
     @Test
     public void testCombine() {
-        RandomGenerator random = new Well19937a(0x6e3b2c793680e7e3l);
+        RandomGenerator random = new Well19937a( 0x6e3b2c793680e7e3L);
         final AbsoluteDate date = AbsoluteDate.J2000_EPOCH;
         for (int i = 0; i < 20; ++i) {
             TransformProvider first  = constantProvider(random);
@@ -235,7 +235,7 @@ public class TransformProviderUtilTest {
 
     @Test
     public void testCombineField() {
-        RandomGenerator random = new Well19937a(0x1f8bf20bfa4b54eal);
+        RandomGenerator random = new Well19937a( 0x1f8bf20bfa4b54eaL);
         final FieldAbsoluteDate<Binary64> date = new FieldAbsoluteDate<>(Binary64Field.getInstance(),
                                                                           AbsoluteDate.J2000_EPOCH);
         for (int i = 0; i < 20; ++i) {

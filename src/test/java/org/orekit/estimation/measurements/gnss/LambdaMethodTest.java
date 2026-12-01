@@ -42,7 +42,7 @@ public class LambdaMethodTest extends AbstractLambdaMethodTest {
     @Test
     public void testPermutation() {
 
-        RandomGenerator random = new Well19937a(0xf824c33093974ee5l);
+        RandomGenerator random = new Well19937a( 0xf824c33093974ee5L);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));
@@ -149,7 +149,7 @@ public class LambdaMethodTest extends AbstractLambdaMethodTest {
     @Test
     public void testIntegerGaussTransformation() {
 
-        RandomGenerator random = new Well19937a(0x08e9e32dcd0f9dbdl);
+        RandomGenerator random = new Well19937a( 0x08e9e32dcd0f9dbdL);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));

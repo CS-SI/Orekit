@@ -478,7 +478,7 @@ class Mesh {
      * @return key map key
      */
     private long key(final int alongIndex, final int acrossIndex) {
-        return ((long) alongIndex) << 32 | (((long) acrossIndex) & 0xFFFFl);
+        return ((long) alongIndex) << 32 | (((long) acrossIndex) &  0xFFFFL);
     }
 
     /** Container for mesh nodes. */

@@ -28,7 +28,7 @@ public class NutationCodecTest {
     @Test
     public void testKeySymmetry() {
 
-        RandomGenerator random = new Well1024a(0x8fef7f6f99ad5d56l);
+        RandomGenerator random = new Well1024a( 0x8fef7f6f99ad5d56L);
         int[] multipliers = new int[15];
         for (int i = 0; i < 100000; ++i) {
             Arrays.fill(multipliers, 0);

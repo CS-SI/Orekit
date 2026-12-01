@@ -822,14 +822,14 @@ public class JPLEphemeridesLoader extends AbstractSelfFeedingLoader
      * @return extracted double
      */
     private double extractDouble(final byte[] record, final int offset) {
-        final long l8 = ((long) record[offset + 0]) & 0xffl;
-        final long l7 = ((long) record[offset + 1]) & 0xffl;
-        final long l6 = ((long) record[offset + 2]) & 0xffl;
-        final long l5 = ((long) record[offset + 3]) & 0xffl;
-        final long l4 = ((long) record[offset + 4]) & 0xffl;
-        final long l3 = ((long) record[offset + 5]) & 0xffl;
-        final long l2 = ((long) record[offset + 6]) & 0xffl;
-        final long l1 = ((long) record[offset + 7]) & 0xffl;
+        final long l8 = (long) record[offset]     & 0xffL;
+        final long l7 = (long) record[offset + 1] & 0xffL;
+        final long l6 = (long) record[offset + 2] & 0xffL;
+        final long l5 = (long) record[offset + 3] & 0xffL;
+        final long l4 = (long) record[offset + 4] & 0xffL;
+        final long l3 = (long) record[offset + 5] & 0xffL;
+        final long l2 = (long) record[offset + 6] & 0xffL;
+        final long l1 = (long) record[offset + 7] & 0xffL;
         final long l;
         if (bigEndian) {
             l = (l8 << 56) | (l7 << 48) | (l6 << 40) | (l5 << 32) |
@@ -847,10 +847,10 @@ public class JPLEphemeridesLoader extends AbstractSelfFeedingLoader
      * @return extracted int
      */
     private int extractInt(final byte[] record, final int offset) {
-        final int l4 = ((int) record[offset + 0]) & 0xff;
-        final int l3 = ((int) record[offset + 1]) & 0xff;
-        final int l2 = ((int) record[offset + 2]) & 0xff;
-        final int l1 = ((int) record[offset + 3]) & 0xff;
+        final int l4 = (int) record[offset]     & 0xff;
+        final int l3 = (int) record[offset + 1] & 0xff;
+        final int l2 = (int) record[offset + 2] & 0xff;
+        final int l1 = (int) record[offset + 3] & 0xff;
 
         if (bigEndian) {
             return (l4 << 24) | (l3 << 16) | (l2 <<  8) | l1;

@@ -102,7 +102,7 @@ public abstract class AbstractEncodedMessageTest {
 
     @Test
     public void testRandom() {
-        Random random = new Random(0x9454c64b36d9b1b1l);
+        Random random = new Random( 0x9454c64b36d9b1b1L);
         for (int i = 0; i < 1000; ++i) {
 
             // generate a random byte array, and the corresponding bits array

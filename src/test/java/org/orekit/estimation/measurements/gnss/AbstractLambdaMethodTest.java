@@ -60,7 +60,7 @@ public abstract class AbstractLambdaMethodTest {
 
     @Test
     public void testRandomDecomposition() {
-        RandomGenerator random = new Well19937a(0x7aa94f3683fd08c1l);
+        RandomGenerator random = new Well19937a( 0x7aa94f3683fd08c1L);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));
@@ -73,7 +73,7 @@ public abstract class AbstractLambdaMethodTest {
 
     @Test
     public void testRandomProblems() {
-        RandomGenerator random = new Well19937a(0x1c68f36088a9133al);
+        RandomGenerator random = new Well19937a( 0x1c68f36088a9133aL);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));

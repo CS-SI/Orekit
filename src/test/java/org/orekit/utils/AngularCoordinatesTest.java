@@ -160,7 +160,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures0() {
-        RandomGenerator random = new Well1024a(0x18a0a08fd63f047al);
+        RandomGenerator random = new Well1024a( 0x18a0a08fd63f047aL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -174,7 +174,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures1() {
-        RandomGenerator random = new Well1024a(0x8f8fc6d27bbdc46dl);
+        RandomGenerator random = new Well1024a( 0x8f8fc6d27bbdc46dL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -188,7 +188,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures2() {
-        RandomGenerator random = new Well1024a(0x1633878dddac047dl);
+        RandomGenerator random = new Well1024a( 0x1633878dddac047dL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -202,7 +202,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testUnivariateDerivative1() {
-        RandomGenerator random = new Well1024a(0x6de8cce747539904l);
+        RandomGenerator random = new Well1024a( 0x6de8cce747539904L);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -227,7 +227,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testUnivariateDerivative2() {
-        RandomGenerator random = new Well1024a(0x255710c8fa2247ecl);
+        RandomGenerator random = new Well1024a( 0x255710c8fa2247ecL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -395,7 +395,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testReverseOffset() {
-        RandomGenerator random = new Well1024a(0x4ecca9d57a8f1611l);
+        RandomGenerator random = new Well1024a( 0x4ecca9d57a8f1611L);
         for (int i = 0; i < 100; ++i) {
             Rotation r = randomRotation(random);
             Vector3D o = randomVector(random, 1.0e-3);
@@ -424,7 +424,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testRoundTripNoOp() {
-        RandomGenerator random = new Well1024a(0x1e610cfe89306669l);
+        RandomGenerator random = new Well1024a( 0x1e610cfe89306669L);
         for (int i = 0; i < 100; ++i) {
 
             Rotation r1    = randomRotation(random);
@@ -454,7 +454,7 @@ public class AngularCoordinatesTest {
     public void testRodriguesSymmetry() {
 
         // check the two-way conversion result in identity
-        RandomGenerator random = new Well1024a(0xb1e615aaa8236b52l);
+        RandomGenerator random = new Well1024a( 0xb1e615aaa8236b52L);
         for (int i = 0; i < 1000; ++i) {
             Rotation rotation             = randomRotation(random);
             Vector3D rotationRate         = randomVector(random, 0.01);
@@ -483,7 +483,7 @@ public class AngularCoordinatesTest {
         Assertions.assertEquals(0.0, acId.getRotationRate().getNorm(), Precision.SAFE_MIN);
 
         // PI angle rotation (which is singular for non-modified Rodrigues vector)
-        RandomGenerator random = new Well1024a(0x2158523e6accb859l);
+        RandomGenerator random = new Well1024a( 0x2158523e6accb859L);
         for (int i = 0; i < 100; ++i) {
             Vector3D axis = randomVector(random, 1.0);
             AngularCoordinates original = new AngularCoordinates(new Rotation(axis, FastMath.PI, RotationConvention.VECTOR_OPERATOR),
@@ -522,7 +522,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testRandomInverseCrossProducts() {
-        RandomGenerator generator = new Well1024a(0x52b29d8f6ac2d64bl);
+        RandomGenerator generator = new Well1024a( 0x52b29d8f6ac2d64bL);
         for (int i = 0; i < 10000; ++i) {
             Vector3D omega = randomVector(generator, 10 * generator.nextDouble() + 1.0);
             Vector3D v1    = randomVector(generator, 10 * generator.nextDouble() + 1.0);
@@ -572,7 +572,7 @@ public class AngularCoordinatesTest {
 
     @Test
     public void testRandomPVCoordinates() {
-        RandomGenerator generator = new Well1024a(0x49eb5b92d1f94b89l);
+        RandomGenerator generator = new Well1024a( 0x49eb5b92d1f94b89L);
         for (int i = 0; i < 100; ++i) {
             Rotation r           = randomRotation(generator);
             Vector3D omega       = randomVector(generator, 10    * generator.nextDouble() + 1.0);

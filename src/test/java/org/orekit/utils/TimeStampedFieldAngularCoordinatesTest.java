@@ -107,7 +107,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testToAC() {
-        Random random = new Random(0xc9b4cf6c371108e0l);
+        Random random = new Random( 0xc9b4cf6c371108e0L);
         for (int i = 0; i < 100; ++i) {
             FieldRotation<DerivativeStructure> r = randomRotation(random);
             FieldVector3D<DerivativeStructure> o = randomVector(random, 1.0e-3);
@@ -161,7 +161,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testReverseOffset() {
-        Random random = new Random(0x4ecca9d57a8f1611l);
+        Random random = new Random( 0x4ecca9d57a8f1611L);
         for (int i = 0; i < 100; ++i) {
             FieldRotation<DerivativeStructure> r = randomRotation(random);
             FieldVector3D<DerivativeStructure> o = randomVector(random, 1.0e-3);
@@ -198,7 +198,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testRoundTripNoOp() {
-        Random random = new Random(0x1e610cfe89306669l);
+        Random random = new Random( 0x1e610cfe89306669L);
         for (int i = 0; i < 100; ++i) {
 
             FieldRotation<DerivativeStructure> r1 = randomRotation(random);
@@ -227,7 +227,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testDerivativesStructures0() {
-        RandomGenerator random = new Well1024a(0x18a0a08fd63f047al);
+        RandomGenerator random = new Well1024a( 0x18a0a08fd63f047aL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -245,7 +245,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testDerivativesStructures1() {
-        RandomGenerator random = new Well1024a(0x8f8fc6d27bbdc46dl);
+        RandomGenerator random = new Well1024a( 0x8f8fc6d27bbdc46dL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -263,7 +263,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testDerivativesStructures2() {
-        RandomGenerator random = new Well1024a(0x1633878dddac047dl);
+        RandomGenerator random = new Well1024a( 0x1633878dddac047dL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -282,7 +282,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testUnivariateDerivative1() {
-        RandomGenerator random = new Well1024a(0x6de8cce747539904l);
+        RandomGenerator random = new Well1024a( 0x6de8cce747539904L);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -311,7 +311,7 @@ public class TimeStampedFieldAngularCoordinatesTest {
 
     @Test
     void testUnivariateDerivative2() {
-        RandomGenerator random = new Well1024a(0x255710c8fa2247ecl);
+        RandomGenerator random = new Well1024a( 0x255710c8fa2247ecL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);

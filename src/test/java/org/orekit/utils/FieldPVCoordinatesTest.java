@@ -679,7 +679,7 @@ public class FieldPVCoordinatesTest {
     @Test
     public void testNormalize() {
         DSFactory factory = new DSFactory(1, 2);
-        RandomGenerator generator = new Well19937a(0x7ede9376e4e1ab5al);
+        RandomGenerator generator = new Well19937a( 0x7ede9376e4e1ab5aL);
         FiniteDifferencesDifferentiator differentiator = new FiniteDifferencesDifferentiator(5, 1.0e-3);
         for (int i = 0; i < 200; ++i) {
             final FieldPVCoordinates<DerivativeStructure> pv = randomPVCoordinates(generator, 1e6, 1e3, 1.0);

@@ -1082,8 +1082,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
             final T ciO1Pci = ci.divide(one.add(ci));
             final T oneMci  = one.subtract(ci);
 
-            final T q1 = (yp2.multiply(cA).subtract(fs13.multiply(cB))).
-                            multiply(0.125);
+            final T q1 = yp2.multiply(cA).subtract(fs13.multiply(cB)).multiply(0.125);
             final T q2 = (yp2.multiply(p5p10).subtract(fs13.multiply(p5p2))).
                             multiply(epp2).multiply(ci).multiply(0.125);
             final T q5 = (fs12.add(e2X3P4.multiply(fs14).multiply(cC).multiply(0.3125))).
@@ -1119,7 +1118,7 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
                    subtract(epp2.multiply(yp2.multiply(cE).subtract(fs13.multiply(cF))).multiply(0.0625));
 
             vls2 = epp.multiply(si).multiply(t8.add(ciO1Pci)).multiply(q5).
-                   add((epp2.subtract(n3).multiply(3.).add(11.)).multiply(p3)).
+                   add(epp2.subtract(n3).multiply(3.).add(11.).multiply(p3)).
                    add(oneMci.multiply(p2));
 
             vls3 = si.multiply(p4).multiply(n3.subtract(one).multiply(3.).
@@ -1354,11 +1353,11 @@ public class FieldBrouwerLyddanePropagator<T extends CalculusFieldElement<T>> ex
             // δ2e
             final FieldUnivariateDerivative1<T> d2e = (w20.add(epp.multiply(t8))).multiply(ci2X3M1).
                                                        add((w20.add(epp.multiply(c2g2f))).multiply(oneMci2.multiply(3))).
-                                                       subtract((eppc2gf.multiply(3).add(eppc2g3f)).multiply(oneMci2.multiply(n2))).
+                                                       subtract(eppc2gf.multiply(3).add(eppc2g3f).multiply(oneMci2.multiply(n2))).
                                                       multiply(yp2.multiply(0.5));
 
             // δ2I
-            final FieldUnivariateDerivative1<T> d2I = ((c2g2f.add(eppc2gf)).multiply(3).add(eppc2g3f)).
+            final FieldUnivariateDerivative1<T> d2I = (c2g2f.add(eppc2gf).multiply(3).add(eppc2g3f)).
                                                        multiply(yp2.divide(2.).multiply(ci).multiply(si));
 
             // e"δ2l

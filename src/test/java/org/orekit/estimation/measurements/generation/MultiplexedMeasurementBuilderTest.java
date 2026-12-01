@@ -77,12 +77,12 @@ class MultiplexedMeasurementBuilderTest extends AbstractGroundMeasurementBuilder
 
     @Test
     void testForward() {
-        doTest(0xb715507647d63318l, 0.4, 0.9, 128, 6. * RANGE_SIGMA);
+        doTest( 0xb715507647d63318L, 0.4, 0.9, 128, 6. * RANGE_SIGMA);
     }
 
     @Test
     void testBackward() {
-        doTest(0xceac6c6c358e95d0l, -0.2, -0.6, 100, 6. * RANGE_SIGMA);
+        doTest( 0xceac6c6c358e95d0L, -0.2, -0.6, 100, 6. * RANGE_SIGMA);
     }
 
 }

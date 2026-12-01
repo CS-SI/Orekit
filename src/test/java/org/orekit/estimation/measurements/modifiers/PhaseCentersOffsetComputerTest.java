@@ -38,7 +38,7 @@ public class PhaseCentersOffsetComputerTest {
         PhaseCentersOffsetComputer computer =
                         new PhaseCentersOffsetComputer(FrequencyPattern.ZERO_CORRECTION,
                                                        FrequencyPattern.ZERO_CORRECTION);
-        final RandomGenerator random = new Well1024a(0xb84f12fc3ba761d6l);
+        final RandomGenerator random = new Well1024a( 0xb84f12fc3ba761d6L);
         for (int i = 0; i < 1000; ++i) {
             final Transform eTransform = new Transform(emitterToInert.getDate(), emitterToInert,
                                                        randomTransform(random, emitterToInert.getDate()));
@@ -57,7 +57,7 @@ public class PhaseCentersOffsetComputerTest {
                                                        new FrequencyPattern(Vector3D.ZERO,
                                                                             new OneDVariation(0.0, FastMath.PI,
                                                                                               new double[] { 0.0, 0.0 })));
-        final RandomGenerator random = new Well1024a(0x787f77a831792a43l);
+        final RandomGenerator random = new Well1024a( 0x787f77a831792a43L);
         for (int i = 0; i < 1000; ++i) {
             final Transform eTransform = new Transform(emitterToInert.getDate(), emitterToInert,
                                                        randomTransform(random, emitterToInert.getDate()));

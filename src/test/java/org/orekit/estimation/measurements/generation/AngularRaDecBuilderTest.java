@@ -68,12 +68,12 @@ class AngularRaDecBuilderTest extends AbstractGroundMeasurementBuilderTest<Angul
 
     @Test
     void testForward() {
-        doTest(0x5c845a8e6a11f7b3l, 0.4, 0.9, 128, 6. * SIGMA);
+        doTest( 0x5c845a8e6a11f7b3L, 0.4, 0.9, 128, 6. * SIGMA);
     }
 
     @Test
     void testBackward() {
-        doTest(0x24f750901da8cd2cl, -0.2, -0.6, 100, 6. * SIGMA);
+        doTest( 0x24f750901da8cd2cL, -0.2, -0.6, 100, 6. * SIGMA);
     }
 
     @Test

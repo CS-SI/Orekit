@@ -179,7 +179,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestIdentityTranslation(Field<T> field) {
         checkNoTransform(FieldTransform.getIdentity(field).shiftedBy(12345.0),
-                         new Well19937a(0xfd118eac6b5ec136l));
+                         new Well19937a( 0xfd118eac6b5ec136L));
     }
 
     @Test
@@ -189,7 +189,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestIdentityRotation(Field<T> field) {
         checkNoTransform(FieldTransform.getIdentity(field),
-                         new Well19937a(0xfd118eac6b5ec136l));
+                         new Well19937a( 0xfd118eac6b5ec136L));
     }
 
     @Test
@@ -198,7 +198,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestIdentityLine(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x98603025df70db7cl);
+        RandomGenerator random = new Well19937a( 0x98603025df70db7cL);
         FieldVector3D<T> p1 = randomVector(field, 100.0, random);
         FieldVector3D<T> p2 = randomVector(field, 100.0, random);
         FieldLine<T> line = new FieldLine<>(p1, p2, 1.0e-6);
@@ -268,7 +268,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestAccelerationComposition(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x41fdd07d6c9e9f65l);
+        RandomGenerator random = new Well19937a( 0x41fdd07d6c9e9f65L);
 
         FieldVector3D<T>  p1 = randomVector(field, 1.0e3,  random);
         FieldVector3D<T>  v1 = randomVector(field, 1.0,    random);
@@ -323,7 +323,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestRandomComposition(Field<T> field) {
 
-        RandomGenerator random = new Well19937a(0x171c79e323a1123l);
+        RandomGenerator random = new Well19937a( 0x171c79e323a1123L);
         for (int i = 0; i < 20; ++i) {
 
             // build a complex transform by composing primitive ones
@@ -372,7 +372,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestReverse(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x9f82ba2b2c98dac5l);
+        RandomGenerator random = new Well19937a( 0x9f82ba2b2c98dac5L);
         for (int i = 0; i < 20; ++i) {
             FieldTransform<T> combined = randomTransform(field, random);
 
@@ -425,7 +425,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestDecomposeAndRebuild(Field<T> field) {
-        RandomGenerator random = new Well19937a(0xb8ee9da1b05198c9l);
+        RandomGenerator random = new Well19937a( 0xb8ee9da1b05198c9L);
         for (int i = 0; i < 20; ++i) {
             FieldTransform<T> combined = randomTransform(field, random);
             FieldTransform<T> rebuilt  = new FieldTransform<>(combined.getFieldDate(),
@@ -446,7 +446,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestTranslation(Field<T> field) {
-        RandomGenerator rnd = new Well19937a(0x7e9d737ba4147787l);
+        RandomGenerator rnd = new Well19937a( 0x7e9d737ba4147787L);
         for (int i = 0; i < 10; ++i) {
             FieldVector3D<T> delta = randomVector(field, 1.0e3, rnd);
             FieldTransform<T> transform = new FieldTransform<>(FieldAbsoluteDate.getJ2000Epoch(field), delta);
@@ -468,7 +468,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestTranslationDouble(Field<T> field) {
-        RandomGenerator rnd = new Well19937a(0x7e9d737ba4147787l);
+        RandomGenerator rnd = new Well19937a( 0x7e9d737ba4147787L);
         for (int i = 0; i < 10; ++i) {
             FieldVector3D<T> delta = randomVector(field, 1.0e3, rnd);
             FieldTransform<T> transform = new FieldTransform<>(FieldAbsoluteDate.getJ2000Epoch(field), delta);
@@ -583,7 +583,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestRotPV(Field<T> field) {
 
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
 
         // Instant Rotation only
 
@@ -630,7 +630,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestTransPV(Field<T> field) {
 
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
 
         // translation velocity only :
 
@@ -674,7 +674,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestTransPVDouble(Field<T> field) {
 
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
 
         // translation velocity only :
 
@@ -717,7 +717,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestRotation(Field<T> field) {
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
         for (int i = 0; i < 10; ++i) {
 
             FieldRotation<T> r    = randomRotation(field, rnd);
@@ -754,7 +754,7 @@ class FieldTransformTest {
         directions[2] = new FieldPVCoordinates<>(FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
         double h = 0.01;
 
-        RandomGenerator random = new Well19937a(0x47fd0d6809f4b173l);
+        RandomGenerator random = new Well19937a( 0x47fd0d6809f4b173L);
         for (int i = 0; i < 20; ++i) {
 
             // generate a random transform
@@ -836,7 +836,7 @@ class FieldTransformTest {
         directions[5] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
         double h = 0.01;
 
-        RandomGenerator random = new Well19937a(0xce2bfddfbb9796bel);
+        RandomGenerator random = new Well19937a( 0xce2bfddfbb9796beL);
         for (int i = 0; i < 20; ++i) {
 
             // generate a random transform
@@ -925,7 +925,7 @@ class FieldTransformTest {
         directions[8] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field));
         double h = 0.01;
 
-        RandomGenerator random = new Well19937a(0xd223e88b6232198fl);
+        RandomGenerator random = new Well19937a( 0xd223e88b6232198fL);
         for (int i = 0; i < 20; ++i) {
 
             // generate a random transform
@@ -991,7 +991,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestLine(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x4a5ff67426c5731fl);
+        RandomGenerator random = new Well19937a( 0x4a5ff67426c5731fL);
         for (int i = 0; i < 100; ++i) {
             FieldTransform<T> transform = randomTransform(field, random);
             for (int j = 0; j < 20; ++j) {
@@ -1013,7 +1013,7 @@ class FieldTransformTest {
     }
 
     private <T extends CalculusFieldElement<T>> void doTestLineDouble(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x4a5ff67426c5731fl);
+        RandomGenerator random = new Well19937a( 0x4a5ff67426c5731fL);
         for (int i = 0; i < 100; ++i) {
             FieldTransform<T> transform = randomTransform(field, random);
             for (int j = 0; j < 20; ++j) {
@@ -1036,7 +1036,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestLinear(final Field<T> field) {
 
-        RandomGenerator random = new Well19937a(0x14f6411217b148d8l);
+        RandomGenerator random = new Well19937a( 0x14f6411217b148d8L);
         for (int n = 0; n < 100; ++n) {
             FieldTransform<T> t = randomTransform(field, random);
 
@@ -1172,7 +1172,7 @@ class FieldTransformTest {
 
     private <T extends CalculusFieldElement<T>> void doTestShiftDerivatives(Field<T> field) {
 
-        RandomGenerator random = new Well19937a(0x5acda4f605aadce7l);
+        RandomGenerator random = new Well19937a( 0x5acda4f605aadce7L);
         for (int i = 0; i < 10; ++i) {
             FieldTransform<T> t = randomTransform(field, random);
 

@@ -568,7 +568,7 @@ public class UnivariateprocessMeasurementNoiseTest {
         return new CorrelatedRandomVectorGenerator(
                                                    covarianceMatrix,
                                                    small,
-                                                   new GaussianRandomGenerator(new Well1024a(0x366a26b94e520f41l)));
+                                                   new GaussianRandomGenerator(new Well1024a( 0x366a26b94e520f41L)));
     }
     
     /** Test LOF orbital covariance matrix value from Cartesian formalism definition. */

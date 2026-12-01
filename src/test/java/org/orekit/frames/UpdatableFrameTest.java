@@ -32,7 +32,7 @@ public class UpdatableFrameTest {
 
     @Test
     public void testUpdateTransform() {
-        Random random     = new Random(0x2f6769c23e53e96el);
+        Random random     = new Random( 0x2f6769c23e53e96eL);
         UpdatableFrame f0 = new UpdatableFrame(FramesFactory.getGCRF(), Transform.IDENTITY, "dummy");
         AbsoluteDate date = new AbsoluteDate();
 

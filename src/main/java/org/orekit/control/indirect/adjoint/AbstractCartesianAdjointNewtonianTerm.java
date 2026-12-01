@@ -97,15 +97,15 @@ public abstract class AbstractCartesianAdjointNewtonianTerm extends AbstractCart
         final T pvx = adjointVariables[3];
         final T pvy = adjointVariables[4];
         final T pvz = adjointVariables[5];
-        contribution[0] = ((x2.multiply(MINUS_THREE).add(r2)).multiply(pvx).
-                add((xy.multiply(MINUS_THREE)).multiply(pvy)).
-                add((xz.multiply(MINUS_THREE)).multiply(pvz))).multiply(factor);
-        contribution[1] = ((xy.multiply(MINUS_THREE)).multiply(pvx).
-                add((y2.multiply(MINUS_THREE).add(r2)).multiply(pvy)).
-                add((yz.multiply(MINUS_THREE)).multiply(pvz))).multiply(factor);
-        contribution[2] = ((xz.multiply(MINUS_THREE)).multiply(pvx).
-                add((yz.multiply(MINUS_THREE)).multiply(pvy)).
-                add((z2.multiply(MINUS_THREE).add(r2)).multiply(pvz))).multiply(factor);
+        contribution[0] = (x2.multiply(MINUS_THREE).add(r2).multiply(pvx).
+                add(xy.multiply(MINUS_THREE).multiply(pvy)).
+                add(xz.multiply(MINUS_THREE).multiply(pvz))).multiply(factor);
+        contribution[1] = (xy.multiply(MINUS_THREE).multiply(pvx).
+                add(y2.multiply(MINUS_THREE).add(r2).multiply(pvy)).
+                add(yz.multiply(MINUS_THREE).multiply(pvz))).multiply(factor);
+        contribution[2] = (xz.multiply(MINUS_THREE).multiply(pvx).
+                add(yz.multiply(MINUS_THREE).multiply(pvy)).
+                add(z2.multiply(MINUS_THREE).add(r2).multiply(pvz))).multiply(factor);
         return contribution;
     }
 

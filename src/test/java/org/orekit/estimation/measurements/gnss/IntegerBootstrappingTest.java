@@ -57,7 +57,7 @@ public class IntegerBootstrappingTest {
 
     @Test
     public void testRandomProblems() throws FileNotFoundException, UnsupportedEncodingException {
-        RandomGenerator random = new Well19937a(0x1c68f36088a9133al);
+        RandomGenerator random = new Well19937a( 0x1c68f36088a9133aL);
         int[] count = new int[3];
         for (int k = 0; k < 10000; ++k) {
             // generate random test data

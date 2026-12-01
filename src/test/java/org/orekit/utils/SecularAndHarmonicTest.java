@@ -134,7 +134,7 @@ public class SecularAndHarmonicTest {
         final double SUN_PULSATION = 4.0 * FastMath.PI / Constants.JULIAN_YEAR; // Period = 6 months
 
         // Generate two random datasets
-        final RandomGenerator random = new Well19937a(0x8de2c5d0e210588dl);
+        final RandomGenerator random = new Well19937a( 0x8de2c5d0e210588dL);
         final AbsoluteDate t0 = AbsoluteDate.J2000_EPOCH;
         final double[][] data = new double[2][200];
         for (int iD = 0; iD < data[0].length; ++iD) {
