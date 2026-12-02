@@ -25,6 +25,7 @@ import org.hipparchus.ode.nonstiff.AdaptiveStepsizeFieldIntegrator;
 import org.hipparchus.ode.nonstiff.AdaptiveStepsizeIntegrator;
 import org.hipparchus.ode.nonstiff.DormandPrince853FieldIntegrator;
 import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
+import org.hipparchus.util.Binary64;
 import org.hipparchus.util.Binary64Field;
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
@@ -310,6 +311,24 @@ public class PolynomialAccelerationModelTest extends AbstractForceModelTest {
         checkParameterDerivative(state, ppa, "ppa[2]", 1.0e-3, 2.0e-12);
         checkParameterDerivative(state, ppa, "ppa[3]", 1.0e-3, 3.0e-12);
 
+    }
+
+    @Test
+    void testAmplitudeIsPolynomialInElapsedTime() {
+        // the amplitude is p₀ + p₁·dt + p₂·dt², with dt counted from the reference date,
+        // so at the reference date it is p₀; the values are exact in binary64
+        final PolynomialAccelerationModel model =
+                        new PolynomialAccelerationModel("p", initialOrbit.getDate(), 2);
+        final double[]   p      = { 1.25, -0.5, 0.125 };
+        final Binary64[] pField = { new Binary64(p[0]), new Binary64(p[1]), new Binary64(p[2]) };
+        for (final double dt : new double[] { 0.0, 3.0, -2.0, 60.0 }) {
+            final SpacecraftState state    = new SpacecraftState(initialOrbit.shiftedBy(dt));
+            final double          expected = p[0] + dt * (p[1] + dt * p[2]);
+            Assertions.assertEquals(expected, model.signedAmplitude(state, p), 0.0);
+            final FieldSpacecraftState<Binary64> fieldState =
+                            new FieldSpacecraftState<>(Binary64Field.getInstance(), state);
+            Assertions.assertEquals(expected, model.signedAmplitude(fieldState, pField).getReal(), 0.0);
+        }
     }
 
     @BeforeEach

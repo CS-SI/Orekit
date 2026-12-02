@@ -23,6 +23,15 @@
         <action dev="ilgrad" type="fix" issue="2050">
           Fixed ly1 coefficient in Eckstein-Hechler short-period terms.
         </action>
+        <action dev="ilgrad" type="fix" issue="2049">
+          Fixed southern-hemisphere seasonal phase in GlobalMappingFunctionModel and ViennaOne.
+        </action>
+        <action dev="ilgrad" type="fix" issue="2048">
+          Fixed missing obliquity factor in BoxAndSolarArraySpacecraft drag lift.
+        </action>
+        <action dev="ilgrad" type="fix" issue="2047">
+          Fixed PolynomialAccelerationModel evaluating a polynomial in 1 + dt instead of dt.
+        </action>
     </release>
     <release version="13.1.10" date="2026-11-17" description="Orekit 13.1.10 is a patch release. It solves a few bugs including a long-standing one with the L1 Lagrange point.">
         <action dev="serrof" type="fix" issue="2042">
