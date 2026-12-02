@@ -328,6 +328,9 @@ ORBIT_ANOMALY_OUT_OF_HYPERBOLIC_RANGE=αληθής ανωμαλία {0} εκτό
 # hyperbolic orbits cannot be handled as {0} instances
 HYPERBOLIC_ORBIT_NOT_HANDLED_AS=οι υπερβολικές τροχιές δεν μπορούν να αντιμετωπίζονται ως {0} στιγμιότυπα
 
+# hyperbolic orbits do not have an apoapsis
+HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS=οι υπερβολικές τροχιές δεν έχουν απόαψη
+
 # invalid preamble field in CCSDS date: {0}
 CCSDS_DATE_INVALID_PREAMBLE_FIELD=μη έγκυρο προοίμιο πεδίο στην ημερομηνία CCSDS: {0}
 

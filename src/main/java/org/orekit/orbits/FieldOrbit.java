@@ -28,6 +28,7 @@ import org.hipparchus.linear.FieldVector;
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.util.FastMath;
 import org.hipparchus.util.MathArrays;
+import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.FieldKinematicTransform;
@@ -439,6 +440,30 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
      * @return inclination derivative (rad/s)
      */
     public abstract T getIDot();
+
+    /**
+     * Get the periapsis radius.
+     * <p>The periapsis is always defined and positive, even for hyperbolic orbits.</p>
+     * @return periapsis radius (m)
+     * @since 14.0
+     */
+    public T getPeriapsisRadius() {
+        return getA().multiply(getE().negate().add(1.));
+    }
+
+    /**
+     * Get the apoapsis radius.
+     * <p>The apoapsis is only defined for elliptic orbits.</p>
+     * <p>Hyperbolic orbits do not have an apoapsis and the method throws an exception.</p>
+     * @return apoapsis radius (m)
+     * @since 14.0
+     */
+    public T getApoapsisRadius() {
+        if (isElliptical()) {
+            return getA().multiply(getE().add(1.));
+        }
+        throw new OrekitException(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS);
+    }
 
     /** Check if orbit includes non-Keplerian rates.
      * @return true if orbit includes non-Keplerian derivatives

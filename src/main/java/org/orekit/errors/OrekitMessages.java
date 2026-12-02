@@ -363,6 +363,9 @@ public enum OrekitMessages implements Localizable {
     /** HYPERBOLIC_ORBIT_NOT_HANDLED_AS. */
     HYPERBOLIC_ORBIT_NOT_HANDLED_AS("hyperbolic orbits cannot be handled as {0} instances"),
 
+    /** HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS. */
+    HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS("hyperbolic orbits do not have an apoapsis"),
+
     /** CCSDS_DATE_INVALID_PREAMBLE_FIELD. */
     CCSDS_DATE_INVALID_PREAMBLE_FIELD("invalid preamble field in CCSDS date: {0}"),
 
