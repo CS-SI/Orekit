@@ -20,6 +20,9 @@
   </properties>
   <body>
     <release version="13.1.11" date="TBD" description="TBD.">
+        <action dev="ilgrad" type="fix" issue="2058">
+          Fixed DSST Gaussian short-period coefficients reusing the Gauss order selected for the mean rates.
+        </action>
         <action dev="ilgrad" type="fix" issue="2050">
           Fixed ly1 coefficient in Eckstein-Hechler short-period terms.
         </action>

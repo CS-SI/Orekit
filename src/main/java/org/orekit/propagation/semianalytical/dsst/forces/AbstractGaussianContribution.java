@@ -145,6 +145,16 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
     /** Gauss integrator. */
     private GaussQuadrature integrator;
 
+    /**
+     * Gauss integrator for the short-period Fourier coefficients.
+     * <p>
+     * The order selected for the mean element rates integrates the j = 0 term only;
+     * the short-period coefficients go up to j = {@link #JMAX}, so they always use
+     * the highest available order.
+     * </p>
+     */
+    private final GaussQuadrature shortPeriodIntegrator;
+
     /** Flag for Gauss order computation. */
     private boolean isDirty;
 
@@ -182,6 +192,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         this.contribution = contribution;
         this.threshold = threshold;
         this.integrator = new GaussQuadrature(GAUSS_ORDER[MAX_ORDER_RANK]);
+        this.shortPeriodIntegrator = new GaussQuadrature(GAUSS_ORDER[MAX_ORDER_RANK]);
         this.isDirty = true;
 
         gaussianFieldSPCoefs = new HashMap<>();
@@ -1640,7 +1651,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
 
                 // loop through all values of j
                 for (int j = 0; j <= jMax; j++) {
-                    final double[] curentCoefficients = integrator
+                    final double[] curentCoefficients = shortPeriodIntegrator
                             .integrate(new IntegrableFunction(state, false, j, parameters), ll[0], ll[1]);
 
                     // divide by PI and set the values for the coefficients
@@ -1762,7 +1773,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
 
                 // loop through all values of j
                 for (int j = 0; j <= jMax; j++) {
-                    final T[] curentCoefficients = integrator.integrate(
+                    final T[] curentCoefficients = shortPeriodIntegrator.integrate(
                             new FieldIntegrableFunction<>(state, false, j, parameters, field), ll[0], ll[1], field);
 
                     // divide by PI and set the values for the coefficients
