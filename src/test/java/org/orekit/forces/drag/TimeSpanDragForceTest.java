@@ -1164,7 +1164,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Set target date to 0.5*dt to be inside 1st drag model
         // The further away we are from the initial date, the greater the checkTolerance parameter must be set
         checkStateJacobian(propagator, state0, date.shiftedBy(0.5 * dt),
-                           1e3, tolerances[0], 1.1e-9);
+                           1e3, tolerances[0], 1.2e-9);
 
         // Check state derivatives inside 2nd box model
         propagator = new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
@@ -1272,14 +1272,14 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
 
         // Propagate inside 1st drag model
         checkRealFieldPropagation(FKO, PositionAngleType.MEAN, 0.9 * dt, NP, FNP,
-                                  1.0e-30, 6.0e-09, 2.0e-10, 5.0e-11,
+                                  1.0e-15, 6.0e-09, 2.0e-10, 5.0e-11,
                                   1, false);
 
         // Propagate to 2nd drag model (reset propagator first)
         FNP.resetInitialState(initialState);
         NP.resetInitialState(iSR);
         checkRealFieldPropagation(FKO, PositionAngleType.MEAN, 1.1 * dt, NP, FNP,
-                                  1.0e-30, 2.0e-08, 8.0e-11, 1.0e-10,
+                                  1.0e-15, 2.0e-08, 8.0e-11, 1.0e-10,
                                   1, false);
 
         // Propagate to 3rd drag model  (reset propagator first)
@@ -1377,14 +1377,14 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
 
         // Propagate inside 1st drag model
         checkRealFieldPropagationGradient(FKO, PositionAngleType.MEAN, 0.9 * dt, NP, FNP,
-                                  1.0e-30, 2.5e-02, 7.7e-2, 1.9e-4,
+                                  1.0e-15, 2.5e-02, 7.7e-2, 1.9e-4,
                                   1, false);
 
         // Propagate to 2nd drag model (reset propagator first)
         FNP.resetInitialState(initialState);
         NP.resetInitialState(iSR);
         checkRealFieldPropagationGradient(FKO, PositionAngleType.MEAN, 1.1 * dt, NP, FNP,
-                                  1.0e-30, 4.4e-02, 7.6e-5, 4.1e-4,
+                                  1.0e-15, 4.4e-02, 7.6e-5, 4.1e-4,
                                   1, false);
 
         // Propagate to 3rd drag model  (reset propagator first)

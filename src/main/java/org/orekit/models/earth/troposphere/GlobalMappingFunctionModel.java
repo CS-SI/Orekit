@@ -112,11 +112,9 @@ public class GlobalMappingFunctionModel implements TroposphereMappingFunction {
             psi  = FastMath.PI;
         }
 
-        double t0 = 28;
-        if (latitude < 0) {
-            // southern hemisphere: t0 = 28 + an integer half of year
-            t0 += 183;
-        }
+        // seasonal phase of the IERS routines GMF.F and VMF1_HT.F: the same on both hemispheres,
+        // the southern hydrostatic c only adds psi = π
+        final double t0 = 28;
         final double coef = psi + ((date.getDayOfYear(utc) + 1 - t0) / 365.25) * MathUtils.TWO_PI;
         final double ch = c0h + ((FastMath.cos(coef) + 1) * (c11h / 2.0) + c10h) * (1.0 - FastMath.cos(latitude));
 
@@ -207,11 +205,9 @@ public class GlobalMappingFunctionModel implements TroposphereMappingFunction {
             psi  = zero.getPi();
         }
 
-        double t0 = 28;
-        if (latitude.getReal() < 0) {
-            // southern hemisphere: t0 = 28 + an integer half of year
-            t0 += 183;
-        }
+        // seasonal phase of the IERS routines GMF.F and VMF1_HT.F: the same on both hemispheres,
+        // the southern hydrostatic c only adds psi = π
+        final double t0 = 28;
         final T coef = psi.add(date.getDayOfYear(utc).add(1 - t0).divide(365.25).multiply(MathUtils.TWO_PI));
         final T ch = c11h.divide(2.0).multiply(FastMath.cos(coef).add(1.0)).add(c10h).multiply(FastMath.cos(latitude).negate().add(1.0)).add(c0h);
 
