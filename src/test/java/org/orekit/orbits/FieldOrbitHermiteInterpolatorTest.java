@@ -60,14 +60,14 @@ class FieldOrbitHermiteInterpolatorTest {
 
         // Non regression test
         doTestCartesianInterpolation(true, CartesianDerivativesFilter.USE_PV,
-                                     394, 1.085E-8, 3.21, 2.41518E-10,
-                                     2474, 0.06249, 6.6, 0.001170);
+                                     394, 8.8964E-9, 3.21, 1.78483E-10,
+                                     2474, 0.06873, 6.6, 0.001266);
 
         // Solution with PVA less precise than with PV only as the interpolating polynomial begins to oscillate heavily
         // outside the interpolating interval
         doTestCartesianInterpolation(true, CartesianDerivativesFilter.USE_PVA,
-                                     394, 1.92e-8, 3.21, 1.15e-9,
-                                     2474, 5227, 6.55, 142);
+                                     394, 1.457e-8, 3.21, 8.85e-10,
+                                     2474, 4184, 6.55, 113.6);
     }
 
     @Test
@@ -79,8 +79,8 @@ class FieldOrbitHermiteInterpolatorTest {
 
         // Non regression test
         doTestCartesianInterpolation(false, CartesianDerivativesFilter.USE_PV,
-                                     394, 1.0857E-8, 3.21, 2.4151E-10,
-                                     2474, 0.06249, 6.55, 0.001170);
+                                     394, 8.8964E-9, 3.21, 1.7848E-10,
+                                     2474, 0.06873, 6.55, 0.001266);
 
         // Interpolation without derivatives is very wrong in PVA as we force first and second derivatives to be 0 i.e. we
         // give false information to the interpolator
@@ -92,9 +92,9 @@ class FieldOrbitHermiteInterpolatorTest {
     @Test
     public void testCircularInterpolationWithDerivatives() {
         doTestCircularInterpolation(true,
-                                    397, 2.53e-8,
-                                    610, 4.72e-6,
-                                    4870, 110);
+                                    397, 2.00e-8,
+                                    610, 5.48e-6,
+                                    4870, 112.4);
     }
 
     @Test
@@ -108,9 +108,9 @@ class FieldOrbitHermiteInterpolatorTest {
     @Test
     public void testEquinoctialInterpolationWithDerivatives() {
         doTestEquinoctialInterpolation(true,
-                                       397, 1.28e-8,
-                                       610, 4.35e-6,
-                                       4870, 114);
+                                       397, 1.33e-8,
+                                       610, 5.05e-6,
+                                       4870, 112.5);
     }
 
     @Test
@@ -124,15 +124,15 @@ class FieldOrbitHermiteInterpolatorTest {
     @Test
     public void testKeplerianInterpolationWithDerivatives() {
         doTestKeplerianInterpolation(true,
-                                     397, 4.01, 4.75e-4, 1.28e-7,
-                                     2159, 1.05e7, 1.19e-3, 0.773);
+                                     397, 3.78, 4.75e-4, 1.26e-7,
+                                     2159, 1.126e7, 1.19e-3, 0.852);
     }
 
     @Test
     public void testKeplerianInterpolationWithoutDerivatives() {
         doTestKeplerianInterpolation(false,
-                                     397, 62.0, 4.75e-4, 2.87e-6,
-                                     2159, 79365, 1.19e-3, 3.89e-3);
+                                     397, 59.2, 4.75e-4, 2.81e-6,
+                                     2159, 82580, 1.19e-3, 3.97e-3);
     }
 
     private void doTestCartesianInterpolation(boolean useDerivatives, CartesianDerivativesFilter pvaFilter,

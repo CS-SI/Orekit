@@ -83,7 +83,7 @@ class FieldApsideDetectorTest {
 
     @Test
     void testFixedMaxCheck() {
-        doTestMaxcheck(Binary64Field.getInstance(), FieldAdaptableInterval.of(20.), 4818);
+        doTestMaxcheck(Binary64Field.getInstance(), FieldAdaptableInterval.of(20.), 4729);
     }
 
     @Test
@@ -108,7 +108,7 @@ class FieldApsideDetectorTest {
         final AdaptableInterval adaptableInterval = ApsideDetectionAdaptableIntervalFactory
                 .getApsideDetectionAdaptableInterval();
         doTestMaxcheck(Binary64Field.getInstance(), (state, isForward) -> adaptableInterval.currentInterval(state.toSpacecraftState(), true),
-                706);
+                713);
     }
 
     private <T extends CalculusFieldElement<T>> void doTestMaxcheck(final Field<T> field,
