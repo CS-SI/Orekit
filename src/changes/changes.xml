@@ -23,6 +23,9 @@
         <action dev="ilgrad" type="fix" issue="2058">
           Fixed DSST Gaussian short-period coefficients reusing the Gauss order selected for the mean rates.
         </action>
+        <action dev="ilgrad" type="fix" issue="2050">
+          Fixed ly1 coefficient in Eckstein-Hechler short-period terms.
+        </action>
         <action dev="ilgrad" type="fix" issue="2049">
           Fixed southern-hemisphere seasonal phase in GlobalMappingFunctionModel and ViennaOne.
         </action>

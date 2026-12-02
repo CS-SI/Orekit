@@ -49,6 +49,7 @@ import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
+import org.orekit.forces.gravity.J2OnlyPerturbation;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.TideSystem;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
@@ -159,11 +160,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
 
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             FieldVector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()).getReal(),
                             1.0e-3);
-        Assertions.assertEquals(125.2, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
+        Assertions.assertEquals(101.3, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
 
     }
 
@@ -208,11 +209,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         // that remains close to a numerical reference throughout the orbit.
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             FieldVector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()).getReal(),
                             1.0e-3);
-        Assertions.assertEquals(126.8, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
+        Assertions.assertEquals(101.0, finalOrbit.getA().getReal() - initialOrbit.getA().getReal(), 0.1);
 
     }
 
@@ -721,8 +722,8 @@ public class FieldEcksteinHechlerPropagatorTest {
         // perturbed orbit acceleration should be consistent with position evolution
         T computationErrorA   = FieldVector3D.distance(referenceA, computedA);
         T nonKeplerianEffectA = FieldVector3D.distance(referenceA, keplerianA);
-        Assertions.assertEquals(8.8e-8,  computationErrorA.getReal(), 3.0e-9);
-        Assertions.assertEquals(6.37e-3, nonKeplerianEffectA.getReal(), 7.0e-6);
+        Assertions.assertEquals(1.05e-7, computationErrorA.getReal(), 3.0e-9);
+        Assertions.assertEquals(6.38e-3, nonKeplerianEffectA.getReal(), 7.0e-6);
         Assertions.assertTrue(computationErrorA.getReal() < nonKeplerianEffectA.getReal() / 60000);
 
     }
@@ -931,11 +932,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getPosition(),
                                                    finalState.getPosition()).getReal(),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getVelocity(),
                                                    finalState.getVelocity()).getReal(),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -974,11 +975,11 @@ public class FieldEcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getPosition(),
                                                    finalState.getPosition()).getReal(),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             FieldVector3D.distance(initialState.getVelocity(),
                                                    finalState.getVelocity()).getReal(),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -1023,8 +1024,50 @@ public class FieldEcksteinHechlerPropagatorTest {
         num.propagate(initialOsculating.getDate().shiftedBy(Constants.JULIAN_DAY));
 
         Assertions.assertEquals(3190.029, oscMax.getResult()  - oscMin.getResult(),  1.0e-3);
-        Assertions.assertEquals(  49.638, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
+        Assertions.assertEquals(  49.614, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
 
+    }
+
+    @Test
+    void testShortPeriodsExactToFirstOrderInEccentricity() {
+        doTestShortPeriodsExactToFirstOrderInEccentricity(Binary64Field.getInstance());
+    }
+
+    private <T extends CalculusFieldElement<T>> void doTestShortPeriodsExactToFirstOrderInEccentricity(Field<T> field) {
+        // with J2 scaled down by 100, the J2² terms are out of reach: the residual against
+        // the J2 equations of motion is then O(J2 e²), and doubling e multiplies it by 4
+        final T zero = field.getZero();
+        final double j2 = 1.08263e-5;
+        final Frame  frame = FramesFactory.getEME2000();
+        final double[] residual = new double[3];
+        for (int k = 0; k < residual.length; ++k) {
+            final FieldKeplerianOrbit<T> osculating =
+                    new FieldKeplerianOrbit<>(zero.newInstance(7.2e6), zero.newInstance(0.002 * (1 << k)),
+                                              zero.newInstance(FastMath.toRadians(50.0)),
+                                              zero.newInstance(FastMath.toRadians(40.0)),
+                                              zero.newInstance(FastMath.toRadians(30.0)),
+                                              zero.newInstance(FastMath.toRadians(50.0)),
+                                              PositionAngleType.MEAN, frame, new FieldAbsoluteDate<>(field),
+                                              zero.newInstance(mu));
+            final FieldEcksteinHechlerPropagator<T> eh =
+                    new FieldEcksteinHechlerPropagator<>(osculating, ae, zero.newInstance(mu), -j2, 0.0, 0.0, 0.0, 0.0);
+            final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.0e-6).
+                                   getTolerances(osculating, OrbitType.CARTESIAN);
+            final FieldNumericalPropagator<T> num =
+                    new FieldNumericalPropagator<>(field,
+                                                   new DormandPrince853FieldIntegrator<>(field, 1.0e-3, 300, tol[0], tol[1]));
+            num.setOrbitType(OrbitType.CARTESIAN);
+            num.addForceModel(new J2OnlyPerturbation(mu, ae, j2, frame));
+            num.setInitialState(new FieldSpacecraftState<>(osculating));
+            final int index = k;
+            num.getMultiplexer().add(zero.newInstance(60.0), state ->
+                residual[index] = FastMath.max(residual[index],
+                                               FieldVector3D.distance(state.getPosition(),
+                                                                      eh.propagate(state.getDate()).getPosition()).getReal()));
+            num.propagate(osculating.getDate().shiftedBy(osculating.getKeplerianPeriod().multiply(3)));
+        }
+        Assertions.assertEquals(4.0, residual[1] / residual[0], 0.2);
+        Assertions.assertEquals(4.0, residual[2] / residual[1], 0.2);
     }
 
     private <T extends CalculusFieldElement<T>> T tangLEmLv(T Lv, T ex, T ey) {
