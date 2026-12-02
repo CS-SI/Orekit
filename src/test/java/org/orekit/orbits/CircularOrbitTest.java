@@ -17,6 +17,7 @@
 package org.orekit.orbits;
 
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.hamcrest.MatcherAssert;
 import org.hipparchus.analysis.UnivariateFunction;
@@ -33,7 +34,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.orekit.Utils;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
@@ -1229,6 +1232,42 @@ class CircularOrbitTest {
                 Assertions.assertEquals(expectedAlpha, circularOrbit.getAlphaE());
             }
         }
+    }
+
+    /** Elliptical orbits with reference apsides radii (m), computed once with 50-digit arithmetic
+     *  from the eccentricity vector and angular momentum of the position/velocity.
+     * @return arguments: a, ex, ey, i, raan, alpha, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.0, 0.0, 0.122138, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         24464560.0, 24464560.0),
+            Arguments.of(7200000.0, 0.001, -0.002, 1.0, 0.3, 2.0, PositionAngleType.TRUE,
+                         7183900.310562014, 7216099.689437999),
+            Arguments.of(42166712.0, 0.5, 0.6, 0.2, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         9233457.126795074, 75099966.87320492));
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsis(final double a, final double ex, final double ey,
+                       final double i, final double raan, final double alpha,
+                       final PositionAngleType type,
+                       final double periapsis, final double apoapsis) {
+        final Orbit orbit = new CircularOrbit(a, ex, ey, i, raan, alpha, type,
+                                                  FramesFactory.getEME2000(), date, mu);
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsis(final double a, final double ex, final double ey,
+                      final double i, final double raan, final double alpha,
+                      final PositionAngleType type,
+                      final double periapsis, final double apoapsis) {
+        final Orbit orbit = new CircularOrbit(a, ex, ey, i, raan, alpha, type,
+                                                  FramesFactory.getEME2000(), date, mu);
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius(), 1.0e-11 * apoapsis);
     }
 
     @BeforeEach

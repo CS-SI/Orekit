@@ -270,6 +270,16 @@ class OrbitTest {
         }
 
         @Override
+        public double getPeriapsisRadius() {
+            return 0;
+        }
+
+        @Override
+        public double getApoapsisRadius() {
+            return 0;
+        }
+
+        @Override
         protected Vector3D initPosition() {
             return new Vector3D(a, 0., 0.);
         }

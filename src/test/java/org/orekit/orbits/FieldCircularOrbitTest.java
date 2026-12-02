@@ -41,6 +41,9 @@ import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.orekit.Utils;
@@ -1618,4 +1621,38 @@ class FieldCircularOrbitTest {
 
     }
 
+    /** Elliptical orbits with reference apsides radii (m).
+     * @return arguments: a, ex, ey, i, raan, alpha, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.0, 0.0, 0.122138, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         24464560.0, 24464560.0),
+            Arguments.of(7200000.0, 0.001, -0.002, 1.0, 0.3, 2.0, PositionAngleType.TRUE,
+                         7183900.310562014, 7216099.689437999),
+            Arguments.of(42166712.0, 0.5, 0.6, 0.2, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         9233457.126795074, 75099966.87320492));
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsis(final double a, final double p1, final double p2,
+                       final double p3, final double p4, final double p5,
+                       final PositionAngleType type,
+                       final double periapsis, final double apoapsis) {
+        final FieldCircularOrbit<Binary64> orbit = new FieldCircularOrbit<>(Binary64Field.getInstance(),
+                new CircularOrbit(a, p1, p2, p3, p4, p5, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu));
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsis(final double a, final double p1, final double p2,
+                      final double p3, final double p4, final double p5,
+                      final PositionAngleType type,
+                      final double periapsis, final double apoapsis) {
+        final FieldCircularOrbit<Binary64> orbit = new FieldCircularOrbit<>(Binary64Field.getInstance(),
+                new CircularOrbit(a, p1, p2, p3, p4, p5, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu));
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius().getReal(), 1.0e-11 * apoapsis);
+    }
 }

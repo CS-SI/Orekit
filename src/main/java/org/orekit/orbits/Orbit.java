@@ -24,6 +24,7 @@ import org.hipparchus.linear.RealMatrix;
 import org.hipparchus.linear.RealVector;
 import org.hipparchus.util.FastMath;
 import org.hipparchus.util.MathArrays;
+import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
@@ -420,6 +421,30 @@ public abstract class Orbit
      * @since 9.0
      */
     public abstract double getIDot();
+
+    /**
+     * Get the periapsis radius.
+     * <p>The periapsis is always defined and positive, even for hyperbolic orbits.</p>
+     * @return periapsis radius (m)
+     * @since 14.0
+     */
+    public double getPeriapsisRadius() {
+        return getA() * (1 - getE());
+    }
+
+    /**
+     * Get the apoapsis radius.
+     * <p>The apoapsis is only defined for elliptic orbits.</p>
+     * <p>Hyperbolic orbits do not have an apoapsis and the method throws an exception.</p>
+     * @return apoapsis radius (m)
+     * @since 14.0
+     */
+    public double getApoapsisRadius() {
+        if (isElliptical()) {
+            return getA() * (1 + getE());
+        }
+        throw new OrekitException(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS);
+    }
 
     /** Check if orbit includes non-Keplerian rates.
      * @return true if orbit includes non-Keplerian derivatives

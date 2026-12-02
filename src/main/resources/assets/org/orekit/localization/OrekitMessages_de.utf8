@@ -328,6 +328,9 @@ ORBIT_ANOMALY_OUT_OF_HYPERBOLIC_RANGE=echte Anomalie {0} ausserhalb des hyperbol
 # hyperbolic orbits cannot be handled as {0} instances
 HYPERBOLIC_ORBIT_NOT_HANDLED_AS=hyperbolische Orbits können nicht als {0} Instanzen behandelt werden
 
+# hyperbolic orbits do not have an apoapsis
+HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS=hyperbolische Orbits haben keinen Apoapsis
+
 # invalid preamble field in CCSDS date: {0}
 CCSDS_DATE_INVALID_PREAMBLE_FIELD=ungültiges Präambel Feld in CCSDS Datum: {0}
 

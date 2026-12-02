@@ -328,6 +328,9 @@ ORBIT_ANOMALY_OUT_OF_HYPERBOLIC_RANGE=sand anomali {0} udenfor det hyperbolske o
 # hyperbolic orbits cannot be handled as {0} instances
 HYPERBOLIC_ORBIT_NOT_HANDLED_AS=hyperbolske baner kan ikke håndteres som {0} enheder
 
+# hyperbolic orbits do not have an apoapsis
+HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS=hyperbolske baner har ikke noget apoapsis
+
 # invalid preamble field in CCSDS date: {0}
 CCSDS_DATE_INVALID_PREAMBLE_FIELD=ugyldigt præambelfelt i CCSDS dato: {0}
 

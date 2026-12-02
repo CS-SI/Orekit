@@ -41,6 +41,11 @@ import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.orekit.errors.OrekitMessages;
+import org.orekit.errors.OrekitException;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.orekit.Utils;
@@ -939,5 +944,74 @@ public class FieldCartesianOrbitTest {
                 fieldOrbit.getPVCoordinates().getAcceleration().toVector3D());
     }
 
-}
+    /** Elliptical orbits with reference apsides radii (m).
+     * <ul><li>Molniya-type orbit</li>
+     * <li>Quasi-circular orbit</li>
+     * <li>Close to parabolic orbit</li></ul>
+     * @return arguments: a, e, i, pa, raan, anomaly, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.7311, 0.122138, 3.10686, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         6578520.184, 42350599.816),
+            Arguments.of(7200000.0, 0.001, 1.0, 0.5, 0.3, 2.0, PositionAngleType.TRUE,
+                         7192800.0, 7207200.0),
+            Arguments.of(42166712.0, 0.9, 0.2, 1.0, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         4216671.2, 80116752.8));
+    }
 
+    /** Hyperbolic orbits with reference periapsis radius (m).
+     * @return arguments: a, e, i, pa, raan, anomaly, anomaly type, periapsis radius
+     */
+    private static Stream<Arguments> hyperbolicApsides() {
+        return Stream.of(
+            Arguments.of(-42166712.0, 1.9, 0.5, 0.01, -0.02, 5.300, PositionAngleType.MEAN, 37950040.8),
+            Arguments.of(-7000000.0, 1.0001, 0.3, 0.2, 0.1, 0.5, PositionAngleType.TRUE, 700.0));
+    }
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsisElliptical(final double a, final double e, final double i,
+                                 final double pa, final double raan, final double anomaly,
+                                 final PositionAngleType type,
+                                 final double periapsis, final double apoapsis) {
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsisElliptical(final double a, final double e, final double i,
+                                final double pa, final double raan, final double anomaly,
+                                final PositionAngleType type,
+                                final double periapsis, final double apoapsis) {
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius().getReal(), 1.0e-11 * apoapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hyperbolicApsides")
+    void testPeriapsisHyperbolic(final double a, final double e, final double i,
+                                 final double pa, final double raan, final double anomaly,
+                                 final PositionAngleType type, final double periapsis) {
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        Assertions.assertFalse(orbit.isElliptical());
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hyperbolicApsides")
+    void testApoapsisHyperbolic(final double a, final double e, final double i,
+                                final double pa, final double raan, final double anomaly,
+                                final PositionAngleType type, final double periapsis) {
+        // hyperbolic orbits have no apoapsis
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        final OrekitException exception =
+                Assertions.assertThrows(OrekitException.class, orbit::getApoapsisRadius);
+        Assertions.assertEquals(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS,
+                                exception.getSpecifier());
+    }
+}
