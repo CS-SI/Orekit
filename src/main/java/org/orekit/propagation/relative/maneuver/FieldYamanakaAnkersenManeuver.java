@@ -36,7 +36,7 @@ public class FieldYamanakaAnkersenManeuver<T extends CalculusFieldElement<T>>
                 extends FieldAbstractRelativeManeuver<T, FieldYamanakaAnkersenProvider<T>> {
 
     /**
-     * Creates a new YamanakaAnkersenManeuver object from a trigger event, a ΔV vector, and an associated frame.
+     * Creates a new YamanakaAnkersenManeuver object from a trigger event, a ΔV vector, and the chaser's provider.
      *
      * @param trigger                   Trigger event that triggers the maneuver of the chaser spacecraft.
      * @param deltaV                    ΔV vector in the target's LVLH CCSDS LOF.

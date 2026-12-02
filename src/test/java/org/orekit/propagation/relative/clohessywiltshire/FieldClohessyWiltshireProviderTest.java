@@ -29,10 +29,8 @@ import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
@@ -152,6 +150,52 @@ class FieldClohessyWiltshireProviderTest {
         TestUtils.validateFieldVector3D(pvt2.getVelocity(),provider.getInitialChaserPVTLof().getVelocity(),0);
     }
 
+    /** A chaser state in an input frame is converted at its own date, the target being propagated to it. */
+    @Test
+    void testInputFrameConversionAtChaserDate() {
+        final Binary64Field field = Binary64Field.getInstance();
+        final FieldKeplerianOrbit<Binary64> targetOrbit = new FieldKeplerianOrbit<>(field,
+            new KeplerianOrbit(7000e3, 0, 0, 0, 0, 0, PositionAngleType.TRUE, FramesFactory.getGCRF(),
+                               AbsoluteDate.J2000_EPOCH, Constants.EIGEN5C_EARTH_MU));
+        // Chaser exactly on the target, 500 s after the target orbit epoch, given in EME2000
+        final FieldAbsoluteDate<Binary64> chaserDate = targetOrbit.getDate().shiftedBy(500);
+        final Frame eme2000 = FramesFactory.getEME2000();
+        final TimeStampedFieldPVCoordinates<Binary64> chaser =
+            new FieldKeplerianPropagator<>(targetOrbit).propagate(chaserDate).getPVCoordinates(eme2000);
+
+        final TimeStampedFieldPVCoordinates<Binary64> pvtLof =
+            new FieldClohessyWiltshireProvider<>(targetOrbit, chaser, eme2000).getInitialChaserPVTLof();
+        Assertions.assertEquals(0, pvtLof.getDate().durationFrom(chaserDate).getReal(), 0);
+        TestUtils.validateFieldVector3D(Vector3D.ZERO, pvtLof.getPosition(), 1e-8);
+        TestUtils.validateFieldVector3D(Vector3D.ZERO, pvtLof.getVelocity(), 1e-11);
+    }
+
+    /** The mean motion must follow the target orbit set after construction. */
+    @Test
+    void testSetTargetOrbit() {
+        final Binary64Field field = Binary64Field.getInstance();
+        final AbsoluteDate date = AbsoluteDate.J2000_EPOCH;
+        final FieldKeplerianOrbit<Binary64> lowOrbit = new FieldKeplerianOrbit<>(field,
+            new KeplerianOrbit(7000e3, 0, 0, 0, 0, 0, PositionAngleType.TRUE, FramesFactory.getEME2000(), date,
+                               Constants.EIGEN5C_EARTH_MU));
+        final FieldKeplerianOrbit<Binary64> highOrbit = new FieldKeplerianOrbit<>(field,
+            new KeplerianOrbit(8000e3, 0, 0, 0, 0, 0, PositionAngleType.TRUE, FramesFactory.getEME2000(), date,
+                               Constants.EIGEN5C_EARTH_MU));
+        final TimeStampedFieldPVCoordinates<Binary64> chaser = new TimeStampedFieldPVCoordinates<>(field,
+            new TimeStampedPVCoordinates(date, new Vector3D(100, 0, 0), new Vector3D(0, 1, 0)));
+
+        final FieldClohessyWiltshireProvider<Binary64> provider = new FieldClohessyWiltshireProvider<>(lowOrbit, chaser);
+        provider.setTargetOrbit(highOrbit);
+        final FieldClohessyWiltshireProvider<Binary64> expected = new FieldClohessyWiltshireProvider<>(highOrbit, chaser);
+
+        final FieldSpacecraftState<Binary64> state =
+            new FieldKeplerianPropagator<>(highOrbit).propagate(highOrbit.getDate().shiftedBy(1000));
+        TestUtils.validateFieldVector3D(expected.extractChaserPVT(state).getPosition().toVector3D(),
+                                        provider.extractChaserPVT(state).getPosition(), 0);
+        TestUtils.validateFieldVector3D(expected.extractChaserPVT(state).getVelocity().toVector3D(),
+                                        provider.extractChaserPVT(state).getVelocity(), 0);
+    }
+
     @Test
     void extractChaserPVTTest(){
         Field<Binary64> field = Binary64Field.getInstance();
@@ -197,12 +241,12 @@ class FieldClohessyWiltshireProviderTest {
                 new FieldVector3D<>(chaserFinalCWField[0], chaserFinalCWField[1], chaserFinalCWField[2]),
                 new FieldVector3D<>(chaserFinalCWField[3], chaserFinalCWField[4], chaserFinalCWField[5])));
 
-        final LocalOrbitalFrame targetLofCW = new LocalOrbitalFrame(targetOrbitField.getFrame(), LOFType.QSW,
-                                                                    new KeplerianExtendedPositionProvider(targetOrbit),
-                                                              "QSW LOF target");
+        // Transform chaser coordinates propagated in LOF to inertial frame (the target orbit's), with the propagated
+        // target state.
         final FieldPVCoordinates<Binary64> inertialPVCW =
-                        targetLofCW.getTransformTo(eme2000,
-                                                   finalTargetStateField.getDate()).transformPVCoordinates(chaserPVTLof);
+                        LOFType.QSW.transformToInertial(finalTargetStateField.getDate(),
+                                                        finalTargetStateField.getPVCoordinates())
+                                   .transformPVCoordinates(chaserPVTLof);
 
         final TimeStampedFieldPVCoordinates<Binary64> chaserInertialWithExtract =
                         cwProviderField.extractChaserPVT(finalTargetStateField,eme2000);

@@ -6,17 +6,15 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.propagation.events.DateDetector;
 import org.orekit.propagation.events.EventDetector;
-import org.orekit.propagation.relative.TwoImpulseTransfer;
 import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireProvider;
 import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireRendezVous;
 import org.orekit.time.AbsoluteDate;
@@ -39,8 +37,6 @@ class ClohessyWiltshireManeuverTest {
      */
     @Test
     void rdvManeuverTest() {
-        Utils.setDataRoot("regular-data");
-
         final double n = 0.00115697; // Mean motion of target's orbit
         final double rTarget = FastMath.pow(Constants.EIGEN5C_EARTH_MU / (n * n), 1. / 3.); // Target orbit's radius
         final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
@@ -51,41 +47,32 @@ class ClohessyWiltshireManeuverTest {
                                                               FramesFactory.getGCRF(), epoch,
                                                               Constants.EIGEN5C_EARTH_MU);
 
-        // Target's QSW LOF
-        final LocalOrbitalFrame targetLof =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "QSW LOF target");
-
-        // Start and end conditions of the transfer, expressed in the target's LOF (data from Curtis book, example 7.2)
+        // Start and end conditions of the transfer, expressed in the target's QSW LOF (data from Curtis book, example 7.2)
         TimeStampedPVCoordinates pvtChaserInitial =
                         new TimeStampedPVCoordinates(epoch, new Vector3D(20.0e3, 20.0e3, 20.0e3),
                                                      new Vector3D(-0.02e3, 0.02e3, -0.005e3));
         TimeStampedPVCoordinates pvtChaserFinal = new TimeStampedPVCoordinates(rdvDate, Vector3D.ZERO, Vector3D.ZERO);
 
         final TimeStampedPVCoordinates pvtChaserInitialInert =
-                        targetLof.getTransformTo(FramesFactory.getEME2000(), epoch)
-                                 .transformPVCoordinates(pvtChaserInitial);
-        final ClohessyWiltshireProvider cwProvider =
-                        new ClohessyWiltshireProvider(targetOrbit, pvtChaserInitialInert, FramesFactory.getEME2000());
+            LOFType.QSW.transformToInertial(epoch, targetOrbit.getPVCoordinates(epoch, targetOrbit.getFrame()))
+                .transformPVCoordinates(pvtChaserInitial);
+        final ClohessyWiltshireProvider cwProvider = new ClohessyWiltshireProvider(targetOrbit, pvtChaserInitialInert, targetOrbit.getFrame());
 
         final AbsoluteDate firstImpulseDate = new AbsoluteDate(2000, 1, 1, 11, 58, 55.816, TimeScalesFactory.getUTC());
         final AbsoluteDate secondImpulseDate = new AbsoluteDate(2000, 1, 1, 19, 58, 55.816, TimeScalesFactory.getUTC());
 
-        final TwoImpulseTransfer cwRDV =
-                        ClohessyWiltshireRendezVous.computeRendezVous(pvtChaserInitial, pvtChaserFinal, targetLof,
-                                                                      targetOrbit);
+        final LambertBoundaryVelocities cwRDV =
+            ClohessyWiltshireRendezVous.computeRendezVous(pvtChaserInitial, pvtChaserFinal, LOFType.QSW, targetOrbit);
 
         final EventDetector firstImpulseTrigger = new DateDetector(firstImpulseDate);
         final EventDetector secondImpulseTrigger = new DateDetector(secondImpulseDate);
 
-        final Vector3D deltaV1 = cwRDV.getDeltaV1();
-        final Vector3D deltaV2 = cwRDV.getDeltaV2();
+        final Vector3D deltaV1 = cwRDV.getInitialVelocity().subtract(pvtChaserInitial.getVelocity());
+        final Vector3D deltaV2 = pvtChaserFinal.getVelocity().subtract(cwRDV.getTerminalVelocity());
 
-        final ClohessyWiltshireManeuver maneuver1 =
-                        new ClohessyWiltshireManeuver(firstImpulseTrigger, deltaV1, cwProvider);
+        final ClohessyWiltshireManeuver maneuver1 = new ClohessyWiltshireManeuver(firstImpulseTrigger, deltaV1, cwProvider);
+        final ClohessyWiltshireManeuver maneuver2 = new ClohessyWiltshireManeuver(secondImpulseTrigger, deltaV2, cwProvider);
 
-        final ClohessyWiltshireManeuver maneuver2 =
-                        new ClohessyWiltshireManeuver(secondImpulseTrigger, deltaV2, cwProvider);
         final KeplerianPropagator propagator = new KeplerianPropagator(targetOrbit);
         propagator.addAdditionalDataProvider(cwProvider);
 

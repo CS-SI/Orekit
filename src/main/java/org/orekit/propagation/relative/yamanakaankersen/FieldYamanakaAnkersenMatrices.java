@@ -28,8 +28,9 @@ import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
 /**
- * This class stores the 2 matrices (in plane: xz, out of plane: y, in local LVLH CCSDS frame) of the Yamanaka Ankersen
- * equations. Matrices in LVLH CCSDS Frame.
+ * This class stores the 2 state transition matrices (in plane: x-z, out of plane: y) of the Yamanaka-Ankersen
+ * equations. They apply to the transformed (~) coordinates of the reference paper; {@link #transform} converts from and
+ * to the target's LVLH_CCSDS local orbital frame.
  *
  * @param <T> Any scalar field.
  * @author Romain Cuvillon
@@ -38,12 +39,12 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
 public class FieldYamanakaAnkersenMatrices<T extends CalculusFieldElement<T>> {
 
     /**
-     * Time since epoch used in computing the matrices in seconds.
+     * Time since the initial state used in computing the matrices, in seconds.
      */
     private final T timeSinceEpoch;
 
     /**
-     * True anomaly of the target spacecraft.
+     * True anomaly of the target after {@code timeSinceEpoch}.
      */
 
     private final T targetTheta;
@@ -63,7 +64,7 @@ public class FieldYamanakaAnkersenMatrices<T extends CalculusFieldElement<T>> {
     /**
      * Constructor for the state transition matrices given by the Yamanaka-Ankersen equations.
      *
-     * @param timeSinceEpoch duration in seconds since epoch
+     * @param timeSinceEpoch duration since the initial state, in seconds
      * @param targetTheta    current true anomaly of the target
      * @param inPlaneMatrix  in-plane transition matrix
      * @param outPlaneMatrix out-plane transition matrix
@@ -105,16 +106,16 @@ public class FieldYamanakaAnkersenMatrices<T extends CalculusFieldElement<T>> {
 
     /**
      * Transforms the input initial PVT expressed in the target's LVLH CCSDS LOF to the PVT at the time and true anomaly
-     * associated encoded in the Yamanaka-Ankersen matrices contained in the object. First transform LOF PV coordinates
-     * to ~ coordinates system as presented in the Yamanaka Ankersen paper. Compute actualized coordinates in the ~
-     * system Retransform from transformed frame to LOF to get desired PVCoordinates in LOF.
+     * encoded in the Yamanaka-Ankersen matrices contained in the object: the PV is converted to the ~ coordinates of the
+     * reference paper, propagated with the matrices, then converted back to the LOF. The target orbit parameters must
+     * be the ones used to compute the matrices.
      *
      * @param pvt                input initial PVT expressed in the target's LVLH CCSDS LOF
      * @param initialTrueAnomaly true anomaly of the target Spacecraft at initial time
      * @param trueAnomaly        true anomaly of the target Spacecraft at final time
      * @param eccentricity       eccentricity of the target Orbit
      * @param sma                semi-major axis of the target Orbit
-     * @param mu                 mu of the target orbit
+     * @param mu                 gravitational parameter of the target's central body
      * @return PVT at the time encoded in the Yamanaka-Ankersen matrices, expressed in the target's LVLH CCSDS LOF
      */
     public TimeStampedFieldPVCoordinates<T> transform(final TimeStampedFieldPVCoordinates<T> pvt,
@@ -128,16 +129,16 @@ public class FieldYamanakaAnkersenMatrices<T extends CalculusFieldElement<T>> {
 
     /**
      * Transforms the input initial PVT expressed in the target's LVLH CCSDS LOF to the PVT at the time and true anomaly
-     * associated encoded in the Yamanaka-Ankersen matrices contained in the object. First transform LOF PV coordinates
-     * to ~ coordinates system as presented in the Yamanaka Ankersen paper. Compute actualized coordinates in the ~
-     * system Retransform from transformed frame to LOF to get desired PVCoordinates in LOF.
+     * encoded in the Yamanaka-Ankersen matrices contained in the object: the PV is converted to the ~ coordinates of the
+     * reference paper, propagated with the matrices, then converted back to the LOF. The target orbit parameters must
+     * be the ones used to compute the matrices.
      *
      * @param pv                 input initial PV expressed in the target's LVLH CCSDS LOF
      * @param initialTrueAnomaly true anomaly of the target Spacecraft at initial time
      * @param trueAnomaly        true anomaly of the target Spacecraft at final time
      * @param eccentricity       eccentricity of the target Orbit
      * @param sma                semi-major axis of the target Orbit
-     * @param mu                 mu of the target orbit
+     * @param mu                 gravitational parameter of the target's central body
      * @return PVT at the time encoded in the Yamanaka-Ankersen matrices, expressed in the target's LVLH CCSDS LOF
      */
     public FieldPVCoordinates<T> transform(final FieldPVCoordinates<T> pv, final T initialTrueAnomaly,

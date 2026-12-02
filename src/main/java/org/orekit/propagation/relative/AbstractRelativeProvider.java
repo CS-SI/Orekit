@@ -20,6 +20,8 @@ import org.orekit.frames.Frame;
 import org.orekit.frames.LOF;
 import org.orekit.frames.Transform;
 import org.orekit.orbits.Orbit;
+import org.orekit.time.AbsoluteDate;
+import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 /**
@@ -54,7 +56,7 @@ public abstract class AbstractRelativeProvider implements RelativeProvider {
      * Builds a new RelativeProvider object from the target orbit and an initial PVT of the chaser.
      *
      * @param targetOrbit             Target orbit
-     * @param initialChaserPVTLof     Chaser PVT in the target's  local orbital frame
+     * @param initialChaserPVTLof     Chaser PVT in the target's local orbital frame {@code lof}
      * @param additionalEquationsName Additional equations name
      * @param lof                     Local Orbital Frame
      */
@@ -69,22 +71,14 @@ public abstract class AbstractRelativeProvider implements RelativeProvider {
     }
 
     /**
-     * Builds a new RelativeProvider object from the target orbit and additionalEquationsName.
-     *
-     * @param targetOrbit             Target orbit
-     * @param additionalEquationsName Additional equations name
-     * @param lof                     Local Orbital Frame
-     */
-    public AbstractRelativeProvider(final Orbit targetOrbit, final String additionalEquationsName, final LOF lof) {
-        // Copy input parameters
-        this.targetOrbit             = targetOrbit;
-        this.additionalEquationsName = additionalEquationsName;
-        this.lof                     = lof;
-    }
-
-    /**
      * Builds a new RelativeProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to the target's LOF is performed at the date of {@code initialChaserPVT}, the target being
+     * shifted to that date from {@code targetOrbit} with a Keplerian model ({@link Orbit#getPVCoordinates(org.orekit.time.AbsoluteDate, Frame)}). The input frame is
+     * expected to be inertial; for a PVT already expressed in a local orbital frame of the target, use
+     * {@link org.orekit.frames.LOF#transformFromLOFInToLOFOut} and the constructor taking a PVT in the LOF.
+     * </p>
      *
      * @param targetOrbit             Target orbit
      * @param initialChaserPVT        Chaser PVT in the input Frame
@@ -102,19 +96,19 @@ public abstract class AbstractRelativeProvider implements RelativeProvider {
         this.additionalEquationsName = additionalEquationsName;
         this.lof                     = lof;
 
-        // Transform PV from input frame to inertial frame of target Orbit.
-        final Transform inputFrameToInertial = inputPVTFrame.getTransformTo(targetOrbit.getFrame(),
-                                                                            targetOrbit.getDate());
+        // Transform PV from input frame to inertial frame of target Orbit, at the chaser date.
+        final AbsoluteDate chaserDate = initialChaserPVT.getDate();
+        final Transform inputFrameToInertial = inputPVTFrame.getTransformTo(targetOrbit.getFrame(), chaserDate);
         final TimeStampedPVCoordinates pvInertial = inputFrameToInertial.transformPVCoordinates(initialChaserPVT);
 
-        // Transform and set PV from inertial to target's LOF.
-        setInitialChaserPVTLof(getLof().transformFromInertial(targetOrbit.getDate(), targetOrbit.getPVCoordinates())
-                                       .transformPVCoordinates(pvInertial));
+        // Transform and set PV from inertial to target's LOF, the target being shifted to the chaser date (Keplerian).
+        final PVCoordinates targetPV = targetOrbit.getPVCoordinates(chaserDate, targetOrbit.getFrame());
+        setInitialChaserPVTLof(getLOF().transformFromInertial(chaserDate, targetPV).transformPVCoordinates(pvInertial));
     }
 
     /** {@inheritDoc}. */
     @Override
-    public LOF getLof() {
+    public LOF getLOF() {
         return lof;
     }
 

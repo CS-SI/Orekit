@@ -33,7 +33,7 @@ public class FieldClohessyWiltshireManeuver<T extends CalculusFieldElement<T>>
                 extends FieldAbstractRelativeManeuver<T, FieldClohessyWiltshireProvider<T>> {
 
     /**
-     * Creates a new FieldClohessyWiltshireManeuver object from a trigger event, a ΔV vector, and an associated frame.
+     * Creates a new FieldClohessyWiltshireManeuver object from a trigger event, a ΔV vector, and the chaser's provider.
      *
      * @param trigger                   Trigger event that triggers the maneuver of the chaser spacecraft.
      * @param deltaV                    ΔV vector in the target's QSW LOF.

@@ -28,7 +28,7 @@
  *  implements AdditionalDataProvider to propagate the chaser state together with the target state as an AdditionalData.
  *  </li>
  *  <li>{@link org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenRendezVous YamanakaAnkersenRendezVous}
- *  computes a TwoImpulseTransfer to realize a rendezvous with the target in a chosen duration.
+ *  computes the boundary velocities of a two-impulse rendezvous with the target in a chosen duration.
  *  </li>
  * </ul>
  * <p>

@@ -24,15 +24,17 @@ import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.events.handlers.FieldEventHandler;
 import org.orekit.propagation.relative.FieldRelativeProvider;
 import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.utils.FieldArrayDictionary;
-import org.orekit.utils.FieldDataDictionary;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
-import java.util.Objects;
-
 /**
  * Abstract class for implementing an impulse maneuver for a chaser spacecraft.
+ * <p>
+ * The maneuver is applied when the trigger's own handler returns {@link Action#STOP}: the ΔV, expressed in the
+ * provider's local orbital frame, is added to the chaser velocity (subtracted in backward propagation), and the
+ * provider's initial chaser state is reset to this post-maneuver state. The provider must therefore be registered in
+ * the propagator, and its initial state must be reset before reusing it for another propagation.
+ * </p>
  *
  * @param <T> type of the field element
  * @param <P> type of the relative motion provider
@@ -45,7 +47,7 @@ public abstract class FieldAbstractRelativeManeuver<T extends CalculusFieldEleme
     /** Trigger event. */
     private final FieldEventDetector<T> trigger;
 
-    /** ΔV vector in the target's LOF. */
+    /** ΔV vector in the provider's local orbital frame. */
     private final FieldVector3D<T> deltaV;
 
     /** True if the propagation is forward in time. */
@@ -154,30 +156,11 @@ public abstract class FieldAbstractRelativeManeuver<T extends CalculusFieldEleme
                                             new FieldVector3D<>(chaserPV[0], chaserPV[1], chaserPV[2]),
                                             new FieldVector3D<>(chaserPV[3], chaserPV[4], chaserPV[5]))));
 
-            // Pack everything in a new state
-            FieldSpacecraftState<T> newState =
-                            new FieldSpacecraftState<>(oldState.getOrbit(), oldState.getAttitude()).withMass(
-                                            oldState.getMass());
-
             // Reset the TrueAnomaly of the spacecraft to the current true anomaly if YA is used / do nothing if CW.
             maneuver.resetTrueAnomalyAtManeuver(oldState.getOrbit());
 
-            // Add additional equations
-            for (final FieldDataDictionary<T>.Entry entry : oldState.getAdditionalDataValues().getData()) {
-                if (!Objects.equals(entry.getKey(), maneuver.getRelativeProvider().getName())) {
-                    newState = newState.addAdditionalData(entry.getKey(), entry.getValue());
-                } else {
-                    // Use modified chaser PV if the additional state is the currently used provider
-                    newState = newState.addAdditionalData(maneuver.getRelativeProvider().getName(), chaserPV);
-                }
-            }
-
-            // Add additional equations' derivatives
-            for (final FieldArrayDictionary<T>.Entry entry : oldState.getAdditionalStatesDerivatives().getData()) {
-                newState = newState.addAdditionalStateDerivative(entry.getKey(), entry.getValue());
-            }
-
-            return newState;
+            // Use modified chaser PV in the new state
+            return oldState.addAdditionalData(maneuver.getRelativeProvider().getName(), chaserPV);
         }
     }
 }

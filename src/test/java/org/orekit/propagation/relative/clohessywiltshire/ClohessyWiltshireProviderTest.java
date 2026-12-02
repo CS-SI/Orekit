@@ -18,6 +18,7 @@
 package org.orekit.propagation.relative.clohessywiltshire;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.TestUtils;
@@ -25,8 +26,6 @@ import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
@@ -95,11 +94,10 @@ class ClohessyWiltshireProviderTest {
         final double[] localPosCW    = {chaserFinalCW[0], chaserFinalCW[1], chaserFinalCW[2]};
         final double[] localVelCW    = {chaserFinalCW[3], chaserFinalCW[4], chaserFinalCW[5]};
 
-        // Transform chaser coordinates propagated in LOF to inertial frame.
-        final LocalOrbitalFrame targetLofCW  =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "QSW LOF target");
-        final PVCoordinates     inertialPVCW = targetLofCW.getTransformTo(eme2000, date.shiftedBy(100.0))
+        // Transform chaser coordinates propagated in LOF to inertial frame (the target orbit's), with the propagated
+        // target state.
+        final PVCoordinates     inertialPVCW = LOFType.QSW.transformToInertial(finalTargetState.getDate(),
+                                                                               finalTargetState.getPVCoordinates())
                                                           .transformPVCoordinates(new PVCoordinates(new Vector3D(
                                                                           localPosCW), new Vector3D(localVelCW)));
 
@@ -183,5 +181,46 @@ class ClohessyWiltshireProviderTest {
         TestUtils.validateVector3D(pvt2.getVelocity(),
                                    provider2.getInitialChaserPVTLof().getVelocity(),
                                    0);
+    }
+
+    /** A chaser state in an input frame is converted at its own date, the target being propagated to it. */
+    @Test
+    void testInputFrameConversionAtChaserDate() {
+        final AbsoluteDate date = AbsoluteDate.J2000_EPOCH;
+        final KeplerianOrbit targetOrbit = new KeplerianOrbit(7000e3, 0, 0, 0, 0, 0, PositionAngleType.TRUE,
+                                                              FramesFactory.getGCRF(), date, Constants.EIGEN5C_EARTH_MU);
+        // Chaser exactly on the target, 500 s after the target orbit epoch, given in EME2000
+        final AbsoluteDate chaserDate = date.shiftedBy(500);
+        final Frame eme2000 = FramesFactory.getEME2000();
+        final TimeStampedPVCoordinates chaser = new KeplerianPropagator(targetOrbit).propagate(chaserDate)
+                                                                                     .getPVCoordinates(eme2000);
+
+        final TimeStampedPVCoordinates pvtLof =
+                        new ClohessyWiltshireProvider(targetOrbit, chaser, eme2000).getInitialChaserPVTLof();
+        Assertions.assertEquals(0, pvtLof.getDate().durationFrom(chaserDate), 0);
+        TestUtils.validateVector3D(Vector3D.ZERO, pvtLof.getPosition(), 1e-8);
+        TestUtils.validateVector3D(Vector3D.ZERO, pvtLof.getVelocity(), 1e-11);
+    }
+
+    /** The mean motion must follow the target orbit set after construction. */
+    @Test
+    void testSetTargetOrbit() {
+        final AbsoluteDate date = AbsoluteDate.J2000_EPOCH;
+        final KeplerianOrbit lowOrbit = new KeplerianOrbit(7000e3, 0, 0, 0, 0, 0, PositionAngleType.TRUE,
+                                                           FramesFactory.getEME2000(), date, Constants.EIGEN5C_EARTH_MU);
+        final KeplerianOrbit highOrbit = new KeplerianOrbit(8000e3, 0, 0, 0, 0, 0, PositionAngleType.TRUE,
+                                                            FramesFactory.getEME2000(), date, Constants.EIGEN5C_EARTH_MU);
+        final TimeStampedPVCoordinates chaser =
+                        new TimeStampedPVCoordinates(date, new Vector3D(100, 0, 0), new Vector3D(0, 1, 0));
+
+        final ClohessyWiltshireProvider provider = new ClohessyWiltshireProvider(lowOrbit, chaser);
+        provider.setTargetOrbit(highOrbit);
+        final ClohessyWiltshireProvider expected = new ClohessyWiltshireProvider(highOrbit, chaser);
+
+        final SpacecraftState state = new KeplerianPropagator(highOrbit).propagate(date.shiftedBy(1000));
+        TestUtils.validateVector3D(expected.extractChaserPVT(state).getPosition(),
+                                   provider.extractChaserPVT(state).getPosition(), 0);
+        TestUtils.validateVector3D(expected.extractChaserPVT(state).getVelocity(),
+                                   provider.extractChaserPVT(state).getVelocity(), 0);
     }
 }

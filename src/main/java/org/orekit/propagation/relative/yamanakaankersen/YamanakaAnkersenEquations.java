@@ -23,9 +23,9 @@ import org.hipparchus.util.FastMath;
 
 /**
  * This class implements the state transition matrices of the Yamanaka-Ankersen equations of relative motion between two
- * spacecrafts. Matrices are state matrices in the derived LVLH CCSDS frame as described in the Reference paper.
- * Transformation from transformed frame to target LVLH CCSDS Local Orbital Frame is performed in the
- * YamanakaAnkersenProvider.
+ * spacecraft, for a target on a Keplerian elliptic orbit. The matrices apply to the transformed (~) coordinates of the
+ * reference paper, derived from the target's LVLH_CCSDS local orbital frame; the conversion from and to that frame is
+ * performed by {@link YamanakaAnkersenMatrices#transform}.
  *
  * <p>
  *     Source : Koji Yamanaka, Finn Ankersen, New State Transition Matrix for Relative Motion on
@@ -102,12 +102,12 @@ public class YamanakaAnkersenEquations {
      * Computes the state transition matrices provided by the Yamanaka-Ankersen equations at time t from an initial
      * state.
      *
-     * @param timeSinceEpoch     duration in seconds since epoch
+     * @param timeSinceEpoch     duration since the initial state, in seconds
      * @param targetA            semi-major axis of the target orbit
      * @param targetE            eccentricity of the target orbit
-     * @param targetInitialTheta true-anomaly of the target at epoch
-     * @param targetTheta        current true-anomaly of the target
-     * @param mu                 gravitational constant
+     * @param targetInitialTheta true anomaly of the target at the initial state
+     * @param targetTheta        true anomaly of the target after {@code timeSinceEpoch}
+     * @param mu                 gravitational parameter of the target's central body
      * @return state transition matrices at a given time t from an initial state
      */
     public static YamanakaAnkersenMatrices computeMatrices(final double timeSinceEpoch, final double targetA,

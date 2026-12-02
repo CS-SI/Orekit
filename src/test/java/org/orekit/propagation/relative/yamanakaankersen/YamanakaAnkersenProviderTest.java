@@ -25,8 +25,6 @@ import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
@@ -88,11 +86,10 @@ class YamanakaAnkersenProviderTest {
         final double[] chaserFinalYA = yaProvider.getAdditionalData(finalTargetState);
         final double[] localPosYA = {chaserFinalYA[0], chaserFinalYA[1], chaserFinalYA[2]};
         final double[] localVelYA = {chaserFinalYA[3], chaserFinalYA[4], chaserFinalYA[5]};
-        // Transform chaser coordinates propagated in LOF to inertial frame.
-        final LocalOrbitalFrame targetLofYA =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.LVLH_CCSDS,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "LVLH LOF target");
-        final PVCoordinates inertialPVYA = targetLofYA.getTransformTo(eme2000, finalTargetState.getDate())
+        // Transform chaser coordinates propagated in LOF to inertial frame (the target orbit's), with the propagated
+        // target state.
+        final PVCoordinates inertialPVYA = LOFType.LVLH_CCSDS.transformToInertial(finalTargetState.getDate(),
+                                                                                  finalTargetState.getPVCoordinates())
                                                       .transformPVCoordinates(
                                                                       new PVCoordinates(new Vector3D(localPosYA),
                                                                                         new Vector3D(localVelYA)));
@@ -147,18 +144,14 @@ class YamanakaAnkersenProviderTest {
         final double[] localPosYA = {chaserFinalYA[0], chaserFinalYA[1], chaserFinalYA[2]};
         final double[] localVelYA = {chaserFinalYA[3], chaserFinalYA[4], chaserFinalYA[5]};
 
-        final LocalOrbitalFrame targetLofCW =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "QSW LOF target");
-        final LocalOrbitalFrame targetLofYA = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.LVLH_CCSDS,
-                                                                    new KeplerianExtendedPositionProvider(targetOrbit),
-                                                                    "LVLH CCSDS LOF target");
-
-        final PVCoordinates inertialPVcw = targetLofCW.getTransformTo(eme2000, date.shiftedBy(5572.8))
+        // Transform both relative states to inertial frame (the target orbit's), with the propagated target state
+        final PVCoordinates inertialPVcw = LOFType.QSW.transformToInertial(propagated.getDate(),
+                                                                           propagated.getPVCoordinates())
                                                       .transformPVCoordinates(
                                                                       new PVCoordinates(new Vector3D(localPosCW),
                                                                                         new Vector3D(localVelCW)));
-        final PVCoordinates inertialPVya = targetLofYA.getTransformTo(eme2000, date.shiftedBy(5572.8))
+        final PVCoordinates inertialPVya = LOFType.LVLH_CCSDS.transformToInertial(propagated.getDate(),
+                                                                                  propagated.getPVCoordinates())
                                                       .transformPVCoordinates(
                                                                       new PVCoordinates(new Vector3D(localPosYA),
                                                                                         new Vector3D(localVelYA)));

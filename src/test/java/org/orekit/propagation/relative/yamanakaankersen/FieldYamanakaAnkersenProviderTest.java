@@ -29,9 +29,7 @@ import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
 import org.orekit.orbits.FieldKeplerianOrbit;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
@@ -198,12 +196,12 @@ class FieldYamanakaAnkersenProviderTest {
                                         new FieldVector3D<>(chaserFinalYAField[3], chaserFinalYAField[4],
                                                             chaserFinalYAField[5])));
 
-        final LocalOrbitalFrame targetLofCW =
-                        new LocalOrbitalFrame(targetOrbitField.getFrame(), LOFType.LVLH_CCSDS,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "LVLH CCSDS LOF target");
+        // Transform chaser coordinates propagated in LOF to inertial frame (the target orbit's), with the propagated
+        // target state.
         final FieldPVCoordinates<Binary64> inertialPVCW =
-                        targetLofCW.getTransformTo(eme2000, finalTargetStateField.getDate())
-                                   .transformPVCoordinates(chaserPVTLof);
+                        LOFType.LVLH_CCSDS.transformToInertial(finalTargetStateField.getDate(),
+                                                               finalTargetStateField.getPVCoordinates())
+                                          .transformPVCoordinates(chaserPVTLof);
 
         final TimeStampedFieldPVCoordinates<Binary64> chaserInertialWithExtract =
                         yaProviderField.extractChaserPVT(finalTargetStateField, eme2000);

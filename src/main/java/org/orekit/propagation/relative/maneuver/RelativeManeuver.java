@@ -33,7 +33,7 @@ public interface RelativeManeuver extends DetectorModifier {
 
     /** Getter for the ΔV vector of the maneuver.
      *
-     * @return The ΔV vector of the maneuver, expressed in the target spacecraft's LOF.
+     * @return The ΔV vector of the maneuver, expressed in the provider's local orbital frame.
      */
     Vector3D getDeltaV();
 
@@ -43,9 +43,12 @@ public interface RelativeManeuver extends DetectorModifier {
      */
     RelativeProvider getRelativeProvider();
 
-    /** Reset True Anomaly of the target orbit in the provider to the true anomaly of the last target state.
-     * <br>
-     * It keeps the same orbit but modifies the true anomaly. Useful only for Yamanaka-Ankersen model. Do nothing if CW.
+    /**
+     * Reset the true anomaly of the provider's target orbit to the one of the given target orbit, at the maneuver date.
+     * <p>
+     * Called when the maneuver is applied. The default implementation does nothing, for models not depending on the
+     * target's anomaly (e.g. Clohessy-Wiltshire).
+     * </p>
      *
      * @param orbit orbit of the target.
      */

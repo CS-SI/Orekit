@@ -36,10 +36,12 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * potential.</p>
  * <p>Note 2: the additional state returned is a PV of the chaser at the given time <em>expressed in the target's QSW
  * local orbital frame.</em></p>
+ * <p>Note 3: the target's mean motion is computed from the provider's target orbit (at construction and on each
+ * {@link #setTargetOrbit} call). Only the date of the target state is used during propagation.</p>
  * <p>The actual orbit of a chaser around the target will be different when considering a small eccentricity, or other
  * perturbations.
  * It is however a good and analytical (very fast) way to approximate the relative motion of two spacecraft.</p>
- * <p>The class {@link FieldClohessyWiltshireRendezVous} allows the analytical computation of 2-maneuver rendez-vous
+ * <p>The class {@link FieldClohessyWiltshireRendezVous} allows the analytical computation of 2-maneuvers rendez-vous
  * transfers.</p>
  *
  * @param <T> Any scalar field.
@@ -53,12 +55,16 @@ public class FieldClohessyWiltshireProvider<T extends CalculusFieldElement<T>>
     /**
      * Target's orbit mean motion. Cached value to avoid recomputing it at every iteration.
      */
-    private final T meanMotion;
+    private T meanMotion;
 
     /**
-     * Builds a new provider object from the target orbit and an all-zero PVT for the chaser.
+     * Builds a new provider object from the target orbit and an all-zero PVT for the chaser, dated
+     * {@link AbsoluteDate#J2000_EPOCH}.
+     * <p>
+     * The actual initial chaser PVT must be set with {@link #setInitialChaserPVTLof} before propagation.
+     * </p>
      *
-     * @param targetOrbit Field target orbit. Should be circular for better results
+     * @param targetOrbit Field target orbit. Should be circular
      */
     @DefaultDataContext
     public FieldClohessyWiltshireProvider(final FieldOrbit<T> targetOrbit) {
@@ -71,8 +77,8 @@ public class FieldClohessyWiltshireProvider<T extends CalculusFieldElement<T>>
     /**
      * Builds a new provider object from the target orbit and an initial PVT of the chaser.
      *
-     * @param targetOrbit         Field orbit of the target. Should be circular for better results
-     * @param initialChaserPVTLof Field PVT of the chaser in the Local Orbital Frame of the target
+     * @param targetOrbit         Field orbit of the target. Should be circular
+     * @param initialChaserPVTLof Field PVT of the chaser in the target's QSW local orbital frame
      */
     public FieldClohessyWiltshireProvider(final FieldOrbit<T> targetOrbit,
                                           final TimeStampedFieldPVCoordinates<T> initialChaserPVTLof) {
@@ -83,8 +89,8 @@ public class FieldClohessyWiltshireProvider<T extends CalculusFieldElement<T>>
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser.
      *
-     * @param targetOrbit             Target orbit. Should be circular for better results
-     * @param initialChaserPVTLof     Chaser PVT in given frame
+     * @param targetOrbit             Target orbit. Should be circular
+     * @param initialChaserPVTLof     Chaser PVT in the target's QSW local orbital frame
      * @param additionalEquationsName Additional equations name
      */
     public FieldClohessyWiltshireProvider(final FieldOrbit<T> targetOrbit,
@@ -97,8 +103,12 @@ public class FieldClohessyWiltshireProvider<T extends CalculusFieldElement<T>>
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to QSW is performed at the date of {@code initialChaserPVT}, the target being
+     * propagated to that date from {@code targetOrbit} with a Keplerian model.
+     * </p>
      *
-     * @param targetOrbit      Target orbit. Should be circular for better results
+     * @param targetOrbit      Target orbit. Should be circular
      * @param initialChaserPVT Chaser PVT in the input frame
      * @param inputPVTFrame    Input frame for the initial chaser PVT
      */
@@ -111,8 +121,12 @@ public class FieldClohessyWiltshireProvider<T extends CalculusFieldElement<T>>
     /**
      * Builds a new ClohessyWiltshireProvider object from the target orbit and an initial PVT of the chaser expressed in
      * the given input frame.
+     * <p>
+     * The conversion to QSW is performed at the date of {@code initialChaserPVT}, the target being
+     * propagated to that date from {@code targetOrbit} with a Keplerian model.
+     * </p>
      *
-     * @param targetOrbit             Target orbit. Should be circular for better results
+     * @param targetOrbit             Target orbit. Should be circular
      * @param initialChaserPVT        Chaser PVT in given frame
      * @param inputPVTFrame           Input frame for the initial chaser PVT
      * @param additionalEquationsName Additional equations name
@@ -128,9 +142,21 @@ public class FieldClohessyWiltshireProvider<T extends CalculusFieldElement<T>>
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * The cached mean motion is updated from the new target orbit.
+     * </p>
+     */
+    @Override
+    public void setTargetOrbit(final FieldOrbit<T> targetOrbit) {
+        super.setTargetOrbit(targetOrbit);
+        this.meanMotion = targetOrbit.getKeplerianMeanMotion();
+    }
+
+    /**
      * {@inheritDoc}.
      * <p>
-     * Get the chaser state relative to a target, in target's QSW LOF.
+     * The chaser state is expressed in the target's QSW LOF.
      * </p>
      */
     @Override

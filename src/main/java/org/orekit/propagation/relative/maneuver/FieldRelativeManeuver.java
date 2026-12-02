@@ -33,7 +33,7 @@ public interface FieldRelativeManeuver<T extends CalculusFieldElement<T>> extend
 
     /** Getter for the ΔV vector of the maneuver.
      *
-     * @return The ΔV vector of the maneuver, expressed in the target spacecraft's LOF.
+     * @return The ΔV vector of the maneuver, expressed in the provider's local orbital frame.
      */
     FieldVector3D<T> getDeltaV();
 
@@ -44,8 +44,11 @@ public interface FieldRelativeManeuver<T extends CalculusFieldElement<T>> extend
     FieldRelativeProvider<T> getRelativeProvider();
 
     /**
-     * Reset True Anomaly of the target orbit in the provider to the true anomaly of the last target state. It keeps the
-     * same orbit but modifies the true anomaly. Useful only for Yamanaka-Ankersen model. Do nothing if CW.
+     * Reset the true anomaly of the provider's target orbit to the one of the given target orbit, at the maneuver date.
+     * <p>
+     * Called when the maneuver is applied. The default implementation does nothing, for models not depending on the
+     * target's anomaly (e.g. Clohessy-Wiltshire).
+     * </p>
      *
      * @param orbit orbit of the target.
      */

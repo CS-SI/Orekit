@@ -6,16 +6,15 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.frames.FramesFactory;
+import org.orekit.frames.LOF;
 import org.orekit.frames.LOFType;
-import org.orekit.frames.LocalOrbitalFrame;
-import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.propagation.events.DateDetector;
-import org.orekit.propagation.relative.TwoImpulseTransfer;
 import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenProvider;
 import org.orekit.propagation.relative.yamanakaankersen.YamanakaAnkersenRendezVous;
 import org.orekit.time.AbsoluteDate;
@@ -48,15 +47,6 @@ class YamanakaAnkersenManeuverTest {
                                                               FramesFactory.getGCRF(), epoch,
                                                               Constants.EIGEN5C_EARTH_MU);
 
-        // Target's LVLH CCSDS LOF
-        final LocalOrbitalFrame targetLof = new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.LVLH_CCSDS,
-                                                                  new KeplerianExtendedPositionProvider(targetOrbit),
-                                                                  "LVLH CCSDS LOF target");
-        // Target's LVLH QSW LOF
-        final LocalOrbitalFrame targetLofQSW =
-                        new LocalOrbitalFrame(targetOrbit.getFrame(), LOFType.QSW,
-                                              new KeplerianExtendedPositionProvider(targetOrbit), "QSW LOF target");
-
         // Start and end conditions of the transfer, expressed in the target's QSW LOF (Curtis book, example 7.2)
         TimeStampedPVCoordinates pvtChaserInitialQSW =
                         new TimeStampedPVCoordinates(epoch, new Vector3D(20.0e3, 20.0e3, 20.0e3),
@@ -64,29 +54,33 @@ class YamanakaAnkersenManeuverTest {
         TimeStampedPVCoordinates pvtChaserFinalQSW =
                         new TimeStampedPVCoordinates(rdvDate, Vector3D.ZERO, Vector3D.ZERO);
 
-        //Conversion of transfer conditions to LVLH CCSDS frame to use computeRendezVous Method of YamanakaAnkersenRendezVous class.
+        // Conversion of transfer conditions to LVLH CCSDS frame, the frame of the provider and of the ΔV, with the same
+        // conversion as YamanakaAnkersenRendezVous.
         TimeStampedPVCoordinates pvtChaserInitial =
-                        targetLofQSW.getTransformTo(targetLof, pvtChaserInitialQSW.getDate())
-                                    .transformPVCoordinates(pvtChaserInitialQSW);
-        TimeStampedPVCoordinates pvtChaserFinal = targetLofQSW.getTransformTo(targetLof, pvtChaserFinalQSW.getDate())
-                                                              .transformPVCoordinates(pvtChaserFinalQSW);
+                        LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS, epoch,
+                                                       targetOrbit.getPVCoordinates(epoch, targetOrbit.getFrame()))
+                           .transformPVCoordinates(pvtChaserInitialQSW);
+        TimeStampedPVCoordinates pvtChaserFinal =
+                        LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.LVLH_CCSDS, rdvDate,
+                                                       targetOrbit.getPVCoordinates(rdvDate, targetOrbit.getFrame()))
+                           .transformPVCoordinates(pvtChaserFinalQSW);
 
         final YamanakaAnkersenProvider yaProvider =
                         new YamanakaAnkersenProvider(targetOrbit, pvtChaserInitial, "YamanakaAnkersen");
 
         final KeplerianPropagator propagator = new KeplerianPropagator(targetOrbit);
 
-        final TwoImpulseTransfer yaRDV =
-                        YamanakaAnkersenRendezVous.computeRendezVous(pvtChaserInitial, pvtChaserFinal, targetLof,
-                                                                     targetOrbit, new KeplerianPropagator(targetOrbit));
-        final AbsoluteDate firstImpulseDate = yaRDV.getPvt1().getDate();
-        final AbsoluteDate secondImpulseDate = yaRDV.getPvt2().getDate();
+        final LambertBoundaryVelocities yaRDV =
+                        YamanakaAnkersenRendezVous.computeRendezVous(pvtChaserInitialQSW, pvtChaserFinalQSW,
+                                                                     LOFType.QSW, targetOrbit);
+        final AbsoluteDate firstImpulseDate = pvtChaserInitial.getDate();
+        final AbsoluteDate secondImpulseDate = pvtChaserFinal.getDate();
         // The first impulse date is the same as the starting propagation date, this date is slightly shifted to ensure that the maneuver will be performed.
         final DateDetector firstImpulseTrigger = new DateDetector(firstImpulseDate.shiftedBy(1e-12));
         final DateDetector secondImpulseTrigger = new DateDetector(secondImpulseDate);
 
-        final Vector3D deltaV1 = yaRDV.getDeltaV1();
-        final Vector3D deltaV2 = yaRDV.getDeltaV2();
+        final Vector3D deltaV1 = yaRDV.getInitialVelocity().subtract(pvtChaserInitial.getVelocity());
+        final Vector3D deltaV2 = pvtChaserFinal.getVelocity().subtract(yaRDV.getTerminalVelocity());
 
         final YamanakaAnkersenManeuver maneuver1 =
                         new YamanakaAnkersenManeuver(firstImpulseTrigger, deltaV1, yaProvider);
