@@ -17,6 +17,7 @@
 package org.orekit.models.earth.troposphere;
 
 import org.hipparchus.util.FastMath;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.time.AbsoluteDate;
@@ -60,6 +61,22 @@ public class ViennaOneMappingFunctionTest extends AbstractMappingFunctionTest<Vi
                              new GeodeticPoint(FastMath.toRadians(38.0), FastMath.toRadians(280.0), 824.17),
                              new TrackingCoordinates(0.0, 0.5 * FastMath.PI - 1.278564131, 0.0),
                              3.425088, 3.448300);
+    }
+
+    @Test
+    public void testIersRoutineVmf1BothHemispheres() {
+        // VMF1_HT.F's test case (IERS Conventions 2010) and its mirror south of the equator, evaluated by the
+        // routine's own statements in Maxima at 30 digits. At 06:00 UTC on MJD 55055 the model's day of
+        // year gives the routine's seasonal phase (day count 224.75); only the leap second of 2008-12-31
+        // separates them, 2e-7 rad of phase.
+        final AbsoluteDate        date = AbsoluteDate.createMJDDate(55055, 21600.0, TimeScalesFactory.getUTC());
+        final TrackingCoordinates tc   = new TrackingCoordinates(0.0, 0.5 * FastMath.PI - 1.278564131, 0.0);
+        final double[] north = buildMappingFunction().mappingFactors(tc, new GeodeticPoint( 0.6708665767, -1.393397187, 824.17), date);
+        final double[] south = buildMappingFunction().mappingFactors(tc, new GeodeticPoint(-0.6708665767, -1.393397187, 824.17), date);
+        Assertions.assertEquals(3.4250880879725715, north[0], 1.0e-9);
+        Assertions.assertEquals(3.4482997146925719, north[1], 1.0e-9);
+        Assertions.assertEquals(3.4250813179792323, south[0], 1.0e-9);
+        Assertions.assertEquals(3.4482997146925719, south[1], 1.0e-9);
     }
 
     @Test
