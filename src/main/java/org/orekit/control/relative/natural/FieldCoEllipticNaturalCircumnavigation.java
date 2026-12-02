@@ -104,36 +104,36 @@ public class FieldCoEllipticNaturalCircumnavigation<T extends CalculusFieldEleme
         if (thetaSwitch < MathUtils.SEMI_PI) {
             final T B = targetOrbit.getI();
             final T C =
-                (deltaI.sin().multiply(B.sin().multiply(theta.cos())).subtract(deltaI.cos().multiply(B.cos()))).acos();
+                deltaI.sin().multiply(B.sin().multiply(theta.cos())).subtract(deltaI.cos().multiply(B.cos())).acos();
             chaserI = pi.subtract(C);
-            final T alpha = (deltaI.sin().multiply(theta.sin()).divide(C.sin())).asin();
+            final T alpha = deltaI.sin().multiply(theta.sin()).divide(C.sin()).asin();
             chaserRaan = targetOrbit.getRightAscensionOfAscendingNode().add(alpha);
 
         } else if (thetaSwitch < FastMath.PI) {
             final T gamma = pi.subtract(theta);
             final T B = pi.subtract(targetOrbit.getI());
             final T C =
-                (deltaI.sin().multiply(B.sin()).multiply(gamma.cos()).subtract(deltaI.cos().multiply(B.cos()))).acos();
+                deltaI.sin().multiply(B.sin()).multiply(gamma.cos()).subtract(deltaI.cos().multiply(B.cos())).acos();
             chaserI = C;
-            final T alpha = (deltaI.sin().multiply(gamma.sin()).divide(C.sin())).asin();
+            final T alpha = deltaI.sin().multiply(gamma.sin()).divide(C.sin()).asin();
             chaserRaan = targetOrbit.getRightAscensionOfAscendingNode().add(alpha);
 
         } else if (thetaSwitch < 1.5 * FastMath.PI) {
             final T gamma = theta.subtract(pi);
             final T B = pi.subtract(targetOrbit.getI());
             final T C =
-                (deltaI.sin().multiply(B.sin()).multiply(gamma.cos()).subtract(deltaI.cos().multiply(B.cos()))).acos();
+                deltaI.sin().multiply(B.sin()).multiply(gamma.cos()).subtract(deltaI.cos().multiply(B.cos())).acos();
             chaserI = C;
-            final T alpha = (deltaI.sin().multiply(gamma.sin()).divide(C.sin())).asin();
+            final T alpha = deltaI.sin().multiply(gamma.sin()).divide(C.sin()).asin();
             chaserRaan = targetOrbit.getRightAscensionOfAscendingNode().subtract(alpha);
 
         } else if (thetaSwitch <= MathUtils.TWO_PI) {
             final T gamma = pi.multiply(2).subtract(theta);
             final T B = targetOrbit.getI();
             final T C =
-                (deltaI.sin().multiply(B.sin()).multiply(gamma.cos()).subtract(deltaI.cos().multiply(B.cos()))).acos();
+                deltaI.sin().multiply(B.sin()).multiply(gamma.cos()).subtract(deltaI.cos().multiply(B.cos())).acos();
             chaserI = pi.subtract(C);
-            final T alpha = (deltaI.sin().multiply(gamma.sin()).divide(C.sin())).asin();
+            final T alpha = deltaI.sin().multiply(gamma.sin()).divide(C.sin()).asin();
             chaserRaan = targetOrbit.getRightAscensionOfAscendingNode().subtract(alpha);
         }
 

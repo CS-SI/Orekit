@@ -84,7 +84,7 @@ public class FieldLinearMotion<T extends CalculusFieldElement<T>> extends FieldA
         waypointsList.add(initialPVT);
 
         if (numberOfPoints > 1) {
-            final T timeStep = (finalPVT.getDate().durationFrom(initialPVT.getDate())).divide(numberOfPoints - 1);
+            final T timeStep = finalPVT.getDate().durationFrom(initialPVT.getDate()).divide(numberOfPoints - 1);
             final FieldVector3D<T> zeroVector = FieldVector3D.getZero(finalPVT.getDate().getField());
 
             final FieldVector3D<T> hopLength =
