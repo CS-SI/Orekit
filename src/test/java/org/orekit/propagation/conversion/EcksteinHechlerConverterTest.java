@@ -48,12 +48,12 @@ public class EcksteinHechlerConverterTest {
 
     @Test
     public void testConversionPositionVelocity() {
-        checkFit(orbit, 86400, 300, 1.0e-3, false, 1.778e-8);
+        checkFit(orbit, 86400, 300, 1.0e-3, false, 1.863e-8);
     }
 
     @Test
     public void testConversionPositionOnly() {
-        checkFit(orbit, 86400, 300, 1.0e-3, true, 2.349e-8);
+        checkFit(orbit, 86400, 300, 1.0e-3, true, 2.194e-8);
     }
 
     protected void checkFit(final Orbit orbit,

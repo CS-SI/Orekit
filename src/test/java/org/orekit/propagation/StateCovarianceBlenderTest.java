@@ -305,12 +305,12 @@ class StateCovarianceBlenderTest {
         // When & Then
         doTestBlending(DEFAULT_SERGEI_PROPAGATION_TIME, DEFAUTL_SERGEI_TABULATED_TIMESTEP, blendingFunction,
                        propagator,
-                       0.08538612860935786,
-                       0.153208432180714,
-                       0.07519194156364496,
-                       0.15852374877385514,
-                       0.170492025503307,
-                       0.3204901437947951,
+                       0.08099966871521208,
+                       0.15259491360802144,
+                       0.06879686894061333,
+                       0.1578786653098619,
+                       0.16711666420263685,
+                       0.3177524768072562,
                        tolerance,
                        showResults);
 

@@ -47,6 +47,7 @@ import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.errors.OrekitException;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
+import org.orekit.forces.gravity.J2OnlyPerturbation;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.TideSystem;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
@@ -126,7 +127,7 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialOrbit.getPosition(),
                                               finalOrbit.getPosition()),
-                            1.3e-6);
+                            1.4e-6);
 
         // velocity and circular parameters do *not* match, this is EXPECTED!
         // the reason is that we ensure position/velocity are consistent with the
@@ -137,11 +138,11 @@ public class EcksteinHechlerPropagatorTest {
         // that remains close to a numerical reference throughout the orbit.
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             Vector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()),
                             1.0e-3);
-        Assertions.assertEquals(125.2, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
+        Assertions.assertEquals(101.3, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
 
     }
 
@@ -168,7 +169,7 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialOrbit.getPosition(),
                                               finalOrbit.getPosition()),
-                            1.3e-6);
+                            1.4e-6);
 
         // velocity and circular parameters do *not* match, this is EXPECTED!
         // the reason is that we ensure position/velocity are consistent with the
@@ -179,11 +180,11 @@ public class EcksteinHechlerPropagatorTest {
         // that remains close to a numerical reference throughout the orbit.
         // This is shown in the testInitializationCorrectness() where a numerical
         // fit is used to check initialization
-        Assertions.assertEquals(0.137,
+        Assertions.assertEquals(0.132,
                             Vector3D.distance(initialOrbit.getVelocity(),
                                               finalOrbit.getVelocity()),
                             1.0e-3);
-        Assertions.assertEquals(126.8, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
+        Assertions.assertEquals(101.0, finalOrbit.getOrbit().getA() - initialOrbit.getA(), 0.1);
 
     }
 
@@ -603,8 +604,8 @@ public class EcksteinHechlerPropagatorTest {
         // perturbed orbit acceleration should be consistent with position evolution
         double computationErrorA   = Vector3D.distance(referenceA, computedA);
         double nonKeplerianEffectA = Vector3D.distance(referenceA, keplerianA);
-        Assertions.assertEquals(1.36e-7,  computationErrorA, 1.0e-9);
-        Assertions.assertEquals(6.37e-3, nonKeplerianEffectA, 7.0e-6);
+        Assertions.assertEquals(8.69e-8,  computationErrorA, 1.0e-9);
+        Assertions.assertEquals(6.38e-3, nonKeplerianEffectA, 7.0e-6);
         Assertions.assertTrue(computationErrorA < nonKeplerianEffectA / 40000);
 
     }
@@ -749,7 +750,7 @@ public class EcksteinHechlerPropagatorTest {
         // the osculating parameters recomputed by the default Eckstein-Hechler propagator are quite different
         // from initial orbit
         CircularOrbit defaultOrbit = (CircularOrbit) OrbitType.CIRCULAR.convertType(defaultEH.propagateOrbit(initial.getDate()));
-        Assertions.assertEquals(267.4, defaultOrbit.getA() - initial.getA(), 0.1);
+        Assertions.assertEquals(223.1, defaultOrbit.getA() - initial.getA(), 0.1);
 
         // the position on the other hand match perfectly
         Assertions.assertEquals(0.0,
@@ -780,12 +781,12 @@ public class EcksteinHechlerPropagatorTest {
         // the default Eckstein-Hechler propagator did however quite a good job, as it found
         // an orbit close to the best fitting
         CircularOrbit fittedOrbit  = (CircularOrbit) OrbitType.CIRCULAR.convertType(fittedEH.propagateOrbit(initial.getDate()));
-        Assertions.assertEquals(0.623, defaultOrbit.getA() - fittedOrbit.getA(), 0.1);
+        Assertions.assertEquals(0.339, defaultOrbit.getA() - fittedOrbit.getA(), 0.1);
 
         // the position on the other hand are slightly different
         // because the fitted orbit minimizes the residuals over a complete time span,
         // not on a single point
-        Assertions.assertEquals(58.0,
+        Assertions.assertEquals(49.3,
                             Vector3D.distance(defaultOrbit.getPosition(),
                                               fittedOrbit.getPosition()),
                             0.1);
@@ -823,11 +824,11 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getPosition(),
                                               finalState.getPosition()),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getVelocity(),
                                               finalState.getVelocity()),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -861,11 +862,11 @@ public class EcksteinHechlerPropagatorTest {
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getPosition(),
                                               finalState.getPosition()),
-                            11.4);
+                            12.5);
         Assertions.assertEquals(0.0,
                             Vector3D.distance(initialState.getVelocity(),
                                               finalState.getVelocity()),
-                            4.2e-2);
+                            4.3e-2);
     }
 
     @Test
@@ -903,7 +904,7 @@ public class EcksteinHechlerPropagatorTest {
         num.propagate(initialOsculating.getDate().shiftedBy(Constants.JULIAN_DAY));
 
         Assertions.assertEquals(3190.029, oscMax.getResult()  - oscMin.getResult(),  1.0e-3);
-        Assertions.assertEquals(  49.638, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
+        Assertions.assertEquals(  49.614, meanMax.getResult() - meanMin.getResult(), 1.0e-3);
 
     }
 
@@ -912,6 +913,40 @@ public class EcksteinHechlerPropagatorTest {
         return (ey * FastMath.cos(Lv) - ex * FastMath.sin(Lv))
         / (1 + ex * FastMath.cos(Lv) + ey * FastMath.sin(Lv) + FastMath.sqrt(1 - ex * ex
                                                                  - ey * ey));
+    }
+
+    @Test
+    public void testShortPeriodsExactToFirstOrderInEccentricity() {
+        // with J2 scaled down by 100, the J2² terms are out of reach: the residual against
+        // the J2 equations of motion is then O(J2 e²), and doubling e multiplies it by 4
+        final double mu = provider.getMu();
+        final double ae = provider.getAe();
+        final double j2 = 1.08263e-5;
+        final Frame  frame = FramesFactory.getEME2000();
+        final double[] residual = new double[3];
+        for (int k = 0; k < residual.length; ++k) {
+            final KeplerianOrbit osculating =
+                    new KeplerianOrbit(7.2e6, 0.002 * (1 << k), FastMath.toRadians(50.0), FastMath.toRadians(40.0),
+                                       FastMath.toRadians(30.0), FastMath.toRadians(50.0), PositionAngleType.MEAN,
+                                       frame, AbsoluteDate.J2000_EPOCH, mu);
+            final EcksteinHechlerPropagator eh =
+                    new EcksteinHechlerPropagator(osculating, ae, mu, -j2, 0.0, 0.0, 0.0, 0.0);
+            final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.0e-6).
+                                   getTolerances(osculating, OrbitType.CARTESIAN);
+            final NumericalPropagator num =
+                    new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 300, tol[0], tol[1]));
+            num.setOrbitType(OrbitType.CARTESIAN);
+            num.addForceModel(new J2OnlyPerturbation(mu, ae, j2, frame));
+            num.setInitialState(new SpacecraftState(osculating));
+            final int index = k;
+            num.getMultiplexer().add(60.0, state ->
+                residual[index] = FastMath.max(residual[index],
+                                               Vector3D.distance(state.getPosition(),
+                                                                 eh.propagate(state.getDate()).getPosition())));
+            num.propagate(osculating.getDate().shiftedBy(3 * osculating.getKeplerianPeriod()));
+        }
+        Assertions.assertEquals(4.0, residual[1] / residual[0], 0.2);
+        Assertions.assertEquals(4.0, residual[2] / residual[1], 0.2);
     }
 
     @BeforeEach

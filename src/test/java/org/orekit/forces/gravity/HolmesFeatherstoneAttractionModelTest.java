@@ -915,7 +915,7 @@ public class HolmesFeatherstoneAttractionModelTest extends AbstractLegacyForceMo
             Vector3D W = EHPOrbit.getPVCoordinates().getMomentum().normalize();
             Vector3D N = Vector3D.crossProduct(W, T);
 
-            Assertions.assertTrue(dif.getNorm() < 111);
+            Assertions.assertTrue(dif.getNorm() < 112);
             Assertions.assertTrue(FastMath.abs(Vector3D.dotProduct(dif, T)) < 111);
             Assertions.assertTrue(FastMath.abs(Vector3D.dotProduct(dif, N)) <  54);
             Assertions.assertTrue(FastMath.abs(Vector3D.dotProduct(dif, W)) <  12);

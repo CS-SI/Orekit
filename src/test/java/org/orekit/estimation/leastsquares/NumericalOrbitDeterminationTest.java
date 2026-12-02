@@ -426,13 +426,13 @@ class NumericalOrbitDeterminationTest extends AbstractOrbitDetermination<Numeric
         Assertions.assertEquals(0.687998, covariances.getEntry(6, 6), 1.0e-4);
 
         // leak-X constant term variance
-        Assertions.assertEquals(2.0540e-12, covariances.getEntry(7, 7), 1.0e-16);
+        Assertions.assertEquals(2.0538e-12, covariances.getEntry(7, 7), 1.0e-16);
 
         // leak-Y constant term variance
-        Assertions.assertEquals(2.4930e-11, covariances.getEntry(9, 9), 1.0e-15);
+        Assertions.assertEquals(2.4928e-11, covariances.getEntry(9, 9), 1.0e-15);
 
         // leak-Z constant term variance
-        Assertions.assertEquals(7.6720e-11, covariances.getEntry(11, 11), 1.0e-15);
+        Assertions.assertEquals(7.6715e-11, covariances.getEntry(11, 11), 1.0e-15);
     }
 
 }

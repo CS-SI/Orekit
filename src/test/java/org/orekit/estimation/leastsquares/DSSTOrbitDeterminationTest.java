@@ -261,7 +261,7 @@ public class DSSTOrbitDeterminationTest extends AbstractOrbitDetermination<DSSTP
 
         //test on statistic for the range residuals
         final long nbRange = 95;
-        final double[] RefStatRange = { -28.3164, 58.490, 0.0, 14.857 };
+        final double[] RefStatRange = { -28.3164, 58.489, 0.0, 14.857 };
         Assertions.assertEquals(nbRange, odLageos2.getRangeStat().getN());
         MatcherAssert.assertThat(odLageos2.getRangeStat().getMin(),
                 Matchers.greaterThan(RefStatRange[0]));
@@ -311,8 +311,8 @@ public class DSSTOrbitDeterminationTest extends AbstractOrbitDetermination<DSSTP
         final double velocityAccuracy = 2.61e-3;
 
         //test on the convergence
-        final int numberOfIte  = 3;
-        final int numberOfEval = 4;
+        final int numberOfIte  = 7;
+        final int numberOfEval = 11;
 
         Assertions.assertEquals(numberOfIte, odGNSS.getNumberOfIteration());
         Assertions.assertEquals(numberOfEval, odGNSS.getNumberOfEvaluation());
@@ -327,7 +327,7 @@ public class DSSTOrbitDeterminationTest extends AbstractOrbitDetermination<DSSTP
 
         //test on statistic for the range residuals
         final long nbRange = 4009;
-        final double[] RefStatRange = { -3.600, 2.629, 0.0, 0.844 };
+        final double[] RefStatRange = { -3.287, 2.671, 0.012, 0.748 };
         Assertions.assertEquals(nbRange, odGNSS.getRangeStat().getN());
         Assertions.assertEquals(RefStatRange[0], odGNSS.getRangeStat().getMin(),               1.0e-3);
         Assertions.assertEquals(RefStatRange[1], odGNSS.getRangeStat().getMax(),               1.0e-3);

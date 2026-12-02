@@ -178,8 +178,11 @@ public class EcksteinHechlerBatchLSEstimatorTest {
 
         EcksteinHechlerContext context = EcksteinHechlerEstimationTestUtils.smallEccentricContext("regular-data:potential:tides");
 
+        // the measurements are generated from the perfect orbit, which is also the start of the estimation,
+        // but the parameters are normalized with respect to another orbit: with a perfect reference too,
+        // all normalized parameters start at zero and Levenberg-Marquardt has no scale for its first steps
         final EcksteinHechlerPropagatorBuilder propagatorBuilder =
-                        context.createBuilder(PositionAngleType.MEAN, true, 1.0);
+                        context.createBuilder(PositionAngleType.MEAN, false, 1.0);
         propagatorBuilder.setAttitudeProvider(new LofOffset(propagatorBuilder.getFrame(), LOFType.LVLH));
         final Vector3D antennaPhaseCenter = new Vector3D(-1.2, 2.3, -0.7);
 
@@ -208,11 +211,11 @@ public class EcksteinHechlerBatchLSEstimatorTest {
         estimator.setMaxIterations(10);
         estimator.setMaxEvaluations(20);
 
-        EcksteinHechlerEstimationTestUtils.checkFit(context, estimator, 1, 12,
+        EcksteinHechlerEstimationTestUtils.checkFit(context, estimator, 1, 2,
                                                     0.0, 4.3e-5,
                                                     0.0, 1.2e-4,
-                                                    0.0, 3.0e-8,
-                                                    0.0, 2.5e-11);
+                                                    0.0, 6.8e-6,
+                                                    0.0, 2.8e-9);
 
     }
 
