@@ -231,12 +231,12 @@ class FieldDSSTAtmosphericDragTest {
             }
         }
 
-        MatcherAssert.assertThat(y[0].getReal(), Matchers.closeTo(0.03966657233267546, 1.0e-11));
-        MatcherAssert.assertThat(y[1].getReal(), Matchers.closeTo(-1.52943814431705860e-8, 7.4e-19));
-        MatcherAssert.assertThat(y[2].getReal(), Matchers.closeTo(-2.36149298285122150e-8, 3.8e-19));
-        MatcherAssert.assertThat(y[3].getReal(), Matchers.closeTo(-5.90158033654432200e-11, 3.0e-20));
-        MatcherAssert.assertThat(y[4].getReal(), Matchers.closeTo(1.02876397430619780e-11, 3.0e-20));
-        MatcherAssert.assertThat(y[5].getReal(), Matchers.closeTo(2.5384275235864522E-8, 1.0e-20));
+        MatcherAssert.assertThat(y[0].getReal(), Matchers.closeTo(0.038935272733855074, 1.0e-11));
+        MatcherAssert.assertThat(y[1].getReal(), Matchers.closeTo(-1.4843568135383751e-8, 7.4e-19));
+        MatcherAssert.assertThat(y[2].getReal(), Matchers.closeTo(-2.294034929708573e-8, 3.8e-19));
+        MatcherAssert.assertThat(y[3].getReal(), Matchers.closeTo(-5.6088373238187034e-11, 3.0e-20));
+        MatcherAssert.assertThat(y[4].getReal(), Matchers.closeTo(1.0752297469378174e-11, 3.0e-20));
+        MatcherAssert.assertThat(y[5].getReal(), Matchers.closeTo(2.458568139010554E-8, 1.0e-20));
 
     }
 

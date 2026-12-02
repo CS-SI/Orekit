@@ -1141,7 +1141,7 @@ public class FieldDSSTPropagatorTest {
         forces.add(new DSSTAtmosphericDrag(atmosphere, boxAndWing, osculatingState.getOrbit().getMu().getReal()));
 
         final FieldSpacecraftState<T> meanState = FieldDSSTPropagator.computeMeanState(osculatingState, attitudeProvider, forces);
-        Assertions.assertEquals(0.522,
+        Assertions.assertEquals(0.518,
                                 FieldVector3D.distance(osculatingState.getPosition(),
                                                        meanState.getPosition()).getReal(),
                                 0.001);

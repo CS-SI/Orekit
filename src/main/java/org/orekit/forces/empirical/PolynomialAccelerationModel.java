@@ -85,7 +85,7 @@ public class PolynomialAccelerationModel implements AccelerationModel {
         final double dt = state.getDate().durationFrom(referenceDate);
         double amplitude = 0;
         for (int i = parameters.length - 1; i >= 0; --i) {
-            amplitude += amplitude * dt + parameters[i];
+            amplitude = amplitude * dt + parameters[i];
         }
         return amplitude;
     }
@@ -97,7 +97,7 @@ public class PolynomialAccelerationModel implements AccelerationModel {
         final T dt = state.getDate().durationFrom(referenceDate);
         T amplitude = dt.getField().getZero();
         for (int i = parameters.length - 1; i >= 0; --i) {
-            amplitude = amplitude.add(amplitude.multiply(dt).add(parameters[i]));
+            amplitude = amplitude.multiply(dt).add(parameters[i]);
         }
         return amplitude;
     }

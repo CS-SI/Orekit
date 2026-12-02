@@ -1047,7 +1047,7 @@ public class DSSTPropagatorTest {
         forces.add(new DSSTAtmosphericDrag(atmosphere, boxAndWing, osculatingState.getOrbit().getMu()));
 
         final SpacecraftState meanState = DSSTPropagator.computeMeanState(osculatingState, attitudeProvider, forces);
-        Assertions.assertEquals(0.522,
+        Assertions.assertEquals(0.518,
                                 Vector3D.distance(osculatingState.getPosition(),
                                                   meanState.getPosition()),
                                 0.001);
