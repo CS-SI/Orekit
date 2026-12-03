@@ -1,0 +1,144 @@
+' Copyright 2002-2026 CS GROUP
+' Licensed to CS GROUP (CS) under one or more
+' contributor license agreements.  See the NOTICE file distributed with
+' this work for additional information regarding copyright ownership.
+' CS licenses this file to You under the Apache License, Version 2.0
+' (the "License"); you may not use this file except in compliance with
+' the License.  You may obtain a copy of the License at
+'
+'   http://www.apache.org/licenses/LICENSE-2.0
+'
+' Unless required by applicable law or agreed to in writing, software
+' distributed under the License is distributed on an "AS IS" BASIS,
+' WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+' See the License for the specific language governing permissions and
+' limitations under the License.
+
+@startuml
+
+  skinparam svek                  true
+  skinparam ClassBackgroundColor  #F3EFEB/CCC9C5
+  skinparam ClassArrowColor       #691616
+  skinparam ClassBorderColor      #691616
+  skinparam NoteBackgroundColor   #F3EFEB
+  skinparam NoteBorderColor       #691616
+  skinparam NoteFontColor         #691616
+  skinparam ClassFontSize         11
+  skinparam PackageFontSize       12
+  skinparam linetype              ortho
+
+  package org.orekit #ECEBD8 {
+
+    package utils #DDEBD8 {
+
+      enum AngularDerivativesFilter {
+        +USE_R
+        +USE_RR
+        +USE_RRA
+      }
+
+      class TimeStampedAngularCoordinatesHermiteInterpolator
+
+    }
+
+    package attitudes #DDEBD8 {
+
+      class Attitude
+
+      interface AttitudeProvider {
+        +getAttitude(pvProv, date, frame)
+        +getAttitudeRotation(pvProv, date, frame)
+      }
+
+      interface BoundedAttitudeProvider {
+        +getMinDate()
+        +getMaxDate()
+      }
+
+      class AttitudesSequence {
+        +resetActiveProvider(provider)
+        +addSwitchingCondition(past, future, event, onIncrease, onDecrease,
+                               AttitudeTransitionModel model, handler)
+        +addSwitchingCondition(past, future, event, onIncrease, onDecrease,
+                               transitionDuration, filter, handler)  // deprecated //
+      }
+
+      package transitions #E3EDDC {
+
+        package models #EEF5EA {
+
+          interface AttitudeTransitionModel {
+            +withBoundaries(past, future, state, forward)
+          }
+
+          interface FixedDurationTransitionModel {
+            +getTransitionDuration()
+          }
+
+          abstract class "AbstractFixedDurationTransitionModel<M>" as AbstractFixedDurationTransitionModel {
+            -transitionDuration
+            -pvProvider
+            --
+            +withPVCoordinatesProvider(pvProvider) : M
+            +withBoundaries(past, future, state, forward)
+            +getTransitionDuration()
+            +getPVCoordinatesProvider()
+            #{abstract} create(transitionDuration, pvProvider) : M
+            #{abstract} interpolate(start, end, pvProv, date, frame)
+          }
+
+
+          class TanyginTransitionModel {
+            -transitionFilter
+            --
+            #create(transitionDuration, pvProvider)
+            #interpolate(start, end, pvProv, date, frame)
+            +getAngularDerivativesFilter()
+          }
+
+
+        }
+
+        package providers #EEF5EA {
+
+          interface AttitudeTransitionProvider {
+            +getStartAttitude()
+            +getEndAttitude()
+          }
+
+        }
+
+      }
+
+      BoundedAttitudeProvider  <|.. AttitudeTransitionProvider
+      AttitudeProvider         <|.. BoundedAttitudeProvider
+      AttitudesSequence        ..|> AttitudeProvider
+      AttitudesSequence "*" o--> AttitudeTransitionModel
+      AttitudeTransitionModel  <|-- FixedDurationTransitionModel
+      FixedDurationTransitionModel <|.. AbstractFixedDurationTransitionModel
+      AbstractFixedDurationTransitionModel <|-- TanyginTransitionModel
+      AttitudeTransitionModel  .down.> AttitudeTransitionProvider : withBoundaries
+      TanyginTransitionModel   ..> TimeStampedAngularCoordinatesHermiteInterpolator : interpolates with
+      TanyginTransitionModel   ..> AngularDerivativesFilter
+      Attitude <-up- AttitudeProvider : create
+
+      note right of AttitudeTransitionModel
+        Template/product split: the model carries only its parameters
+        (duration or rate/acceleration/jerk limits, interpolation filter,
+        optional PV provider) and no boundary attitudes. At event time,
+        AttitudesSequence binds it to the surrounding laws and the spacecraft
+        state via withBoundaries(), which returns a live, bounded
+        AttitudeTransitionProvider (private nested class in every model).
+        Fixed-duration models share the boundary resolution in
+        AbstractFixedDurationTransitionModel: unless a PV provider is
+        configured, the opposite law is sampled again at each query, along
+        the trajectory of the query. The optimal-time model derives the
+        duration from the rate, acceleration and jerk limits and samples the
+        future law once, at event time.
+      end note
+
+    }
+
+  }
+
+@enduml

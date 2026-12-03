@@ -189,7 +189,7 @@ public class Attitude implements TimeStamped, TimeShiftable<Attitude> {
     }
 
     /** Get the satellite rotation acceleration.
-     * <p>The rotation acceleration. vector is defined in <strong>satellite</strong> frame.</p>
+     * <p>The rotation acceleration vector is defined in <strong>satellite</strong> frame.</p>
      * @return rotation acceleration
      * @see #getOrientation()
      * @see #getRotation()

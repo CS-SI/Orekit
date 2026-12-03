@@ -1142,3 +1142,6 @@ IOD_GOODING_ITERATION_LIMIT_EXCEEDED=Nombre d''itérations {0} dépassant la lim
 
 # Could not converge after restart
 IOD_GOODING_TOO_MANY_RESTARTS=N'a pas pu convergé après le redémarrage
+
+# attitude transition model {0} does not support backward propagation
+BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL=le modèle de transition d''attitude {0} ne permet pas la propagation rétrograde

@@ -1137,6 +1137,9 @@ INVALID_TEARDROP_TURN_AROUND_DISTANCE=
 # teardrop maneuver distance cannot be zero
 NULL_TEARDROP_MANEUVER_DISTANCE=la distància de maniobra del moviment en forma de llàgrima no pot ser zero
 
+# attitude transition model {0} does not support backward propagation
+BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL=
+
 # relative maneuver trigger {0} is not a date detector
 NON_DATE_RELATIVE_MANEUVER_TRIGGER=
 

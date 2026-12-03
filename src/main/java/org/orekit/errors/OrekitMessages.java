@@ -1183,7 +1183,10 @@ public enum OrekitMessages implements Localizable {
     IOD_GOODING_ITERATION_LIMIT_EXCEEDED("Maximum number of iterations {0} exceeded"),
 
     /** IOD_GOODING_TOO_MANY_RESTARTS. */
-    IOD_GOODING_TOO_MANY_RESTARTS("Could not converge after restart");
+    IOD_GOODING_TOO_MANY_RESTARTS("Could not converge after restart"),
+
+    /** BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL. */
+    BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL("attitude transition model {0} does not support backward propagation");
 
     /** Base name of the resource bundle in classpath. */
     private static final String RESOURCE_BASE_NAME = "assets/org/orekit/localization/OrekitMessages";

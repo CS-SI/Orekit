@@ -1137,6 +1137,9 @@ INVALID_TEARDROP_TURN_AROUND_DISTANCE=turn-around distance {0} must be lower tha
 # teardrop maneuver distance cannot be zero
 NULL_TEARDROP_MANEUVER_DISTANCE=teardrop maneuver distance cannot be zero
 
+# attitude transition model {0} does not support backward propagation
+BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL=attitude transition model {0} does not support backward propagation
+
 # relative maneuver trigger {0} is not a date detector
 NON_DATE_RELATIVE_MANEUVER_TRIGGER=relative maneuver trigger {0} is not a date detector
 

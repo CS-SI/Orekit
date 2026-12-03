@@ -38,6 +38,7 @@ import org.orekit.attitudes.AttitudeProvider;
 import org.orekit.attitudes.AttitudesSequence;
 import org.orekit.attitudes.CelestialBodyPointed;
 import org.orekit.attitudes.LofOffset;
+import org.orekit.attitudes.transitions.models.TanyginTransitionModel;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
@@ -486,8 +487,8 @@ class EphemerisTest {
 
         AttitudesSequence attitudeSequence = new AttitudesSequence();
         attitudeSequence.resetActiveProvider(before);
-        attitudeSequence.addSwitchingCondition(before, after, switchDetector, true, false, transitionTime,
-                                               AngularDerivativesFilter.USE_RR, null);
+        attitudeSequence.addSwitchingCondition(before, after, switchDetector, true, false, new TanyginTransitionModel(transitionTime, AngularDerivativesFilter.USE_RR),
+                null);
 
         NumericalPropagator propagator = new NumericalPropagator(new DormandPrince853Integrator(0.1, 500, 1e-9, 1e-9));
         propagator.setInitialState(initialState);

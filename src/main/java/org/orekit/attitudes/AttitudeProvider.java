@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 
 /** This interface represents an attitude provider model set.
  * <p>An attitude provider provides a way to compute an {@link Attitude Attitude}
- * from an date and position-velocity local provider.</p>
+ * from a date and position-velocity local provider.</p>
  * @author V&eacute;ronique Pommier-Maurussane
  */
 public interface AttitudeProvider extends EventDetectorsProvider, AttitudeRotationModel {
