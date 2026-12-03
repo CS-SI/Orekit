@@ -1136,3 +1136,9 @@ INVALID_TEARDROP_TURN_AROUND_DISTANCE=
 
 # teardrop maneuver distance cannot be zero
 NULL_TEARDROP_MANEUVER_DISTANCE=a distancia de manobra do movemento en forma de bágoa non pode ser cero
+
+# relative maneuver trigger {0} is not a date detector
+NON_DATE_RELATIVE_MANEUVER_TRIGGER=
+
+# relative maneuver trigger has {0} dates instead of one
+MULTI_DATE_RELATIVE_MANEUVER_TRIGGER=

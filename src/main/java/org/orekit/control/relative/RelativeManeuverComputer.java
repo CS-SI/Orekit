@@ -18,10 +18,12 @@ package org.orekit.control.relative;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.orekit.attitudes.AttitudeProvider;
-import org.orekit.attitudes.LofOffset;
+import org.orekit.attitudes.FrameAlignedProvider;
 import org.orekit.control.heuristics.lambert.LambertBoundaryVelocities;
 import org.orekit.control.relative.forced.ForcedMotion;
 import org.orekit.control.relative.theories.RPOTheory;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.maneuvers.ImpulseManeuver;
 import org.orekit.frames.Frame;
 import org.orekit.frames.LOF;
@@ -31,7 +33,9 @@ import org.orekit.propagation.events.EventDetector;
 import org.orekit.propagation.relative.RelativeProvider;
 import org.orekit.propagation.relative.maneuver.RelativeManeuver;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeStamped;
 import org.orekit.utils.PVCoordinates;
+import org.orekit.utils.PVCoordinatesProvider;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 import java.util.ArrayList;
@@ -120,38 +124,64 @@ public class RelativeManeuverComputer {
     }
 
     /**
-     * Convert the relative maneuvers into impulse maneuvers whose ΔV are applied in the local orbital frame of the
-     * relative provider.
+     * Convert the relative maneuvers into impulse maneuvers whose ΔV are expressed in {@code inertialFrame}.
      * <p>
-     * The ΔV of each maneuver is kept as is. Each {@link ImpulseManeuver} uses a {@link LofOffset} attitude override
-     * built on the {@link RelativeProvider#getLOF() LOF of the maneuver's relative provider}, so the rotation to the
-     * inertial frame is computed at the event from the propagated state, with no Keplerian approximation of the
-     * target. The trigger of each maneuver is not restricted to a {@link DateDetector}.
+     * The ΔV of each maneuver is rotated once and for all from the {@link RelativeProvider#getLOF() local orbital
+     * frame of its relative provider} into {@code inertialFrame}, using the trajectory of the target that
+     * frame is attached to. The returned maneuvers are meant to be added to the chaser's propagator, the
+     * only one they make physical sense on.
      * </p>
      * <p>
-     * The attitude override is evaluated on the state of the propagator the impulse maneuvers are added to, which is
-     * therefore expected to be the target's.
+     * The rotation being frozen at the date of the trigger, only a single-date {@link DateDetector} is supported.
      * </p>
      *
-     * @param maneuvers     Relative maneuvers.
-     * @param inertialFrame inertial frame in which the propagated state is expressed.
-     * @param isp           specific impulse of the chaser.
-     * @return list of impulse maneuvers.
+     * @param maneuvers     relative maneuvers
+     * @param inertialFrame inertial frame the ΔV are expressed in
+     * @param target        trajectory of the target, defining the local orbital frames the ΔV are expressed in
+     * @param isp           specific impulse of the chaser
+     * @return list of impulse maneuvers
      */
     public static List<ImpulseManeuver> convertToImpulseManeuver(final List<RelativeManeuver> maneuvers,
                                                                  final Frame inertialFrame,
+                                                                 final PVCoordinatesProvider target,
                                                                  final double isp) {
+
+        if (!inertialFrame.isPseudoInertial()) {
+            throw new OrekitException(OrekitMessages.NON_PSEUDO_INERTIAL_FRAME, inertialFrame.getName());
+        }
+
+        // The ΔV are rotated to inertialFrame below, so an attitude aligned with it leaves them as they are
+        final AttitudeProvider inertialAttitude = new FrameAlignedProvider(inertialFrame);
 
         final List<ImpulseManeuver> impulseManeuvers = new ArrayList<>();
         for (final RelativeManeuver maneuver : maneuvers) {
-            final AttitudeProvider attitudeOverride =
-                            new LofOffset(inertialFrame, maneuver.getRelativeProvider().getLOF());
-            impulseManeuvers.add(new ImpulseManeuver(maneuver.getDetector(),
-                                                     attitudeOverride,
-                                                     maneuver.getDeltaV(),
-                                                     isp));
+            final AbsoluteDate date = maneuverDate(maneuver.getDetector());
+            final LOF lof = maneuver.getRelativeProvider().getLOF();
+            // Rotation from the target's local orbital frame to the inertial frame, built on the target's position
+            // and velocity at the maneuver date
+            final Vector3D deltaV = lof.transformToInertial(date, target.getPVCoordinates(date, inertialFrame))
+                            .transformVector(maneuver.getDeltaV());
+            impulseManeuvers.add(new ImpulseManeuver(maneuver.getDetector(), inertialAttitude, deltaV, isp));
         }
         return impulseManeuvers;
     }
 
+    /**
+     * Extract the single date at which a trigger fires.
+     *
+     * @param trigger trigger of a relative maneuver
+     * @return date of the trigger's only event
+     */
+    private static AbsoluteDate maneuverDate(final EventDetector trigger) {
+        if (!(trigger instanceof DateDetector)) {
+            throw new OrekitException(OrekitMessages.NON_DATE_RELATIVE_MANEUVER_TRIGGER,
+                                      trigger.getClass().getSimpleName());
+        }
+        // getDates rather than getDate, which would hide a trigger carrying several of them
+        final List<TimeStamped> dates = ((DateDetector) trigger).getDates();
+        if (dates.size() != 1) {
+            throw new OrekitException(OrekitMessages.MULTI_DATE_RELATIVE_MANEUVER_TRIGGER, dates.size());
+        }
+        return dates.getFirst().getDate();
+    }
 }

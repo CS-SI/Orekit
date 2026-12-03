@@ -33,6 +33,8 @@ import org.orekit.control.relative.theories.FieldCWTheory;
 import org.orekit.control.relative.theories.FieldYATheory;
 import org.orekit.forces.maneuvers.FieldImpulseManeuver;
 import org.orekit.frames.FieldTransform;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOF;
 import org.orekit.frames.LOFType;
@@ -42,7 +44,9 @@ import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.analytical.FieldKeplerianPropagator;
+import org.orekit.propagation.events.FieldApsideDetector;
 import org.orekit.propagation.events.FieldDateDetector;
+import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.relative.clohessywiltshire.FieldClohessyWiltshireProvider;
 import org.orekit.propagation.relative.maneuver.FieldClohessyWiltshireManeuver;
 import org.orekit.propagation.relative.maneuver.FieldRelativeManeuver;
@@ -290,7 +294,8 @@ class FieldRelativeManeuverComputerTest {
 		                                                           new FieldClohessyWiltshireProvider<>(targetOrbit)));
 
 		final FieldImpulseManeuver<Binary64> impulse = FieldRelativeManeuverComputer
-						.convertToImpulseManeuver(relativeManeuvers, targetOrbit.getFrame(), field.getZero())
+						.convertToImpulseManeuver(relativeManeuvers, targetOrbit.getFrame(), targetOrbit,
+						                          new Binary64(300))
 						.getFirst();
 
 		final FieldOrbit<Binary64> targetAtManeuver = targetOrbit.shiftedBy(date.durationFrom(targetOrbit.getDate()));
@@ -299,12 +304,55 @@ class FieldRelativeManeuverComputerTest {
 						.transformVector(deltaV);
 		final FieldVector3D<Binary64> actual =
 						impulse.getFieldImpulseProvider().getImpulse(new FieldSpacecraftState<>(targetOrbit), true);
-		Assertions.assertEquals(0, actual.subtract(deltaV).getNorm().getReal(), 0);
+		Assertions.assertEquals(0, actual.subtract(expected).getNorm().getReal(), 1e-12);
 		final Rotation rotation = impulse.getAttitudeOverride().getAttitudeRotation(targetAtManeuver.toOrbit(),
 		                                                                            date.toAbsoluteDate(),
 		                                                                            targetOrbit.getFrame());
 		Assertions.assertEquals(0,
 		                        expected.toVector3D().subtract(rotation.applyInverseTo(actual.toVector3D())).getNorm(),
 		                        1e-9);
+	}
+
+	/** A trigger without a date cannot be converted, the ΔV being frozen at the trigger's date. */
+	@Test
+	void testNonDateTriggerIsRejected() {
+		final FieldKeplerianOrbit<Binary64> target =
+						new FieldKeplerianOrbit<>(Binary64Field.getInstance(),
+												  new KeplerianOrbit(7000e3, 0.001, 0.5, 0.0, 0.0, 0.0,
+																	 PositionAngleType.MEAN, FramesFactory.getGCRF(),
+																	 AbsoluteDate.J2000_EPOCH,
+																	 Constants.EIGEN5C_EARTH_MU));
+		final OrekitException thrown = Assertions.assertThrows(OrekitException.class,
+						() -> convert(target, new FieldApsideDetector<>(target)));
+		Assertions.assertEquals(OrekitMessages.NON_DATE_RELATIVE_MANEUVER_TRIGGER, thrown.getSpecifier());
+	}
+
+	/** A trigger carrying several dates leaves the date of the maneuver undefined. */
+	@Test
+	void testMultipleDatesTriggerIsRejected() {
+		final FieldKeplerianOrbit<Binary64> target =
+						new FieldKeplerianOrbit<>(Binary64Field.getInstance(),
+												  new KeplerianOrbit(7000e3, 0.001, 0.5, 0.0, 0.0, 0.0,
+																	 PositionAngleType.MEAN, FramesFactory.getGCRF(),
+																	 AbsoluteDate.J2000_EPOCH,
+																	 Constants.EIGEN5C_EARTH_MU));
+		final FieldAbsoluteDate<Binary64> epoch = target.getDate();
+		final OrekitException thrown = Assertions.assertThrows(OrekitException.class,
+						() -> convert(target, new FieldDateDetector<>(Binary64Field.getInstance(), epoch,
+																	  epoch.shiftedBy(1000.))));
+		Assertions.assertEquals(OrekitMessages.MULTI_DATE_RELATIVE_MANEUVER_TRIGGER, thrown.getSpecifier());
+	}
+
+	/** Convert a single Clohessy-Wiltshire maneuver triggered by the given detector.
+	 * @param target  target orbit
+	 * @param trigger trigger of the maneuver
+	 */
+	private static void convert(final FieldKeplerianOrbit<Binary64> target,
+								final FieldEventDetector<Binary64> trigger) {
+		FieldRelativeManeuverComputer.convertToImpulseManeuver(
+						List.of(new FieldClohessyWiltshireManeuver<>(trigger,
+										FieldVector3D.getPlusI(Binary64Field.getInstance()),
+										new FieldClohessyWiltshireProvider<>(target))),
+						target.getFrame(), target, new Binary64(300));
 	}
 }

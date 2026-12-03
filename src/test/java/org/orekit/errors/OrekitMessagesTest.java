@@ -32,7 +32,7 @@ public class OrekitMessagesTest {
 
     @Test
     public void testMessageNumber() {
-        Assertions.assertEquals(379, OrekitMessages.values().length);
+        Assertions.assertEquals(381, OrekitMessages.values().length);
     }
 
     @Test
