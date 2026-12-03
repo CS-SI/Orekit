@@ -228,6 +228,12 @@ public enum OrekitMessages implements Localizable {
     /** NULL_TEARDROP_MANEUVER_DISTANCE. */
     NULL_TEARDROP_MANEUVER_DISTANCE("teardrop maneuver distance cannot be zero"),
 
+    /** NON_DATE_RELATIVE_MANEUVER_TRIGGER. */
+    NON_DATE_RELATIVE_MANEUVER_TRIGGER("relative maneuver trigger {0} is not a date detector"),
+
+    /** MULTI_DATE_RELATIVE_MANEUVER_TRIGGER. */
+    MULTI_DATE_RELATIVE_MANEUVER_TRIGGER("relative maneuver trigger has {0} dates instead of one"),
+
     /** NO_SOLAR_ACTIVITY_AT_DATE. */
     NO_SOLAR_ACTIVITY_AT_DATE("no solar activity available at {0}, data available only in range [{1}, {2}]"),
 

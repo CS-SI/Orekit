@@ -199,6 +199,12 @@ INVALID_TEARDROP_TURN_AROUND_DISTANCE=la distance de retournement {0} doit être
 # teardrop maneuver distance cannot be zero
 NULL_TEARDROP_MANEUVER_DISTANCE=la distance de manœuvre d''un mouvement en forme de goutte d''eau ne peut pas être nulle
 
+# relative maneuver trigger {0} is not a date detector
+NON_DATE_RELATIVE_MANEUVER_TRIGGER=le déclencheur de manœuvre relative {0} n''est pas un détecteur de date
+
+# relative maneuver trigger has {0} dates instead of one
+MULTI_DATE_RELATIVE_MANEUVER_TRIGGER=le déclencheur de manœuvre relative comporte {0} dates au lieu d''une seule
+
 # no solar activity available at {0}, data available only in range [{1}, {2}]
 NO_SOLAR_ACTIVITY_AT_DATE=pas de paramètres d''activité du soleil disponibles le {0}, données disponibles uniquement pour l''intervalle [{1}, {2}]
 

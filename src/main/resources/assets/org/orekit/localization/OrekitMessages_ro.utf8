@@ -1139,3 +1139,9 @@ NULL_TEARDROP_MANEUVER_DISTANCE=distanța de manevră a mișcării în formă de
 
 # attitude transition model {0} does not support backward propagation
 BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL=
+
+# relative maneuver trigger {0} is not a date detector
+NON_DATE_RELATIVE_MANEUVER_TRIGGER=
+
+# relative maneuver trigger has {0} dates instead of one
+MULTI_DATE_RELATIVE_MANEUVER_TRIGGER=
