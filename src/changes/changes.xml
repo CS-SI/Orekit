@@ -38,6 +38,9 @@
           <action dev="serrof" type="update" issue="2031">
               Append Measurement to Position and PV classes' name.
           </action>
+          <action dev="Thomas Mounigan, Jerome Tabeaud, Vincent Cucchietti" type="add" issue="2029">
+              Added customizable attitude transition models to AttitudesSequence.
+          </action>
           <action dev="nlowing" type="fix" issue="2026">
               Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
           </action>

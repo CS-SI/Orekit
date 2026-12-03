@@ -20,6 +20,7 @@ import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
 import org.hipparchus.ode.events.Action;
 import org.orekit.attitudes.transitions.models.AttitudeTransitionModel;
+import org.orekit.attitudes.transitions.models.FixedDurationTransitionModel;
 import org.orekit.attitudes.transitions.models.TanyginTransitionModel;
 import org.orekit.attitudes.transitions.providers.AttitudeTransitionProvider;
 import org.orekit.errors.OrekitException;
@@ -35,6 +36,7 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.AngularDerivativesFilter;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
+import org.orekit.utils.TimeSpanMap;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -185,10 +187,9 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
      * {@link AttitudeTransitionModel#withBoundaries(AttitudeProvider, AttitudeProvider, SpacecraftState, boolean)
      * withBoundaries}, which returns a live {@link AttitudeTransitionProvider} exposing the
      * resolved transition window through {@link AttitudeTransitionProvider#getMinDate()} /
-     * {@link AttitudeTransitionProvider#getMaxDate()}. For fixed-duration models
-     * ({@link AttitudeTransitionModel#isFixedDuration()}) the window length is constant; for other models
-     * (variable-duration models)
-     * the model resolves both boundaries and the duration itself from the boundary attitudes.
+     * {@link AttitudeTransitionProvider#getMaxDate()}. The window length is constant for a
+     * {@link FixedDurationTransitionModel}; other models (variable-duration models) resolve
+     * both boundaries and the duration themselves from the boundary attitudes.
      * </p>
      * <p>
      * The resolved transition duration must be strictly positive and not shorter than the
@@ -199,7 +200,7 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
      * instantaneous switch: use {@link AttitudesSwitcher} for that purpose.
      * </p>
      * <p>
-     * Backward propagation is only supported for fixed-duration models.
+     * Backward propagation is only supported for a {@link FixedDurationTransitionModel}.
      * </p>
      * @param past attitude provider applicable for times in the switch event occurrence past
      * @param future attitude provider applicable for times in the switch event occurrence future
@@ -264,9 +265,7 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
      * transition window is stored as an internal {@link BoundedAttitudeProvider} entry
      * in the activated {@link org.orekit.utils.TimeSpanMap}; {@link #init} on
      * subsequent propagation restarts reads the cutoff back from that internal entry only
-     * (other bounded laws in the map are not considered), via
-     * {@link BoundedAttitudeProvider#getMinDate()} /
-     * {@link BoundedAttitudeProvider#getMaxDate()}.
+     * (other bounded laws in the map are not considered).
      * </p>
      */
     public class Switch extends AbstractAttitudeSwitch {
@@ -305,26 +304,47 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
 
             // Trim transitions that will be overridden during the upcoming propagation.
             // If we are restarting inside a transition window installed by a previous
-            // propagation, the cutoff is the boundary of that window (read back from
-            // the installed TransitionProvider via BoundedAttitudeProvider); otherwise
-            // it is the current date.
+            // propagation, this window and the law that follows it in the direction of
+            // propagation are kept; otherwise the cutoff is the current date.
             if (getActivated().getSpansNumber() > 1) {
-                final AttitudeProvider currentProv = getActivated().get(s0.getDate());
-                final AbsoluteDate cutoff;
-                // Only the TransitionProvider installed by a previous propagation defines a
-                // cutoff: user laws may be bounded too, but their validity bounds are unrelated
-                // to the transition window.
-                if (currentProv instanceof TransitionProvider tp) {
-                    cutoff = forward ? tp.getMaxDate() : tp.getMinDate();
-                } else {
-                    cutoff = s0.getDate();
-                }
                 if (forward) {
-                    setActivated(getActivated().extractRange(AbsoluteDate.PAST_INFINITY, cutoff));
+                    setActivated(getActivated().extractRange(AbsoluteDate.PAST_INFINITY, getForwardCutoff(s0.getDate())));
                 } else {
-                    setActivated(getActivated().extractRange(cutoff, AbsoluteDate.FUTURE_INFINITY));
+                    setActivated(getActivated().extractRange(getBackwardCutoff(s0.getDate()), AbsoluteDate.FUTURE_INFINITY));
                 }
             }
+        }
+
+        /** Get the date after which the activated laws are removed when a forward propagation starts.
+         * @param date start date of the propagation
+         * @return end of the transition window containing the date, or the date itself if there is none
+         */
+        private AbsoluteDate getForwardCutoff(final AbsoluteDate date) {
+            // Only the TransitionProvider installed by a previous propagation defines a
+            // cutoff: user laws may be bounded too, but their validity bounds are unrelated
+            // to the transition window.
+            return getActivated().get(date) instanceof TransitionProvider tp ? tp.getMaxDate() : date;
+        }
+
+        /** Get the date before which the activated laws are removed when a backward propagation starts.
+         * <p>
+         * The law preceding a transition window is kept with it, as the next switch recognises
+         * the active law by reference.
+         * </p>
+         * @param date start date of the propagation
+         * @return start of the law preceding the transition window containing the date, or the date
+         * itself if there is none
+         */
+        private AbsoluteDate getBackwardCutoff(final AbsoluteDate date) {
+
+            // a span does not contain its end: at the end of a window, the window is the previous span
+            TimeSpanMap.Span<AttitudeProvider> span = getActivated().getSpan(date);
+            if (!(span.getData() instanceof TransitionProvider) && span.previous() != null && span.getStart().equals(date)) {
+                span = span.previous();
+            }
+
+            return span.getData() instanceof TransitionProvider && span.previous() != null ? span.previous().getStart() : date;
+
         }
 
         @Override
@@ -335,30 +355,25 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
         /** {@inheritDoc}
          * <p>
          * In backward propagation, pre-shifts the detection date by the transition duration
-         * so the event fires at the start of the transition window. The duration is read
-         * from the bounded-attitude window of the model bound to the surrounding
-         * laws and the current state:
-         * {@code attitudeTransitionModel.withBoundaries(getPast(), getFuture(), s, false)}, then
-         * {@code slew.getMaxDate().durationFrom(slew.getMinDate())}.
-         * Only fixed-duration models are supported in backward propagation, for which this is the
-         * constant duration supplied at construction.
+         * so that the event fires at the end of the transition window, which is reached first.
+         * There is no shift if the past and future laws are identical, as there is no transition.
          * </p>
-         * @throws OrekitException if backward propagation is requested for a non-fixed-duration transition model
+         * @throws OrekitException if backward propagation is requested for a model that is not a
+         * {@link FixedDurationTransitionModel}
          */
         @Override
         public double g(final SpacecraftState s) {
-            if (forward) {
+            // identical laws: the switch is instantaneous in both directions
+            if (forward || getPast() == getFuture()) {
                 return getEventFunction().value(s);
             }
-            // Backward: pre-shift the detection date by the transition duration so the event fires at
-            // the start of the transition window. Bind the model to the surrounding laws and the
-            // current state, then read the window length from the live provider it returns.
-            if (!attitudeTransitionModel.isFixedDuration()) {
-                throw new OrekitException(OrekitMessages.INTERNAL_ERROR, "Backward propagation is only supported for fixed-duration slew models; use a forward propagation instead");
+            // Backward: the end of the transition window is reached first, whereas the underlying event
+            // defines its start, so the event function is evaluated one transition duration earlier.
+            if (!(attitudeTransitionModel instanceof FixedDurationTransitionModel fixedDurationModel)) {
+                throw new OrekitException(OrekitMessages.BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL,
+                                          attitudeTransitionModel.getClass().getSimpleName());
             }
-            final AttitudeTransitionProvider slew = attitudeTransitionModel.withBoundaries(getPast(), getFuture(), s, false);
-            final double duration = slew.getMaxDate().durationFrom(slew.getMinDate());
-            return getEventFunction().value(s.shiftedBy(-duration));
+            return getEventFunction().value(s.shiftedBy(-fixedDurationModel.getTransitionDuration()));
         }
 
         /** {@inheritDoc}
@@ -417,7 +432,7 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
                     // TransitionProvider), which is how AbstractAttitudeSwitch recognises the
                     // active law by reference.
                     final AbsoluteDate transitionEnd = provider.getMaxDate();
-                    getActivated().addValidAfter(new TransitionProvider(provider, provider.getMinDate(), transitionEnd), date, false);
+                    getActivated().addValidAfter(new TransitionProvider(provider), date, false);
                     getActivated().addValidAfter(getFuture(), transitionEnd, false);
 
                     if (getSwitchHandler() != null) {
@@ -458,7 +473,7 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
                     // registration is essential so that, on the *next* switch event,
                     // getActivated().get(date) returns getPast() (not this TransitionProvider),
                     // which is how AbstractAttitudeSwitch recognises the active law by reference.
-                    getActivated().addValidBefore(new TransitionProvider(provider, transitionStart, date), date, false);
+                    getActivated().addValidBefore(new TransitionProvider(provider), date, false);
                     getActivated().addValidBefore(getPast(), transitionStart, false);
 
                     if (getSwitchHandler() != null) {
@@ -491,9 +506,9 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
 
         /** Self-routing transition provider.
          * <p>
-         * Active over {@code [transitionStart, transitionEnd]}. For dates outside this
-         * window, delegates to {@code getPast()} (date &lt; transitionStart) or
-         * {@code getFuture()} (date &gt; transitionEnd), so the provider always returns a
+         * Active over the window of the wrapped slew. For dates outside this window, delegates
+         * to {@code getPast()} (before its start) or {@code getFuture()} (after its end),
+         * so the provider always returns a
          * consistent attitude even when queried outside its own window.
          * </p>
          * <p>
@@ -509,22 +524,11 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
             /** Live slew for this transition window. */
             private final AttitudeTransitionProvider slew;
 
-            /** Start of the transition window. */
-            private final AbsoluteDate transitionStart;
-
-            /** End of the transition window. */
-            private final AbsoluteDate transitionEnd;
-
             /** Simple constructor.
-             * @param slew  live slew (fully bound with boundary attitudes)
-             * @param transitionStart start of the transition window
-             * @param transitionEnd   end of the transition window
+             * @param slew live slew (fully bound with boundary attitudes), which defines the window
              */
-            TransitionProvider(final AttitudeTransitionProvider slew,
-                               final AbsoluteDate transitionStart, final AbsoluteDate transitionEnd) {
-                this.slew  = slew;
-                this.transitionStart  = transitionStart;
-                this.transitionEnd    = transitionEnd;
+            TransitionProvider(final AttitudeTransitionProvider slew) {
+                this.slew = slew;
             }
 
             /** {@inheritDoc} */
@@ -532,10 +536,10 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
             public Attitude getAttitude(final PVCoordinatesProvider pvProv,
                                         final AbsoluteDate date, final Frame frame) {
                 // Outside the transition window: delegate to the surrounding law.
-                if (date.compareTo(transitionStart) < 0) {
+                if (date.isBefore(slew.getMinDate())) {
                     return getPast().getAttitude(pvProv, date, frame);
                 }
-                if (date.compareTo(transitionEnd) > 0) {
+                if (date.isAfter(slew.getMaxDate())) {
                     return getFuture().getAttitude(pvProv, date, frame);
                 }
                 // Inside the window: delegate to the live slew model.
@@ -549,10 +553,10 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
                                                                                     final Frame frame) {
                 // Outside the transition window: delegate to the surrounding law.
                 final AbsoluteDate dateAbs = date.toAbsoluteDate();
-                if (dateAbs.compareTo(transitionStart) < 0) {
+                if (dateAbs.isBefore(slew.getMinDate())) {
                     return getPast().getAttitude(pvProv, date, frame);
                 }
-                if (dateAbs.compareTo(transitionEnd) > 0) {
+                if (dateAbs.isAfter(slew.getMaxDate())) {
                     return getFuture().getAttitude(pvProv, date, frame);
                 }
                 // Inside the window: delegate to the live slew model.
@@ -562,13 +566,13 @@ public class AttitudesSequence extends AbstractSwitchingAttitudeProvider {
             /** {@inheritDoc} */
             @Override
             public AbsoluteDate getMinDate() {
-                return transitionStart;
+                return slew.getMinDate();
             }
 
             /** {@inheritDoc} */
             @Override
             public AbsoluteDate getMaxDate() {
-                return transitionEnd;
+                return slew.getMaxDate();
             }
 
         }

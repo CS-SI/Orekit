@@ -33,11 +33,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.orekit.Utils;
 import org.orekit.attitudes.transitions.models.TanyginTransitionModel;
 import org.orekit.attitudes.transitions.models.AttitudeTransitionModel;
+import org.orekit.attitudes.transitions.models.FixedDurationTransitionModel;
 import org.orekit.attitudes.transitions.providers.AttitudeTransitionProvider;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.bodies.GeodeticPoint;
@@ -952,6 +955,210 @@ class AttitudesSequenceTest {
             final Rotation actual   = deprecated.getAttitude(orbit, query, orbit.getFrame()).getRotation();
             Assertions.assertEquals(0.0, Rotation.distance(expected, actual), 1.0e-15);
         }
+    }
+
+    /** A fixed-duration model not based on the Orekit base class is bound only once, when the switch occurs. */
+    @Test
+    void testBackwardCustomFixedDurationModel() {
+        // GIVEN a switch 300 s before the initial date, with a transition of 60 s
+        final double                     duration = 60.0;
+        final CountingFixedDurationModel model    = new CountingFixedDurationModel(duration);
+        final List<AbsoluteDate>         fired    = new ArrayList<>();
+
+        // WHEN
+        propagateBackward(model, (preceding, following, state) -> fired.add(state.getDate()));
+
+        // THEN the switch occurs at the start of the transition and the event function never binds the model
+        Assertions.assertEquals(1, fired.size());
+        Assertions.assertEquals(-300.0, fired.getFirst().durationFrom(shortTransitionEpoch()), 1.0e-9);
+        Assertions.assertEquals(1, model.bindings);
+    }
+
+    /** A propagation interrupted around a transition then continued gives the same laws as a single one.
+     * <p>
+     * The transitions start at 1000 s and 2000 s.
+     * </p>
+     */
+    @ParameterizedTest
+    @CsvSource({
+        // backward: inside the second window, at its start, at its end, and outside
+        "3000.0, 2050.0,    0.0, 100.0, 100.0",
+        "3000.0, 2000.0,    0.0, 100.0, 100.0",
+        "3000.0, 2100.0,    0.0, 100.0, 100.0",
+        "3000.0, 2500.0,    0.0, 100.0, 100.0",
+        // backward, with different durations
+        "3000.0, 2100.0,    0.0,  20.0, 200.0",
+        "3000.0, 2100.0,    0.0, 200.0, 100.0",
+        // forward: inside the first window, at its start, at its end, and outside
+        "   0.0, 1050.0, 3000.0, 100.0, 100.0",
+        "   0.0, 1000.0, 3000.0, 100.0, 100.0",
+        "   0.0, 1100.0, 3000.0, 100.0, 100.0",
+        "   0.0, 1500.0, 3000.0, 100.0, 100.0",
+        // forward, with different durations
+        "   0.0, 1100.0, 3000.0, 200.0,  20.0"
+    })
+    void testInterruptedPropagation(final double start, final double pause, final double end,
+                                    final double firstDuration, final double secondDuration) {
+        // GIVEN the same two switches, in a single propagation and in an interrupted one
+        final List<AbsoluteDate> expectedSwitches = new ArrayList<>();
+        final List<AbsoluteDate> actualSwitches   = new ArrayList<>();
+        final AttitudesSequence  expected = twoSwitchesSequence(end < start, firstDuration, secondDuration, expectedSwitches);
+        final AttitudesSequence  actual   = twoSwitchesSequence(end < start, firstDuration, secondDuration, actualSwitches);
+
+        // WHEN
+        propagateThrough(expected, start, end);
+        propagateThrough(actual, start, pause, end);
+
+        // THEN the switches and the attitudes are the same
+        Assertions.assertEquals(2, expectedSwitches.size());
+        Assertions.assertEquals(2, actualSwitches.size());
+        for (int i = 0; i < 2; ++i) {
+            Assertions.assertEquals(0.0, actualSwitches.get(i).durationFrom(expectedSwitches.get(i)), 1.0e-9);
+        }
+        assertSameSequence(expected, actual);
+    }
+
+    /** A forward propagation that goes back from the middle of a transition finds the previous switch. */
+    @Test
+    void testBackwardFromMiddleOfTransition() {
+        // GIVEN
+        final List<AbsoluteDate> switches = new ArrayList<>();
+        final AttitudesSequence  expected = twoSwitchesSequence(false, 100.0, 100.0, new ArrayList<>());
+        final AttitudesSequence  actual   = twoSwitchesSequence(false, 100.0, 100.0, switches);
+
+        // WHEN
+        propagateThrough(expected, 0.0, 2050.0);
+        propagateThrough(actual, 0.0, 2050.0, 0.0);
+
+        // THEN the two forward switches are followed by the backward one
+        Assertions.assertEquals(3, switches.size());
+        Assertions.assertEquals(1000.0, switches.getLast().durationFrom(shortTransitionEpoch()), 1.0e-9);
+        assertSameSequence(expected, actual);
+    }
+
+    private AttitudesSequence twoSwitchesSequence(final boolean backward, final double firstDuration, final double secondDuration,
+                                                  final List<AbsoluteDate> switches) {
+        final AttitudeProvider      a        = new LofOffset(FramesFactory.getGCRF(), LOFType.LVLH_CCSDS);
+        final AttitudeProvider      b        = new LofOffset(FramesFactory.getGCRF(), LOFType.LVLH_CCSDS, RotationOrder.XYZ, 1.0, 0.0, 0.0);
+        final AttitudeProvider      c        = new LofOffset(FramesFactory.getGCRF(), LOFType.LVLH_CCSDS, RotationOrder.XYZ, 0.0, 0.7, 0.0);
+        final AttitudeSwitchHandler handler  = (preceding, following, state) -> switches.add(state.getDate());
+        final AttitudesSequence     sequence = new AttitudesSequence();
+        sequence.resetActiveProvider(backward ? c : a);
+        sequence.addSwitchingCondition(a, b, new DateDetector(shortTransitionEpoch().shiftedBy(1000.0)).withHandler(new ContinueOnEvent()),
+                                       true, false, new TanyginTransitionModel(firstDuration, AngularDerivativesFilter.USE_RR), handler);
+        sequence.addSwitchingCondition(b, c, new DateDetector(shortTransitionEpoch().shiftedBy(2000.0)).withHandler(new ContinueOnEvent()),
+                                       true, false, new TanyginTransitionModel(secondDuration, AngularDerivativesFilter.USE_RR), handler);
+        return sequence;
+    }
+
+    private Orbit twoSwitchesOrbit() {
+        return new KeplerianOrbit(7.0e6, 0.01, 1.0, 0.0, 0.0, 0.0, PositionAngleType.TRUE,
+                                  FramesFactory.getGCRF(), shortTransitionEpoch(), Constants.WGS84_EARTH_MU);
+    }
+
+    private void propagateThrough(final AttitudesSequence sequence, final double start, final double... targets) {
+        final Propagator propagator = new KeplerianPropagator(twoSwitchesOrbit().shiftedBy(start));
+        propagator.setAttitudeProvider(sequence);
+        for (final double target : targets) {
+            propagator.propagate(shortTransitionEpoch().shiftedBy(target));
+        }
+    }
+
+    private void assertSameSequence(final AttitudesSequence expected, final AttitudesSequence actual) {
+        final Orbit orbit = twoSwitchesOrbit();
+        for (double dt = 5.0; dt < 3000.0; dt += 10.0) {
+            final AbsoluteDate date             = shortTransitionEpoch().shiftedBy(dt);
+            final Rotation     expectedRotation = expected.getAttitude(orbit, date, orbit.getFrame()).getRotation();
+            final Rotation     actualRotation   = actual.getAttitude(orbit, date, orbit.getFrame()).getRotation();
+            Assertions.assertEquals(0.0, Rotation.distance(expectedRotation, actualRotation), 1.0e-9);
+        }
+    }
+
+    /** Without transition between identical laws, the switch occurs at the event date in both directions. */
+    @ParameterizedTest
+    @ValueSource(doubles = {600.0, -600.0})
+    void testIdenticalLawsSwitchDate(final double span) {
+        // GIVEN the same law before and after a switch in the middle of the propagation
+        final AbsoluteDate       switchDate    = shortTransitionEpoch().shiftedBy(span / 2);
+        final AttitudeProvider   law           = new FrameAlignedProvider(Rotation.IDENTITY);
+        final List<AbsoluteDate> switchDates   = new ArrayList<>();
+        final List<AbsoluteDate> detectorDates = new ArrayList<>();
+        final AttitudesSequence  sequence      = new AttitudesSequence();
+        sequence.resetActiveProvider(law);
+        sequence.addSwitchingCondition(law, law,
+                                       new DateDetector(switchDate).withHandler((s, detector, increasing) -> {
+                                           detectorDates.add(s.getDate());
+                                           return Action.CONTINUE;
+                                       }),
+                                       true, false, new TanyginTransitionModel(100.0, AngularDerivativesFilter.USE_RR),
+                                       (preceding, following, state) -> switchDates.add(state.getDate()));
+
+        // WHEN
+        final Orbit orbit = new KeplerianOrbit(7.0e6, 0.01, 1.0, 0.0, 0.0, 0.0, PositionAngleType.TRUE,
+                                               FramesFactory.getGCRF(), shortTransitionEpoch(), Constants.WGS84_EARTH_MU);
+        final Propagator propagator = new KeplerianPropagator(orbit);
+        propagator.setAttitudeProvider(sequence);
+        propagator.propagate(shortTransitionEpoch().shiftedBy(span));
+
+        // THEN
+        Assertions.assertEquals(1, switchDates.size());
+        Assertions.assertEquals(0.0, switchDates.getFirst().durationFrom(switchDate), 1.0e-9);
+        Assertions.assertEquals(1, detectorDates.size());
+        Assertions.assertEquals(0.0, detectorDates.getFirst().durationFrom(switchDate), 1.0e-9);
+    }
+
+    /** Backward propagation needs a {@link FixedDurationTransitionModel}. */
+    @Test
+    void testBackwardVariableDurationModelThrows() {
+        // GIVEN a model that does not give its duration
+        final TanyginTransitionModel  tanygin = new TanyginTransitionModel(60.0, AngularDerivativesFilter.USE_RR);
+        final AttitudeTransitionModel model   = tanygin::withBoundaries;
+
+        // WHEN
+        final OrekitException oe = Assertions.assertThrows(OrekitException.class, () -> propagateBackward(model, null));
+
+        // THEN
+        Assertions.assertEquals(OrekitMessages.BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL, oe.getSpecifier());
+    }
+
+    private void propagateBackward(final AttitudeTransitionModel model, final AttitudeSwitchHandler handler) {
+        final AttitudeProvider  past     = new FrameAlignedProvider(Rotation.IDENTITY);
+        final AttitudeProvider  future   = new FrameAlignedProvider(new Rotation(Vector3D.PLUS_I, 1.0, RotationConvention.VECTOR_OPERATOR));
+        final AttitudesSequence sequence = new AttitudesSequence();
+        sequence.resetActiveProvider(future);
+        sequence.addSwitchingCondition(past, future,
+                                       new DateDetector(shortTransitionEpoch().shiftedBy(-300.0)).withHandler(new ContinueOnEvent()),
+                                       true, false, model, handler);
+
+        final Orbit orbit = new KeplerianOrbit(7.0e6, 0.01, 1.0, 0.0, 0.0, 0.0, PositionAngleType.TRUE,
+                                               FramesFactory.getGCRF(), shortTransitionEpoch(), Constants.WGS84_EARTH_MU);
+        final Propagator propagator = new KeplerianPropagator(orbit);
+        propagator.setAttitudeProvider(sequence);
+        propagator.propagate(shortTransitionEpoch().shiftedBy(-600.0));
+    }
+
+    /** Fixed-duration model written from the interface only, counting its bindings. */
+    private static class CountingFixedDurationModel implements FixedDurationTransitionModel {
+
+        private final TanyginTransitionModel model;
+        private int                          bindings;
+
+        CountingFixedDurationModel(final double duration) {
+            this.model = new TanyginTransitionModel(duration, AngularDerivativesFilter.USE_RR);
+        }
+
+        @Override
+        public double getTransitionDuration() {
+            return model.getTransitionDuration();
+        }
+
+        @Override
+        public AttitudeTransitionProvider withBoundaries(final AttitudeProvider past, final AttitudeProvider future,
+                                                         final SpacecraftState state, final boolean forward) {
+            bindings++;
+            return model.withBoundaries(past, future, state, forward);
+        }
+
     }
 
     private static class Handler implements AttitudeSwitchHandler {

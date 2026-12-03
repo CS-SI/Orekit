@@ -55,7 +55,7 @@ import org.orekit.utils.PVCoordinatesProvider;
  * @since 14.0
  */
 public abstract class AbstractFixedDurationTransitionModel<M extends AbstractFixedDurationTransitionModel<M>>
-    implements AttitudeTransitionModel {
+    implements FixedDurationTransitionModel {
 
     /** Transition duration (s). */
     private final double transitionDuration;
@@ -101,9 +101,8 @@ public abstract class AbstractFixedDurationTransitionModel<M extends AbstractFix
         return create(transitionDuration, newPvProvider);
     }
 
-    /** Get the transition duration.
-     * @return transition duration (s)
-     */
+    /** {@inheritDoc} */
+    @Override
     public double getTransitionDuration() {
         return transitionDuration;
     }
@@ -114,12 +113,6 @@ public abstract class AbstractFixedDurationTransitionModel<M extends AbstractFix
      */
     public PVCoordinatesProvider getPVCoordinatesProvider() {
         return pvProvider;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean isFixedDuration() {
-        return true;
     }
 
     /** {@inheritDoc} */

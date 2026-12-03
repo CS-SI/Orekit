@@ -41,6 +41,7 @@ import org.orekit.propagation.SpacecraftState;
  * @author Thomas Mounigan
  * @author Jérôme Tabeaud
  * @since 14.0
+ * @see FixedDurationTransitionModel
  * @see AttitudeTransitionProvider
  * @see AttitudesSequence
  */
@@ -55,12 +56,6 @@ public interface AttitudeTransitionModel {
      * and {@link BoundedAttitudeProvider#getMaxDate() max} dates delimit the transition window.
      * Fixed-duration models may evaluate the opposite law again at each query of the returned provider
      * (see {@link AbstractFixedDurationTransitionModel}).
-     * </p>
-     * <p>
-     * <strong>Performance.</strong> This method is called once per switch event occurrence, and also on
-     * every evaluation of the event function in backward propagation (which is restricted to
-     * {@link #isFixedDuration() fixed-duration} models). Implementations of fixed-duration models should therefore
-     * keep it inexpensive; variable-duration models may resolve the boundaries and the duration here.
      * </p>
      * <p>
      * <strong>Duration.</strong> When used in an {@link AttitudesSequence}, the resolved transition
@@ -78,14 +73,5 @@ public interface AttitudeTransitionModel {
      */
     AttitudeTransitionProvider withBoundaries(AttitudeProvider past, AttitudeProvider future,
                                               SpacecraftState state, boolean forward);
-
-    /** Whether this transition model has a fixed duration or not.
-     * <p>
-     * A fixed-duration slew has a predetermined duration independent of the boundary attitudes.
-     * Only fixed-duration models can be used in backward propagation by an {@link AttitudesSequence}.
-     * </p>
-     * @return true if the transition model has a fixed duration, false otherwise
-     */
-    boolean isFixedDuration();
 
 }

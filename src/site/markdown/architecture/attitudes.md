@@ -125,6 +125,8 @@ Instantaneous switches are the purpose of the `AttitudesSwitcher` class.
 The transition is described by an `AttitudeTransitionModel`, from the
 `org.orekit.attitudes.transitions.models` package, given to `addSwitchingCondition`.
 A model is a reusable template that carries only the parameters of the transition.
+A model whose duration is known before the switch implements `FixedDurationTransitionModel`;
+only these models can be used in backward propagation.
 When the switch event occurs, it is bound to the two laws and to the spacecraft state,
 and becomes an `AttitudeTransitionProvider`, from the
 `org.orekit.attitudes.transitions.providers` package, covering the transition window.

@@ -69,7 +69,10 @@
 
           interface AttitudeTransitionModel {
             +withBoundaries(past, future, state, forward)
-            +isFixedDuration()
+          }
+
+          interface FixedDurationTransitionModel {
+            +getTransitionDuration()
           }
 
           abstract class "AbstractFixedDurationTransitionModel<M>" as AbstractFixedDurationTransitionModel {
@@ -78,7 +81,6 @@
             --
             +withPVCoordinatesProvider(pvProvider) : M
             +withBoundaries(past, future, state, forward)
-            +isFixedDuration() = true
             +getTransitionDuration()
             +getPVCoordinatesProvider()
             #{abstract} create(transitionDuration, pvProvider) : M
@@ -112,7 +114,8 @@
       AttitudeProvider         <|.. BoundedAttitudeProvider
       AttitudesSequence        ..|> AttitudeProvider
       AttitudesSequence "*" o--> AttitudeTransitionModel
-      AttitudeTransitionModel  <|.. AbstractFixedDurationTransitionModel
+      AttitudeTransitionModel  <|-- FixedDurationTransitionModel
+      FixedDurationTransitionModel <|.. AbstractFixedDurationTransitionModel
       AbstractFixedDurationTransitionModel <|-- TanyginTransitionModel
       AttitudeTransitionModel  .down.> AttitudeTransitionProvider : withBoundaries
       TanyginTransitionModel   ..> TimeStampedAngularCoordinatesHermiteInterpolator : interpolates with

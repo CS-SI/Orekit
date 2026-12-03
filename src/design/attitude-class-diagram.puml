@@ -141,7 +141,10 @@
 
         interface AttitudeTransitionModel {
           +AttitudeTransitionProvider withBoundaries(past, future, state, forward)
-          +boolean isFixedDuration()
+        }
+
+        interface FixedDurationTransitionModel {
+          +double getTransitionDuration()
         }
 
         abstract class "AbstractFixedDurationTransitionModel<M>" as AbstractFixedDurationTransitionModel
@@ -209,7 +212,8 @@
       Switch "1" o--> AttitudeTransitionModel
       AttitudeTransitionModel ..> AttitudeTransitionProvider : withBoundaries
       BoundedAttitudeProvider <|-- AttitudeTransitionProvider
-      AttitudeTransitionModel <|.. AbstractFixedDurationTransitionModel
+      AttitudeTransitionModel <|-- FixedDurationTransitionModel
+      FixedDurationTransitionModel <|.. AbstractFixedDurationTransitionModel
       AbstractFixedDurationTransitionModel <|-- TanyginTransitionModel
 
       note bottom of AttitudeInterpolator

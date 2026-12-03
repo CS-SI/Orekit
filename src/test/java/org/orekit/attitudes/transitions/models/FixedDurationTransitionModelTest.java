@@ -118,7 +118,6 @@ class FixedDurationTransitionModelTest {
         final AbstractFixedDurationTransitionModel<?> configured = model.withPVCoordinatesProvider(orbit);
 
         // THEN
-        Assertions.assertTrue(model.isFixedDuration());
         Assertions.assertEquals(DURATION, model.getTransitionDuration(), 0.0);
         Assertions.assertNull(model.getPVCoordinatesProvider());
         Assertions.assertSame(model.getClass(), configured.getClass());

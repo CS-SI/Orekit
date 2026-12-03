@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.orekit.Utils;
 import org.orekit.attitudes.transitions.models.AttitudeTransitionModel;
+import org.orekit.attitudes.transitions.models.FixedDurationTransitionModel;
 import org.orekit.attitudes.transitions.models.TanyginTransitionModel;
 import org.orekit.attitudes.transitions.providers.AttitudeTransitionProvider;
 import org.orekit.bodies.GeodeticPoint;
@@ -161,7 +162,7 @@ class AttitudeTransitionsIntegrationTest {
             final boolean first = slew == slew1;
             // fixed-duration models sample the next law along the trajectory of the query, so they end exactly on it;
             // the optimal-time model samples it once, with the Keplerian extrapolation of the switch state orbit
-            final PVCoordinatesProvider endPv = model.isFixedDuration() ? orbitOnly : switches.get(first ? 0 : 1).getOrbit();
+            final PVCoordinatesProvider endPv = model instanceof FixedDurationTransitionModel ? orbitOnly : switches.get(first ? 0 : 1).getOrbit();
             final AbsoluteDate start = slew.getMinDate();
             final AbsoluteDate end   = slew.getMaxDate();
             assertContinuous(slew.getAttitude(orbitOnly, start, inertial),
