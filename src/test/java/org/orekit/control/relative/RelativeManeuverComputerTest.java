@@ -32,6 +32,8 @@ import org.orekit.control.relative.theories.CWTheory;
 import org.orekit.control.relative.theories.YATheory;
 import org.orekit.control.relative.forced.CircularMotion;
 import org.orekit.forces.maneuvers.ImpulseManeuver;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOF;
 import org.orekit.frames.LOFType;
@@ -41,7 +43,9 @@ import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.KeplerianPropagator;
+import org.orekit.propagation.events.ApsideDetector;
 import org.orekit.propagation.events.DateDetector;
+import org.orekit.propagation.events.EventDetector;
 import org.orekit.propagation.relative.clohessywiltshire.ClohessyWiltshireProvider;
 import org.orekit.propagation.relative.maneuver.ClohessyWiltshireManeuver;
 import org.orekit.propagation.relative.maneuver.RelativeManeuver;
@@ -591,25 +595,62 @@ class RelativeManeuverComputerTest {
 		relativeManeuvers.add(new ClohessyWiltshireManeuver(thirdManeuverDetector, thirdDeltaV, cwProvider));
 
 		final List<ImpulseManeuver> impulseManeuvers =
-						RelativeManeuverComputer.convertToImpulseManeuver(relativeManeuvers, targetOrbit.getFrame(), 0);
+						RelativeManeuverComputer.convertToImpulseManeuver(relativeManeuvers,
+																		  targetOrbit.getFrame(),
+																		  targetOrbit, 300);
 
 		final KeplerianPropagator propagator = new KeplerianPropagator(targetOrbit);
 		for (int i = 0; i < impulseManeuvers.size(); i++) {
 			Assertions.assertEquals(maneuverDates.get(i).toDouble(),
 			                        ((DateDetector) impulseManeuvers.get(i).getTrigger()).getDate().toDouble(), 0);
-			// ΔV of the relative maneuver kept as is, rotated at the event using the propagated target state
+			// ΔV of the relative maneuver, rotated to the inertial frame with the target state at the maneuver date
 			final SpacecraftState targetAtManeuver = propagator.propagate(maneuverDates.get(i));
 			final Transform lofToInertial =
 							LOFType.QSW.transformFromInertial(maneuverDates.get(i), targetAtManeuver.getPVCoordinates())
 							           .getInverse();
 			final Vector3D expected = lofToInertial.transformVector(relativeManeuvers.get(i).getDeltaV());
 			final Vector3D impulse = impulseManeuvers.get(i).getImpulseProvider().getImpulse(targetAtManeuver, true);
-			TestUtils.validateVector3D(relativeManeuvers.get(i).getDeltaV(), impulse, 0);
+			TestUtils.validateVector3D(expected, impulse, 1e-12);
 			final Rotation rotation = impulseManeuvers.get(i).getAttitudeOverride()
 			                                          .getAttitudeRotation(targetAtManeuver.getOrbit(),
 			                                                               maneuverDates.get(i),
 			                                                               targetOrbit.getFrame());
 			TestUtils.validateVector3D(expected, rotation.applyInverseTo(impulse), 1e-9);
 		}
+	}
+
+	/** A trigger without a date cannot be converted, the ΔV being frozen at the trigger's date. */
+	@Test
+	void testNonDateTriggerIsRejected() {
+		final KeplerianOrbit target =
+						new KeplerianOrbit(7000e3, 0.001, 0.5, 0.0, 0.0, 0.0, PositionAngleType.MEAN,
+										   FramesFactory.getGCRF(), AbsoluteDate.J2000_EPOCH,
+										   Constants.EIGEN5C_EARTH_MU);
+		final OrekitException thrown = Assertions.assertThrows(OrekitException.class,
+						() -> convert(target, new ApsideDetector(target)));
+		Assertions.assertEquals(OrekitMessages.NON_DATE_RELATIVE_MANEUVER_TRIGGER, thrown.getSpecifier());
+	}
+
+	/** A trigger carrying several dates leaves the date of the maneuver undefined. */
+	@Test
+	void testMultipleDatesTriggerIsRejected() {
+		final AbsoluteDate epoch = AbsoluteDate.J2000_EPOCH;
+		final KeplerianOrbit target =
+						new KeplerianOrbit(7000e3, 0.001, 0.5, 0.0, 0.0, 0.0, PositionAngleType.MEAN,
+										   FramesFactory.getGCRF(), epoch, Constants.EIGEN5C_EARTH_MU);
+		final OrekitException thrown = Assertions.assertThrows(OrekitException.class,
+						() -> convert(target, new DateDetector(epoch, epoch.shiftedBy(1000.))));
+		Assertions.assertEquals(OrekitMessages.MULTI_DATE_RELATIVE_MANEUVER_TRIGGER, thrown.getSpecifier());
+	}
+
+	/** Convert a single Clohessy-Wiltshire maneuver triggered by the given detector.
+	 * @param target  target orbit
+	 * @param trigger trigger of the maneuver
+	 */
+	private static void convert(final KeplerianOrbit target, final EventDetector trigger) {
+		RelativeManeuverComputer.convertToImpulseManeuver(
+						List.of(new ClohessyWiltshireManeuver(trigger,Vector3D.PLUS_I,
+																 new ClohessyWiltshireProvider(target))),
+						target.getFrame(), target, 300);
 	}
 }

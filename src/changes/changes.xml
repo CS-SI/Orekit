@@ -20,6 +20,9 @@
   </properties>
   <body>
       <release version="14.0" date="TBD" description="TBD">
+          <action dev="maxime" type="fix" issue="2071">
+              Fix RelativeManeuverComputer.convertToImpulseManeuver DV orientation and detector.
+          </action>
           <action dev="luc" type="fix" issue="2064">
               Fixed singularity in NeQuick computation of azimuth of satellite as seen from ray-periapsis.
           </action>
