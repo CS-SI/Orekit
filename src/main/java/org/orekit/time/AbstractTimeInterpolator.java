@@ -259,7 +259,7 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
          * @param sample            time stamped sample (chronologically sorted)
          */
         protected InterpolationData(final AbsoluteDate interpolationDate, final Collection<? extends T> sample) {
-            this(interpolationDate, (sample instanceof List) ? (List<T>) sample : new ArrayList<>(sample));
+            this(interpolationDate, (sample instanceof List) ? (List<? extends T>) sample : new ArrayList<>(sample));
         }
 
         /**

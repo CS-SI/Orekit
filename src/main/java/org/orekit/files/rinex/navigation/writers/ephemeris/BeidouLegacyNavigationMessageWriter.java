@@ -54,7 +54,9 @@ public class BeidouLegacyNavigationMessageWriter
         writer.indentLine(header);
         writer.writeDouble(message.getIDot(), RinexNavigationParser.RAD_PER_S);
         writer.writeEmpty();
-        writer.writeInt(new GNSSDate(message.getDate(), SatelliteSystem.BEIDOU).getWeekNumber());
+        writer.writeInt(new GNSSDate(message.getDate(),
+                                     SatelliteSystem.BEIDOU,
+                                     message.getTimeScales()).getWeekNumber());
         writer.writeEmpty();
         writer.finishLine();
     }

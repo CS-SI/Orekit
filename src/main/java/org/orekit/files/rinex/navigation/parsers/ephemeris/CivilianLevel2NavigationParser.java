@@ -102,7 +102,7 @@ public abstract class CivilianLevel2NavigationParser<T extends CivilianNavigatio
         final ParseInfo parseInfo = getParseInfo();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         factory.setFlags(getParseInfo().parseInt3());
         parseInfo.closePendingRecord();
     }
