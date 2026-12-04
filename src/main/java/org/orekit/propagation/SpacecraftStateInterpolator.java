@@ -627,9 +627,9 @@ public class SpacecraftStateInterpolator extends AbstractTimeInterpolator<Spacec
             for (final Map.Entry<String, List<Pair<AbsoluteDate, T>>> entry : additionalSamples.entrySet()) {
                 // Get current entry
                 final List<Pair<AbsoluteDate, T>> currentAdditionalSamples = entry.getValue();
-                final T currentInterpolatedAdditional;
+                final Object currentInterpolatedAdditional;
                 if (currentAdditionalSamples.getFirst().getValue() instanceof double[]) {
-                    currentInterpolatedAdditional = (T) interpolateAdditionalSamples(interpolationDate, currentAdditionalSamples);
+                    currentInterpolatedAdditional = interpolateAdditionalSamples(interpolationDate, currentAdditionalSamples);
                 } else {
                     currentInterpolatedAdditional = currentAdditionalSamples.stream()
                                                                             .filter(pair -> pair.getKey().isAfter(interpolationDate))
