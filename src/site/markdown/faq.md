@@ -176,6 +176,7 @@ Math to Hipparchus
   Orekit 13.1.8  | Hipparchus          4.0.3
   Orekit 13.1.9  | Hipparchus          4.0.3
   Orekit 13.1.10 | Hipparchus          4.0.3
+  Orekit 14.0   | Hipparchus          5.0
 
 
 ### Maven failed to compile Orekit and complained about a missing artifact.
