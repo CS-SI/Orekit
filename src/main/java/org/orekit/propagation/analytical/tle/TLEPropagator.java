@@ -642,7 +642,7 @@ public abstract class TLEPropagator extends AbstractAnalyticalPropagator impleme
                       tle.getMeanMotionSecondDerivative(),
                       tle.getE(), tle.getI(), tle.getPerigeeArgument(), tle.getRaan(),
                       tle.getMeanAnomaly(), tle.getRevolutionNumberAtEpoch(),
-                      bStarDriver.getValue());
+                      bStarDriver.getValue(), tle.getUtc());
         initializeTle(tle);
     }
 

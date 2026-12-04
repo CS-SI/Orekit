@@ -512,13 +512,16 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         //Create the auxiliary object
         final FieldAuxiliaryElements<T> aux = new FieldAuxiliaryElements<>(mean.getOrbit(), I);
 
+        @SuppressWarnings("unchecked")
+        final FieldSpacecraftState<T>[] meanStates = new FieldSpacecraftState[] { mean };
+
         // Set the force models
         final List<FieldShortPeriodTerms<T>> shortPeriodTerms = new ArrayList<>();
         for (final DSSTForceModel force : forces) {
             force.registerAttitudeProvider(attitudeProvider);
             shortPeriodTerms.addAll(force.initializeShortPeriodTerms(aux, PropagationType.OSCULATING,
                                                                      force.getParameters(mean.getDate().getField())));
-            force.updateShortPeriodTerms(force.getParameters(mean.getDate().getField()), mean);
+            force.updateShortPeriodTerms(force.getParameters(mean.getDate().getField()), meanStates);
         }
 
         final FieldEquinoctialOrbit<T> osculatingOrbit = computeOsculatingOrbit(mean, shortPeriodTerms);
@@ -679,8 +682,10 @@ public class FieldDSSTPropagator<T extends CalculusFieldElement<T>> extends Fiel
         if (type == PropagationType.OSCULATING) {
             final FieldShortPeriodicsHandler spHandler = new FieldShortPeriodicsHandler(forceModels);
             // Compute short periodic coefficients for this point
+            @SuppressWarnings("unchecked")
+            final FieldSpacecraftState<T>[] meanStates = new FieldSpacecraftState[] { initialState };
             for (DSSTForceModel forceModel : forceModels) {
-                forceModel.updateShortPeriodTerms(forceModel.getParameters(getField()), initialState);
+                forceModel.updateShortPeriodTerms(forceModel.getParameters(getField()), meanStates);
 
             }
             final Collection<FieldODEStepHandler<T>> stepHandlers = new ArrayList<>();

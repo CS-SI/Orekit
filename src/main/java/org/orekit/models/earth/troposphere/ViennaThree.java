@@ -314,6 +314,7 @@ public class ViennaThree extends AbstractVienna {
      * @return Legendre polynomials for the point
      * @since 14.0
      */
+    @SuppressWarnings("unchecked")
     private synchronized <T extends CalculusFieldElement<T>> FieldLegendrePolynomials<T>
         getPolynomials(final FieldGeodeticPoint<T> point) {
         if (!point.getLatitude().equals(cachedLatitudeF)) {

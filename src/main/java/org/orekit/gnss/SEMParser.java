@@ -296,7 +296,7 @@ public class SEMParser extends AbstractSelfFeedingLoader implements DataLoader {
             factory.setSatConfiguration(Integer.parseInt(token[0].trim()));
 
             // Adds the almanac to the list
-            factory.setTimeOfEphemeris(new GNSSDate(week, toa, factory.getSystem()));
+            factory.setTimeOfEphemeris(new GNSSDate(week, toa, factory.getSystem(), factory.getTimeScales()));
             almanacs.add(factory.createFromDrivers());
 
             // Adds the PRN to the list

@@ -81,7 +81,7 @@ public class GalileoParser
         final GalileoNavigationMessageFactory factory = getFactory();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         parseInfo.closePendingRecord();
     }
 
