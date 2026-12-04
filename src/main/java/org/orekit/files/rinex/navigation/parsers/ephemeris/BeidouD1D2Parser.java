@@ -73,7 +73,7 @@ public class BeidouD1D2Parser
         final BeidouLegacyNavigationMessageFactory factory = getFactory();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         factory.setAodc(parseInfo.parseInt2());
         parseInfo.closePendingRecord();
     }

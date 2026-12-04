@@ -57,7 +57,10 @@ public class BeidouCivilianNavigationMessageWriter
         writer.writeDouble(message.getIDot(), RinexNavigationParser.RAD_PER_S);
         writer.writeDouble(message.getDeltaN0Dot(), RinexNavigationParser.RAD_PER_S2);
         writer.writeInt(message.getSatelliteType().getIntegerId());
-        writer.writeDouble(new GNSSDate(message.getDate(), SatelliteSystem.BEIDOU).getSecondsInWeek(), Unit.SECOND);
+        writer.writeDouble(new GNSSDate(message.getDate(),
+                                        SatelliteSystem.BEIDOU,
+                                        message.getTimeScales()).getSecondsInWeek(),
+                           Unit.SECOND);
         writer.finishLine();
     }
 

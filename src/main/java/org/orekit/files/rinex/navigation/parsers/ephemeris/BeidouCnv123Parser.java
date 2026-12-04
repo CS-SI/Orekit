@@ -116,7 +116,7 @@ public class BeidouCnv123Parser
         if (factory.getBeidouType() == BeidouCivilianType.CNV3) {
             factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                      parseInfo.parseDouble1(Unit.SECOND),
-                                                     factory.getSystem()));
+                                                     factory.getSystem(), parseInfo.getTimeScales()));
             parseInfo.closePendingRecord();
         } else {
             parseSismaiHealthIntegrity();
@@ -130,7 +130,7 @@ public class BeidouCnv123Parser
         final BeidouCivilianNavigationMessageFactory factory = getFactory();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         // field 2 is spare
         // field 3 is spare
         factory.setIode(parseInfo.parseInt4());

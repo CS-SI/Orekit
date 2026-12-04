@@ -86,7 +86,7 @@ public class NavICLnavParser
         final NavICLegacyNavigationMessageFactory factory = getFactory();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         // there is no fit interval in NavIC L message
         parseInfo.closePendingRecord();
     }

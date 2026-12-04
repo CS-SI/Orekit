@@ -79,7 +79,7 @@ public class NavICL1NvParser
         final NavICL1NvNavigationMessageFactory factory = getFactory();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         parseInfo.closePendingRecord();
     }
 

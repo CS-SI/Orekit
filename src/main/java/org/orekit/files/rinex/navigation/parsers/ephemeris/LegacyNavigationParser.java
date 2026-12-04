@@ -76,7 +76,7 @@ public abstract class LegacyNavigationParser<T extends LegacyNavigationMessage<T
         final F factory = getFactory();
         factory.setTransmissionTime(new GNSSDate(factory.getTimeOfEphemeris().getWeekNumber(),
                                                  parseInfo.parseDouble1(Unit.SECOND),
-                                                 factory.getSystem()));
+                                                 factory.getSystem(), parseInfo.getTimeScales()));
         factory.setFitInterval(parseInfo.parseInt2());
         parseInfo.closePendingRecord();
     }

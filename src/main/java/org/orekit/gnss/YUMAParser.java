@@ -336,7 +336,8 @@ public class YUMAParser extends AbstractSelfFeedingLoader implements DataLoader 
                     // Gets the week number
                     factory.setTimeOfEphemeris(new GNSSDate(Integer.parseInt(entry.getValue()),
                                                             factory.getTimeDriver().getValue(),
-                                                            factory.getSystem()));
+                                                            factory.getSystem(),
+                                                            factory.getTimeScales()));
                     checks[12] = true;
                 } else {
                     // Unknown entry: the file is not a YUMA file
