@@ -593,10 +593,9 @@ public class FieldSpacecraftStateInterpolator<KK extends CalculusFieldElement<KK
 
                 // Get current entry
                 final List<Pair<FieldAbsoluteDate<KK>, O>> currentAdditionalSamples = entry.getValue();
-                final O currentInterpolatedAdditional;
+                final Object currentInterpolatedAdditional;
                 if (currentAdditionalSamples.getFirst().getValue() instanceof CalculusFieldElement[]) {
-                    //noinspection unchecked
-                    currentInterpolatedAdditional = (O) interpolateAdditionalSamples(field, interpolationDate, currentAdditionalSamples);
+                    currentInterpolatedAdditional = interpolateAdditionalSamples(field, interpolationDate, currentAdditionalSamples);
                 } else {
                     currentInterpolatedAdditional = currentAdditionalSamples.stream()
                             .filter(pair -> pair.getKey().isAfter(interpolationDate))

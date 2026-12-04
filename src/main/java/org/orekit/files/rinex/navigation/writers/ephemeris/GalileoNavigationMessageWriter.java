@@ -56,7 +56,9 @@ public class GalileoNavigationMessageWriter
         writer.writeDouble(message.getIDot(), RinexNavigationParser.RAD_PER_S);
         writer.writeInt(message.getDataSource());
         // BEWARE! In Rinex files, week number is aligned with GPS for Galileo too
-        writer.writeInt(new GNSSDate(message.getDate(), SatelliteSystem.GPS).getWeekNumber());
+        writer.writeInt(new GNSSDate(message.getDate(),
+                                     SatelliteSystem.GPS,
+                                     message.getTimeScales()).getWeekNumber());
         writer.finishLine();
     }
 

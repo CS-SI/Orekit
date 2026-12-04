@@ -141,7 +141,7 @@ public abstract class AbstractNavigationParser<T extends AbstractNavigationMessa
     public void parseLine05() {
         factory.getIDotDriver().setValue(parseInfo.parseDouble1(RinexNavigationParser.RAD_PER_S));
         factory.setTimeOfEphemeris(new GNSSDate(parseInfo.parseInt3(), factory.getTimeDriver().getValue(),
-                                                factory.getSystem()));
+                                                factory.getSystem(), parseInfo.getTimeScales()));
     }
 
 }

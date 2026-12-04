@@ -346,6 +346,7 @@ public class FieldEventSlopeFilter<D extends FieldEventDetector<T>, T extends Ca
          * @param detector sloped filter detector
          * @return cast detector
          */
+        @SuppressWarnings("unchecked")
         private FieldEventSlopeFilter<D, T> castDetector(final FieldEventDetector<T> detector) {
             return (FieldEventSlopeFilter<D, T>) detector;
         }
