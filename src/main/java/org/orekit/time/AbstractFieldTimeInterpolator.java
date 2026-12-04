@@ -284,7 +284,7 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
          */
         protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate,
                                     final Collection<? extends T> sample) {
-            this(interpolationDate, (sample instanceof List) ? (List<T>) sample : new ArrayList<>(sample));
+            this(interpolationDate, (sample instanceof List) ? (List<? extends T>) sample : new ArrayList<>(sample));
         }
 
         /**
@@ -298,7 +298,7 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
          * @param interpolationDate interpolation date
          * @param sample            time stamped sample (chronologically sorted)
          */
-        protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate, final List<T> sample) {
+        protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate, final List<? extends T> sample) {
 
             // Check if there is enough sample points
             final int nbInterpolationPoints = getNbInterpolationPoints();
