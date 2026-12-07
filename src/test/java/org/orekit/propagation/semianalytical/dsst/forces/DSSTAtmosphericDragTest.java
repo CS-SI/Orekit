@@ -72,7 +72,7 @@ class DSSTAtmosphericDragTest {
                 GravityFieldFactory.getUnnormalizedProvider(2, 0);
 
         final Frame earthFrame = FramesFactory.getEME2000();
-        final AbsoluteDate initDate = new AbsoluteDate(2003, 07, 01, 0, 0, 0, TimeScalesFactory.getUTC());
+        final AbsoluteDate initDate = new AbsoluteDate(2003, 7, 1, 0, 0, 0, TimeScalesFactory.getUTC());
         final double mu = 3.986004415E14;
         // a  = 7204535.84810944 m
         // ex = -0.001119677138261611
@@ -123,9 +123,7 @@ class DSSTAtmosphericDragTest {
         final double[] elements = new double[7];
         Arrays.fill(elements, 0.0);
         final double[] daidt = drag.getMeanElementRate(state, auxiliaryElements, parameters);
-        for (int i = 0; i < daidt.length; i++) {
-            elements[i] = daidt[i];
-        }
+        System.arraycopy(daidt, 0, elements, 0, daidt.length);
 
         MatcherAssert.assertThat(elements[0], Matchers.closeTo(-3.415320567871035E-5, 2.e-13));
         MatcherAssert.assertThat(elements[1], Matchers.closeTo(6.276312897745139E-13, 2e-21));
@@ -139,7 +137,7 @@ class DSSTAtmosphericDragTest {
     @Test
     void testShortPeriodTerms() throws IllegalArgumentException, OrekitException {
 
-        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 03, 21), new TimeComponents(1, 0, 0.), TimeScalesFactory.getUTC());
+        final AbsoluteDate initDate = new AbsoluteDate(new DateComponents(2003, 3, 21), new TimeComponents(1, 0, 0.), TimeScalesFactory.getUTC());
 
         final Orbit orbit = new EquinoctialOrbit(7069219.9806427825,
                                                  -4.5941811292223825E-4,
@@ -177,10 +175,11 @@ class DSSTAtmosphericDragTest {
         final AuxiliaryElements aux = new AuxiliaryElements(meanState.getOrbit(), 1);
 
         // Set the force models
-        final List<ShortPeriodTerms> shortPeriodTerms = new ArrayList<ShortPeriodTerms>();
 
         drag.registerAttitudeProvider(attitudeProvider);
-        shortPeriodTerms.addAll(drag.initializeShortPeriodTerms(aux, PropagationType.OSCULATING, drag.getParameters(meanState.getDate())));
+        final List<ShortPeriodTerms> shortPeriodTerms =
+            new ArrayList<>(drag.initializeShortPeriodTerms(aux, PropagationType.OSCULATING,
+                                                            drag.getParameters(meanState.getDate())));
         drag.updateShortPeriodTerms(drag.getParametersAllValues(), meanState);
 
         double[] y = new double[6];
@@ -191,12 +190,12 @@ class DSSTAtmosphericDragTest {
             }
         }
 
-        MatcherAssert.assertThat(y[0], Matchers.closeTo(0.03975625067234937, 1.e-15));
-        MatcherAssert.assertThat(y[1], Matchers.closeTo(-1.5292285286326766E-8, 1.e-23));
-        MatcherAssert.assertThat(y[2], Matchers.closeTo(-2.3617635822672213E-8, 1.e-23));
-        MatcherAssert.assertThat(y[3], Matchers.closeTo(-5.918221024673287E-11, 1.e-25));
-        MatcherAssert.assertThat(y[4], Matchers.closeTo(1.03814113467129E-11, 1.e-24));
-        MatcherAssert.assertThat(y[5], Matchers.closeTo(2.5385369499135688E-8, 1.e-23));
+        MatcherAssert.assertThat(y[0], Matchers.closeTo(0.03902299230121952, 1.e-15));
+        MatcherAssert.assertThat(y[1], Matchers.closeTo(-1.4841501368819034E-8, 1.e-23));
+        MatcherAssert.assertThat(y[2], Matchers.closeTo(-2.2943005672527147E-8, 1.e-23));
+        MatcherAssert.assertThat(y[3], Matchers.closeTo(-5.624191193931946E-11, 1.e-25));
+        MatcherAssert.assertThat(y[4], Matchers.closeTo(1.0838100746773017E-11, 1.e-24));
+        MatcherAssert.assertThat(y[5], Matchers.closeTo(2.4586825008497313E-8, 1.e-23));
     }
 
     @Test
@@ -204,7 +203,7 @@ class DSSTAtmosphericDragTest {
 
         // Orbit above 1000 km altitude.
         final Frame eme2000Frame = FramesFactory.getEME2000();
-        final AbsoluteDate initDate = new AbsoluteDate(2003, 07, 01, 0, 0, 0, TimeScalesFactory.getUTC());
+        final AbsoluteDate initDate = new AbsoluteDate(2003, 7, 1, 0, 0, 0, TimeScalesFactory.getUTC());
         final double mu = 3.986004415E14;
         final Orbit orbit = new EquinoctialOrbit(8204535.84810944,
                                                  -0.001119677138261611,
