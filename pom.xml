@@ -3,7 +3,7 @@
   <groupId>org.orekit</groupId>
   <artifactId>orekit</artifactId>
   <packaging>jar</packaging>
-  <version>14.0</version>
+  <version>14.1-SNAPSHOT</version>
   <name>OREKIT</name>
   <url>https://www.orekit.org/</url>
 
