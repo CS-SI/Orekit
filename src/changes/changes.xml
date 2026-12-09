@@ -19,7 +19,7 @@
     <title>Orekit Changes</title>
   </properties>
   <body>
-      <release version="14.0" date="TBD" description="TBD">
+      <release version="14.0" date="2026-12-09" description="14.0 is a major release.">
           <action dev="maxime" type="fix" issue="2071">
               Fix RelativeManeuverComputer.convertToImpulseManeuver DV orientation and detector.
           </action>
@@ -85,7 +85,7 @@
           <action dev="luc" type="add" issue="2005">
               Added an allowNonChronological boolean parameter to TimeInterval.of.
           </action>
-          <action dev="luc" type="add" >
+          <action dev="luc" type="add">
               Added validity interval for ParameterDrivers.
           </action>
           <action dev="ltafur" type="update" issue="2003">
@@ -613,10 +613,7 @@
             Exposed Alpha-5 satellite number parsing in TLE class.
         </action>
     </release>
-    <release version="13.1.6" date="2026-06-03" description="Orekit 13.1.6 is a patch release.
-                                                             It solves various bugs related to CCSDS parsing and writing, DSST
-                                                             propagation, and GNSS combination of measurements. This version
-                                                             also includes performance improvements in interpolation.">
+    <release version="13.1.6" date="2026-06-03" description="Orekit 13.1.6 is a patch release.                                                              It solves various bugs related to CCSDS parsing and writing, DSST                                                              propagation, and GNSS combination of measurements. This version                                                              also includes performance improvements in interpolation.">
       <action dev="bryan" type="fix" issue="1964">
           Fixed empty NDM generation to include mandatory ndm tags.
       </action>
@@ -3113,7 +3110,7 @@
         Take additional derivatives into account in {Field}SpacecraftState.shiftedBy.
       </action>
     </release>
-    <release version="11.1" date="2022-02-14" description="Version 11.1 is a minor release of Orekit.              It includes both new features and bug fixes. New features introduced              in 11.1 are: the estimation of maneuver start/stop time, the Brouwer-Lyddane              orbit propagation model with Warren Phipps&#x2019; correction for the critical              inclination of 63.4&#xB0; and the perturbative acceleration due to atmospheric              drag, the Extended Semi-analytical Kalman Filter, a new API for              State Transition Matrix and Jacobian matrices computation, orbit              determination  using analytical propagation models, parsing of ICGEM V2.0 format.              This release includes important fixes in CCSDS files, TimeSpanMap, and              display of dates. See the list below for a full description of the changes.">
+    <release version="11.1" date="2022-02-14" description="Version 11.1 is a minor release of Orekit.              It includes both new features and bug fixes. New features introduced              in 11.1 are: the estimation of maneuver start/stop time, the Brouwer-Lyddane              orbit propagation model with Warren Phipps’ correction for the critical              inclination of 63.4° and the perturbative acceleration due to atmospheric              drag, the Extended Semi-analytical Kalman Filter, a new API for              State Transition Matrix and Jacobian matrices computation, orbit              determination  using analytical propagation models, parsing of ICGEM V2.0 format.              This release includes important fixes in CCSDS files, TimeSpanMap, and              display of dates. See the list below for a full description of the changes.">
       <action dev="luc" type="fix" issue="722">
         Prefer values from Bulletin B rather than Bulletin A if both are present
         in rapid data column format. This handling of priority was already in
@@ -4419,13 +4416,13 @@
         are simultaneous (which occurs a lot in GNSS), and ensuring no
         measurements are lost if stored in SortedSet
       </action>
-      <action dev="luc" type="add" due-to="Albert Alcarraz Garc&#xED;a">
+      <action dev="luc" type="add" due-to="Albert Alcarraz García">
         Added GNSS code measurements
       </action>
-      <action dev="luc" type="add" due-to="Albert Alcarraz Garc&#xED;a">
+      <action dev="luc" type="add" due-to="Albert Alcarraz García">
         Added GNSS phase measurements (very basic implementation for now, not usable as is)
       </action>
-      <action dev="luc" type="add" due-to="Albert Alcarraz Garc&#xED;a">
+      <action dev="luc" type="add" due-to="Albert Alcarraz García">
         Added loading of RINEX observation files (versions 2 and 3)
       </action>
       <action dev="luc" type="fix">
@@ -4589,7 +4586,7 @@
         Fixed a singularity error in derivatives for perfectly circular orbits in DSST third body force model.
         Fixes issue #364.
       </action>
-      <action dev="luc" type="fix" due-to="Lucian B&#x103;rbulescu">
+      <action dev="luc" type="fix" due-to="Lucian Bărbulescu">
         Fixed an error in array size computation for Hansen coefficients.
         Fixes issue #363.
       </action>
@@ -4766,7 +4763,7 @@
         Fixed infinite recursion when attempting two orbit determinations in row.
         Fixes issue #347.
       </action>
-      <action dev="luc" type="add" due-to="Lars N&#xE6;sbye Christensen">
+      <action dev="luc" type="add" due-to="Lars Næsbye Christensen">
         Added Danish translations.
         Fixes issue #346.
       </action>
@@ -5172,7 +5169,7 @@
         Added a protection against low altitudes in JB2006 model.
         Fixes issue #214
       </action>
-      <action dev="luc" type="fix" due-to="Petrus Hyv&#xF6;nen">
+      <action dev="luc" type="fix" due-to="Petrus Hyvönen">
         Enlarged access to SGP4 and DeepSDP4 propagators.
         Fixes issue #207
       </action>
@@ -6289,15 +6286,15 @@
         cases reducing local precision at event occurrence, reducing max step size is often
         sufficient to compensate for this drawback
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         all propagators, including analytical ones or tabulated ones can now be used for
         event detection. Of course for tabulated propagators, setting up an event that
         would try to reset the state triggers an error when the event occurs
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         propagation can now be done between two dates, regardless of the date of the initial state
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         attitude can be specified either using a date only thanks to a new AttitudeLaw interface
         or using a date, a position-velocity provider and a frame (which can be any frame) thanks
         to a new AttitudeProvider interface, wrappers have been added to convert between the two
@@ -6450,7 +6447,7 @@
       <action dev="luc" type="fix">
         fixed deserialization problems of frame singletons, they were not unique any more
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         numerical propagation can now be done either using Cartesian parameters, circular
         parameters, equinoctial parameters, or Keplerian parameters (elliptical or hyperbolic)
         and using mean, eccentric or true position angles for the parameters where it is relevant.
@@ -6458,11 +6455,11 @@
         of any kind of trajectories, including hyperbolic orbits used for interplanetary missions,
         or atmospheric re-entry trajectories
       </action>
-      <action dev="v&#xE9;ronique" type="update">
+      <action dev="véronique" type="update">
         completely revamped the partial derivatives matrices computation using the additional
         equations mechanism
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         added a mechanism to integrate user-supplied additional equations alongside with
         orbital parameters during numerical propagation
       </action>
@@ -6578,7 +6575,7 @@
         contain TLE for several objects in one file, and they may contain some non-TLE lines
         if desired.
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         a new PVCoordinatesProvider interface has been created on top of several existing classes
         and interfaces (orbit propagator, celestial bodies, some moving frames ...). This is a
         major generalization that allows to use either satellites or celestial bodies in many
@@ -6647,7 +6644,7 @@
       <action dev="pascal" type="add">
         added a new EclipseDetector handling either umbra or penumbra entry and exit events.
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         added new CircularFieldOfViewDetector and DihedralFieldOfViewDetector handling
         field of view entry and exit events for any type of target.
       </action>
@@ -6734,7 +6731,7 @@
       <action dev="luc" type="fix" due-to="Aude Privat">
         fixed configuration problems on Windows systems
       </action>
-      <action dev="luc" type="fix" due-to="S&#xE9;bastien Herbini&#xE8;re">
+      <action dev="luc" type="fix" due-to="Sébastien Herbinière">
         fixed a reversed sign in solar radiation pressure
       </action>
       <action dev="pascal" type="update">
@@ -6788,7 +6785,7 @@
       <action dev="luc" type="fix" due-to="Christophe Pipo">
         fixed an error occurring when DE406 JPL ephemerides were loaded before DE405 ones
       </action>
-      <action dev="luc" type="fix" due-to="S&#xE9;bastien Herbini&#xE8;re">
+      <action dev="luc" type="fix" due-to="Sébastien Herbinière">
         fixed an error in EGM potential file loader
       </action>
       <action dev="luc" type="update">
@@ -6822,7 +6819,7 @@
       <action dev="luc" type="update">
         updated to latest version of commons-math.
       </action>
-      <action dev="luc" type="add" due-to="Silvia R&#xED;os Berganti&#xF1;os">
+      <action dev="luc" type="add" due-to="Silvia Ríos Bergantiños">
         added galician localization for error messages.
       </action>
       <action dev="luc" type="fix" due-to="Guylaine Prat">
@@ -6930,10 +6927,10 @@
         Added methods to get zenith, nadir, north, south, east and west direction for
         any GeodeticPoint.
       </action>
-      <action dev="luc" type="add" due-to="Silvia R&#xED;os Berganti&#xF1;os">
+      <action dev="luc" type="add" due-to="Silvia Ríos Bergantiños">
         Added spanish localization for error messages.
       </action>
-      <action dev="luc" type="add" due-to="Espen Bj&#xF8;rntvedt">
+      <action dev="luc" type="add" due-to="Espen Bjørntvedt">
         Added norse localization for error messages.
       </action>
       <action dev="luc" type="add" due-to="Francesco Coccoluto">
