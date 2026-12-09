@@ -19,7 +19,9 @@
     <title>Orekit Changes</title>
   </properties>
   <body>
-      <release version="14.0" date="2026-12-09" description="14.0 is a major release.">
+      <release version="14.1" date="TBD" description="TBD">
+    </release>
+    <release version="14.0" date="2026-12-09" description="14.0 is a major release.">
           <action dev="maxime" type="fix" issue="2071">
               Fix RelativeManeuverComputer.convertToImpulseManeuver DV orientation and detector.
           </action>
@@ -7006,6 +7008,8 @@
         Added the changes page to the generated site.
       </action>
     </release>
-    <release version="3.1" date="2008-07-16" description="This release is the first public release of Orekit."/>
+    <release version="3.1" date="2008-07-16" description="This release is the first public release of Orekit.">
+    </release>
+    
   </body>
 </document>
