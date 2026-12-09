@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -45,7 +45,7 @@ public abstract class AbstractEncodedMessage implements EncodedMessage {
      * </p>
      * @since 12.0
      */
-    public AbstractEncodedMessage() {
+    protected AbstractEncodedMessage() {
         // nothing to do
     }
 
@@ -66,12 +66,12 @@ public abstract class AbstractEncodedMessage implements EncodedMessage {
     public long extractBits(final int n) {
 
         // safety check
-        if (n > 63) {
+        if (n > 64) {
             throw new OrekitException(OrekitMessages.TOO_LARGE_DATA_TYPE, n);
         }
 
         // initialization
-        long value = 0l;
+        long value = 0L;
 
         // bits gathering loop
         int needed = n;

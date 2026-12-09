@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,8 @@
  */
 package org.orekit.estimation.measurements;
 
+import java.util.List;
+
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.stat.descriptive.rank.Median;
@@ -23,9 +25,9 @@ import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.errors.OrekitException;
-import org.orekit.estimation.DSSTContext;
-import org.orekit.estimation.DSSTEstimationTestUtils;
-import org.orekit.orbits.OrbitType;
+import org.orekit.estimation.Context;
+import org.orekit.estimation.EstimationTestUtils;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -34,23 +36,21 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Differentiation;
 import org.orekit.utils.StateFunction;
 
-import java.util.List;
-
 public class DSSTPVTest {
 
     @Test
     public void testStateDerivatives() {
 
-        DSSTContext context = DSSTEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         final DSSTPropagatorBuilder propagatorBuilder =
-                        context.createBuilder(true, 1.0e-6, 60.0, 0.001);
+                        context.createDsst(true, 1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements
-        final Propagator propagator = DSSTEstimationTestUtils.createPropagator(context.initialOrbit,
+        final Propagator propagator = EstimationTestUtils.createPropagator(context.initialOrbit,
                                                                            propagatorBuilder);
         final List<ObservedMeasurement<?>> measurements =
-                        DSSTEstimationTestUtils.createMeasurements(propagator,
+                        EstimationTestUtils.createMeasurements(propagator,
                                                                new PVMeasurementCreator(),
                                                                1.0, 3.0, 300.0);
         propagator.clearStepHandlers();
@@ -74,7 +74,7 @@ public class DSSTPVTest {
                                getEstimatedValue();
                     }
                                                   }, measurement.getDimension(),
-                                                  propagator.getAttitudeProvider(), OrbitType.CARTESIAN,
+                                                  propagator.getAttitudeProvider(), OrbitParamsType.CARTESIAN,
                                                   PositionAngleType.TRUE, 1.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
@@ -105,7 +105,7 @@ public class DSSTPVTest {
     public void testPVWithSingleStandardDeviations() {
 
         // Context
-        DSSTContext context = DSSTEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Dummy P, V, T
         final Vector3D     position = context.initialOrbit.getPosition();
@@ -132,19 +132,19 @@ public class DSSTPVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 1e-25; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -175,7 +175,7 @@ public class DSSTPVTest {
     public void testPVWithVectorStandardDeviations() {
 
         // Context
-        DSSTContext context = DSSTEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Dummy P, V, T
         final Vector3D     position = context.initialOrbit.getPosition();
@@ -205,21 +205,21 @@ public class DSSTPVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[4];
-        pvs[0] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
-        pvs[2] = new PV(date, position, velocity, sigmaPV, baseWeight, sats[2]);
-        pvs[3] = new PV(date, position, velocity, sigmaPV, baseWeight, sats[3]);
+        final PVMeasurement[] pvs = new PVMeasurement[4];
+        pvs[0] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
+        pvs[2] = new PVMeasurement(date, position, velocity, sigmaPV, baseWeight, sats[2]);
+        pvs[3] = new PVMeasurement(date, position, velocity, sigmaPV, baseWeight, sats[3]);
 
         // Tolerance
         final double eps = 1e-25; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -249,7 +249,7 @@ public class DSSTPVTest {
     @Test
     public void testPVWithTwoCovarianceMatrices() {
         // Context
-        DSSTContext context = DSSTEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Dummy P, V, T
         final Vector3D     position = context.initialOrbit.getPosition();
@@ -293,19 +293,19 @@ public class DSSTPVTest {
         final double[] sigmaV = {0.1, 0.2, 0.3};
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, positionP, velocityP, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, positionP, velocityP, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, positionP, velocityP, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, positionP, velocityP, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 6.7e-16; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -336,7 +336,7 @@ public class DSSTPVTest {
     @Test
     public void testPVWithCovarianceMatrix() {
         // Context
-        DSSTContext context = DSSTEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Dummy P, V, T
         final Vector3D     position = context.initialOrbit.getPosition();
@@ -372,19 +372,19 @@ public class DSSTPVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, Pref, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, Pref, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, Pref, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, Pref, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 1.8e-15; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -413,7 +413,7 @@ public class DSSTPVTest {
     @Test
     public void testExceptions() {
         // Context
-        DSSTContext context = DSSTEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.dsstEccentricContext("regular-data:potential:tides");
 
         // Dummy P, V, T
         final Vector3D     position = context.initialOrbit.getPosition();
@@ -424,7 +424,7 @@ public class DSSTPVTest {
 
         // Build with two 3-sized vectors
         try {
-            new PV(date, position, velocity, new double[] {0., 0., 0.}, new double[] {1.}, weight, sat);
+            new PVMeasurement(date, position, velocity, new double[] {0., 0., 0.}, new double[] {1.}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here
@@ -432,7 +432,7 @@ public class DSSTPVTest {
 
         // Build with one 6-sized vector
         try {
-            new PV(date, position, velocity, new double[] {0., 0., 0.}, weight, sat);
+            new PVMeasurement(date, position, velocity, new double[] {0., 0., 0.}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here
@@ -440,7 +440,7 @@ public class DSSTPVTest {
 
         // Build with two 3x3 matrices
         try {
-            new PV(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}},
+            new PVMeasurement(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}},
                    new double[][] {{0., 0.}, {0., 0.}}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
@@ -449,7 +449,7 @@ public class DSSTPVTest {
 
         // Build with one 6x6 matrix
         try {
-            new PV(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}}, weight, sat);
+            new PVMeasurement(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here

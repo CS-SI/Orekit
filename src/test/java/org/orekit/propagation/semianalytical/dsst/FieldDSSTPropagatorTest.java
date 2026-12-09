@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -78,7 +78,7 @@ import org.orekit.orbits.FieldEquinoctialOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.KeplerianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldBoundedPropagator;
 import org.orekit.propagation.FieldEphemerisGenerator;
@@ -114,10 +114,10 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
 
-public class FieldDSSTPropagatorTest {
+class FieldDSSTPropagatorTest {
 
     /** Test designed after fixing issue 1907.
      * It tests that using an apside detector with an osculating DSST propagation doesn't lead to an hyperbolic orbit anymore.
@@ -145,9 +145,9 @@ public class FieldDSSTPropagatorTest {
         forceModels.add(new DSSTTesseral(itrf, Constants.WGS84_EARTH_ANGULAR_VELOCITY, provider));
 
         // Set up DSST propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         final AdaptiveStepsizeFieldIntegrator<Binary64> integrator = new DormandPrince853FieldIntegrator<>(field, 60.0, 3600.0, tol[0], tol[1]);
-        final FieldDSSTPropagator<Binary64> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        final FieldDSSTPropagator<Binary64> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
         for (DSSTForceModel force : forceModels) {
             propagator.addForceModel(force);
         }
@@ -166,7 +166,6 @@ public class FieldDSSTPropagatorTest {
             return Action.RESET_STATE;
         }
     }
-
     /**
      * Test issue #1029 about DSST short period terms computation.
      * Issue #1029 is a regression introduced in version 10.0
@@ -195,9 +194,9 @@ public class FieldDSSTPropagatorTest {
         final FieldEquinoctialOrbit<T> equinoctial = new FieldEquinoctialOrbit<>(orbit);
 
         // create propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-3).getTolerances(equinoctial, OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-3).getTolerances(equinoctial, OrbitParamsType.EQUINOCTIAL);
         final AdaptiveStepsizeFieldIntegrator<T> integrator = new DormandPrince853FieldIntegrator<>(field, 3600.0, 86400.0, tol[0], tol[1]);
-        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
 
         // add force models
         final Frame ecefFrame = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
@@ -328,7 +327,7 @@ public class FieldDSSTPropagatorTest {
         FieldKeplerianOrbit<T> orbit = new FieldKeplerianOrbit<>(
                         zero.add(600e3 + Constants.WGS84_EARTH_EQUATORIAL_RADIUS), zero, zero, zero, zero, zero,
                         PositionAngleType.TRUE, eci, initialDate, zero.add(Constants.EIGEN5C_EARTH_MU));
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         FieldPropagator<T> prop = new FieldDSSTPropagator<>(field,
                         new DormandPrince853FieldIntegrator<>(field, 0.1, 500, tol[0], tol[1]));
         prop.resetInitialState(new FieldSpacecraftState<>(new FieldCartesianOrbit<>(orbit)));
@@ -776,11 +775,11 @@ public class FieldDSSTPropagatorTest {
                         new FieldAbsoluteDate<>(field, 2003, 5, 6, TimeScalesFactory.getUTC()),
                         zero.add(nshp.getMu()));
         T period = orbit.getKeplerianPeriod();
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeFieldIntegrator<T> integrator =
                         new DormandPrince853FieldIntegrator<>(field, period.getReal() / 100, period.getReal() * 100, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(period.multiply(10.).getReal());
-        FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.MEAN);
+        FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.MEAN);
         OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
                                                       Constants.WGS84_EARTH_FLATTENING,
                                                       FramesFactory.getGTOD(false));
@@ -834,11 +833,11 @@ public class FieldDSSTPropagatorTest {
                         new FieldAbsoluteDate<>(field, 2003, 5, 6, TimeScalesFactory.getUTC()),
                         zero.add(nshp.getMu()));
         T period = orbit.getKeplerianPeriod();
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeFieldIntegrator<T> integrator =
                         new DormandPrince853FieldIntegrator<>(field, period.getReal() / 100, period.getReal() * 100, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(period.multiply(10.).getReal());
-        FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
         OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
                                                       Constants.WGS84_EARTH_FLATTENING,
                                                       FramesFactory.getGTOD(false));
@@ -898,11 +897,11 @@ public class FieldDSSTPropagatorTest {
         // build integrator
         final T minStep = initialState.getOrbit().getKeplerianPeriod().multiply(0.1);
         final T maxStep = initialState.getOrbit().getKeplerianPeriod().multiply(10.0);
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-1).getTolerances(initialState.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-1).getTolerances(initialState.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeFieldIntegrator<T> integrator = new DormandPrince853FieldIntegrator<>(field, minStep.getReal(), maxStep.getReal(), tol[0], tol[1]);
 
         // build the propagator for the propagation of the mean elements
-        FieldDSSTPropagator<T> prop = new FieldDSSTPropagator<>(field, integrator, PropagationType.MEAN);
+        FieldDSSTPropagator<T> prop = new FieldDSSTPropagator<>(integrator, PropagationType.MEAN);
 
         final UnnormalizedSphericalHarmonicsProvider provider =
                         GravityFieldFactory.getUnnormalizedProvider(4, 0);
@@ -995,11 +994,11 @@ public class FieldDSSTPropagatorTest {
                         new FieldAbsoluteDate<>(field, 2003, 5, 6, TimeScalesFactory.getUTC()),
                         zero.add(nshp.getMu()));
         T period = orbit.getKeplerianPeriod();
-        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeFieldIntegrator<T> integrator =
                         new DormandPrince853FieldIntegrator<>(field, period.getReal() / 100, period.getReal() * 100, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(period.multiply(10).getReal());
-        FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
         OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
                                                       Constants.WGS84_EARTH_FLATTENING,
                                                       FramesFactory.getGTOD(false));
@@ -1207,9 +1206,9 @@ public class FieldDSSTPropagatorTest {
         forceModels.add(new DSSTThirdBody(CelestialBodyFactory.getSun(), provider.getMu()));
 
         // Set up DSST propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10).getTolerances(state.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10).getTolerances(state.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         final FieldODEIntegrator<T> integrator = new DormandPrince54FieldIntegrator<>(field, 60.0, 3600.0, tol[0], tol[1]);
-        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
         for (DSSTForceModel force : forceModels) {
             propagator.addForceModel(force);
         }
@@ -1225,36 +1224,6 @@ public class FieldDSSTPropagatorTest {
         Assertions.assertEquals(finalState.getOrbit().getMu().getReal(), 3.986004415E14, Double.MIN_VALUE);
     }
 
-    @Deprecated
-    @Test
-    void testIssue704() {
-        doTestIssue704(Binary64Field.getInstance());
-    }
-
-    private <T extends CalculusFieldElement<T>> void doTestIssue704(final Field<T> field) {
-
-        // Coordinates
-        final FieldOrbit<T>         orbit = getLEOState(field).getOrbit();
-        final FieldPVCoordinates<T> pv    = orbit.getPVCoordinates();
-
-        // dP
-        final T dP = field.getZero().add(10.0);
-
-        // Computes dV
-        final T r2 = pv.getPosition().getNormSq();
-        final T v  = pv.getVelocity().getNorm();
-        final T dV = dP.multiply(orbit.getMu()).divide(v.multiply(r2));
-
-        // Verify
-        final double[][] tol1 = FieldDSSTPropagator.tolerances(dP, orbit);
-        final double[][] tol2 = FieldDSSTPropagator.tolerances(dP, dV, orbit);
-        for (int i = 0; i < tol1.length; i++) {
-            Assertions.assertArrayEquals(tol1[i], tol2[i], Double.MIN_VALUE);
-        }
-
-    }
-
-    /** This test is based on the example given by Orekit user kris06 in https://gitlab.orekit.org/orekit/orekit/-/issues/670. */
     @Test
     void testIssue670() {
         doTestIssue670(Binary64Field.getInstance());
@@ -1314,9 +1283,9 @@ public class FieldDSSTPropagatorTest {
         initialState.getDate();
         final T minStep = initialState.getOrbit().getKeplerianPeriod();
         final T maxStep = minStep.multiply(100.);
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(initialState.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(initialState.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeFieldIntegrator<T> integrator = new DormandPrince853FieldIntegrator<>(field, minStep.getReal(), maxStep.getReal(), tol[0], tol[1]);
-        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
         propagator.setInitialState(initialState, PropagationType.OSCULATING);
         propagator.addForceModel(new DSSTZonal(provider));
         propagator.addForceModel(new DSSTTesseral(earthFrame,
@@ -1367,7 +1336,7 @@ public class FieldDSSTPropagatorTest {
         final ClassicalRungeKuttaFieldIntegrator<T> integrator = new ClassicalRungeKuttaFieldIntegrator<>(field, zero.newInstance(step));
         
         // DSST is configured to propagate in MEAN elements
-        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.MEAN);
+        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.MEAN);
         
         // The initial state is OSCULATING
         propagator.setInitialState(initialState, PropagationType.OSCULATING);
@@ -1434,7 +1403,7 @@ public class FieldDSSTPropagatorTest {
         initialState.getDate();
         final T minStep = initialState.getOrbit().getKeplerianPeriod();
         final T maxStep = minStep.multiply(100.);
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(initialState.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1).getTolerances(initialState.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         AdaptiveStepsizeFieldIntegrator<T> integrator = new DormandPrince853FieldIntegrator<>(field, minStep.getReal(), maxStep.getReal(), tol[0], tol[1]);
         final FieldDSSTPropagator<T> dsstProp = new FieldDSSTPropagator<>(field, integrator);
         dsstProp.setInitialState(initialState, PropagationType.MEAN);
@@ -1547,12 +1516,6 @@ public class FieldDSSTPropagatorTest {
             return Stream.empty();
         }
 
-
-        @Override
-        public List<ParameterDriver> getParametersDrivers() {
-            return Collections.emptyList();
-        }
-
     }
 
     @Test
@@ -1563,9 +1526,9 @@ public class FieldDSSTPropagatorTest {
     private <T extends CalculusFieldElement<T>> void doTestIssue1348(Field<T> field) {
         // Initialize propagator
         final FieldSpacecraftState<T> state = getLEOState(field);
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(state.getOrbit(), OrbitParamsType.EQUINOCTIAL);
         final AdaptiveStepsizeFieldIntegrator<T> integrator = new DormandPrince853FieldIntegrator<>(field, 60.0, 3600.0, tol[0], tol[1]);
-        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(field, integrator, PropagationType.OSCULATING);
+        final FieldDSSTPropagator<T> propagator = new FieldDSSTPropagator<>(integrator, PropagationType.OSCULATING);
         final UnnormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getUnnormalizedProvider(4, 4);
         propagator.addForceModel(new DSSTZonal(provider));
         propagator.setInitialState(state);
@@ -1587,7 +1550,7 @@ public class FieldDSSTPropagatorTest {
     }
 
     @BeforeEach
-    public void setUp() throws IOException, ParseException {
+    void setUp() throws IOException, ParseException {
         Utils.setDataRoot("regular-data:potential/shm-format");
     }
 
@@ -1605,11 +1568,11 @@ public class FieldDSSTPropagatorTest {
         double minStep = 0.001;
         double maxstep = 1000.0;
         T positionTolerance = zero.add(10.0);
-        OrbitType propagationType = OrbitType.EQUINOCTIAL;
+        OrbitParamsType propagationType = OrbitParamsType.EQUINOCTIAL;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(positionTolerance.getReal()).getTolerances(osculatingOrbit, propagationType);
         AdaptiveStepsizeFieldIntegrator<T> integrator = new DormandPrince853FieldIntegrator<>(field, minStep, maxstep, tolerances[0], tolerances[1]);
-        FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(field, integrator);
-        propagator.setOrbitType(propagationType);
+        FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
+        propagator.setOrbitParamsType(propagationType);
 
         NormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getNormalizedProvider(5, 5);
         ForceModel holmesFeatherstone = new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true), provider);
@@ -1638,7 +1601,7 @@ public class FieldDSSTPropagatorTest {
         // WHEN
         final ClassicalRungeKuttaFieldIntegrator<Binary64> integrator =
                 new ClassicalRungeKuttaFieldIntegrator<>(field, field.getZero().newInstance(60.0));
-        final FieldDSSTPropagator<Binary64> dsst = new FieldDSSTPropagator<>(field, integrator,
+        final FieldDSSTPropagator<Binary64> dsst = new FieldDSSTPropagator<>(integrator,
                 PropagationType.OSCULATING,
                 Propagator.getDefaultLaw(dataContext.getFrames()));
         dsst.addForceModel(new DSSTZonal(dataContext.getFrames().getGTOD(true), provider));

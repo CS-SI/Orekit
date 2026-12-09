@@ -19,6 +19,511 @@
     <title>Orekit Changes</title>
   </properties>
   <body>
+      <release version="14.0" date="2026-12-09" description="14.0 is a major release.">
+          <action dev="maxime" type="fix" issue="2071">
+              Fix RelativeManeuverComputer.convertToImpulseManeuver DV orientation and detector.
+          </action>
+          <action dev="luc" type="fix" issue="2064">
+              Fixed singularity in NeQuick computation of azimuth of satellite as seen from ray-periapsis.
+          </action>
+          <action dev="jtabeaud" type="update" issue="2039">
+              Add getPeriapsisRadius() and getApoapsisRadius() to all Orbit types.
+          </action>
+          <action dev="serrof" type="add" issue="2038">
+              Introduced common interface for PVCoordinates and AbsolutePVCoordinates.
+          </action>
+          <action dev="jtabeaud" type="fix" issue="2033">
+              Fix precision problem with KeplerianExtendedPositionProvider.
+          </action>
+          <action dev="jtabeaud" type="update" issue="2032">
+              Add fast path for LOFin = LOFout for LOF-to-LOF transformations.
+          </action>
+          <action dev="serrof" type="update" issue="2031">
+              Append Measurement to Position and PV classes' name.
+          </action>
+          <action dev="Thomas Mounigan, Jerome Tabeaud, Vincent Cucchietti" type="add" issue="2029">
+              Added customizable attitude transition models to AttitudesSequence.
+          </action>
+          <action dev="nlowing" type="fix" issue="2026">
+              Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
+          </action>
+          <action dev="evan" type="update">
+            Update PropagatorBuilder and OrbitStateFactory to not need type casts.
+          </action>
+          <action dev="serrof" type="update" issue="2024">
+              Generalized JacobianPropagatorConverter to non fully numerical.
+          </action>
+          <action dev="afossa" type="add" issue="2021">
+            Implemented field version of LocalProvider.getTransform in LocalOrbitalFrame.
+          </action>
+          <action dev="luc" type="add" issue="2020">
+              Improved performance of Global Pressure Temperature models.
+          </action>
+          <action dev="nlowing" type="update" issue="2017">
+              Disable CT_CONSTRUCTOR_THROW code smells from SpotBugs analysis.
+          </action>
+          <action dev="nlowing" type="fix" issue="2015">
+              Fix issue with locking in FieldTimeSpanMap resetDate method.
+          </action>
+          <action dev="maxime" type="fix" issue="2014">
+              Silence code smells in SpotBugs for SonarQube.
+          </action>
+          <action dev="serrof" type="update" issue="2013">
+              Disable EI_EXPOSE_REP and EI_EXPOSE_REP2 code smells from SpotBugs analysis.
+          </action>
+          <action dev="luc" type="add" issue="2012">
+              Fixed spurious non-zero velocity appearing when transforming
+              SP3 files between Earth and inertial frames.
+          </action>
+          <action dev="serrof" type="update" issue="2009">
+              Added more default implementations in ForceModel.
+          </action>
+          <action dev="luc" type="add" issue="2007">
+              Generalized clock models implementations, with both field and non-field
+              versions, as well as conversions between the two.
+          </action>
+          <action dev="luc" type="add" issue="2005">
+              Added an allowNonChronological boolean parameter to TimeInterval.of.
+          </action>
+          <action dev="luc" type="add">
+              Added validity interval for ParameterDrivers.
+          </action>
+          <action dev="ltafur" type="update" issue="2003">
+              Use MEAN as default solar time mode.
+          </action>
+          <action dev="ltafur" type="fix" issue="2003">
+              Added in NRLMSISE00 withLocalSolarTimeMode to select apparent time.
+          </action>
+          <action dev="ltafur" type="fix" issue="2003">
+              Fixed NRLMSISE00 withSwitch overwriting the main switches with the cross-terms array, and made the helium and oxygen turbopause cutoffs inclusive.
+          </action>
+          <action dev="luc" type="add" issue="2002">
+              Added index-based access to spans in TimeSpanMap.
+          </action>
+          <action dev="luc" type="add" issue="2000">
+              Added field version of parameter driver and associated features.
+          </action>
+          <action dev="evan" type="update">
+              Fix generics in TimeInterpolator so it can be used without casts.
+          </action>
+          <action dev="evan" type="update">
+              Replace List&lt;Double&gt; with DoubleList.
+          </action>
+          <action dev="afossa" type="fix" issue="1999">
+              Remove redundant OsculatingToMeanConverter and DataContext arguments in TLE.stateToTLE.
+          </action>
+          <action dev="serrof" type="update" issue="1998">
+              Improve performance of getPosition(date, frame) in (Field)Orbit.
+          </action>
+          <action dev="serrof" type="add" issue="1997">
+              Added Record for two-body problem orbital elements.
+          </action>
+          <action dev="luc" type="update" issue="1995">
+              Added support for ORBEX format.
+          </action>
+          <action dev="ltafur" type="fix" issue="1993">
+              Fixed NRLMSISE00 local solar time to be computed in the Earth-fixed body frame.
+          </action>
+          <action dev="luc" type="update" issue="1992">
+              Allow controlled loading of EOP data.
+          </action>
+          <action dev="luc" type="update" issue="1992">
+              Use DataSource in EopHistoryLoader.Parser interface.
+          </action>
+          <action dev="rodrigomarcelino" type="fix" issue="1990">
+              Removed "missing translation" markers from localization files.
+          </action>
+          <action dev="serrof" type="add" issue="1988">
+              Add parallactic refraction modifier.
+          </action>
+          <action dev="serrof" type="update" issue="1987">
+              Rename getPerigeeArgument into getPeriapsisArgument.
+          </action>
+          <action dev="Nicolas Kaikati, Jerome Tabeaud" type="update" issue="1984, 1985">
+              Improve architecture of control.relative package.
+          </action>
+          <action dev="serrof" type="add" issue="1981">
+              Add native RMS convergence checker.
+          </action>
+          <action dev="luc" type="fix" issue="1980">
+              Use EOPFittedModel instead of EOPFitter to build PredictedEOPHistory.
+          </action>
+          <action dev="luc" type="fix" issue="1979">
+              Added getInverse() method to UnitsConverter.
+          </action>
+          <action dev="luc" type="fix" issue="1978">
+              Removed IOException from DataFilter.filter(DataSource).
+          </action>
+          <action dev="luc" type="fix" issue="1975">
+              Added width check to FastLongFormatter.
+          </action>
+          <action dev="luc" type="fix" issue="1974">
+              Added getBaseInitialState to Propagator and FieldPropagator.
+          </action>
+          <action dev="serrof" type="update" issue="1973">
+              Introduce flag for performance in measurement modifier and use it when possible .
+          </action>
+          <action dev="luc" type="fix" issue="1971">
+              Allow to use object name as a key in OEM and AEM messages.
+          </action>
+          <action dev="serrof" type="fix" issue="1970">
+              Made MeasurementFilter compatible with inter-satellite observations.
+          </action>
+          <action dev="bryan" type="fix" issue="1969">
+              Fixed writing of DOPPLER_COUNT_ROLLOVER key in TDM format.
+          </action>
+          <action dev="serrof" type="update" issue="1966">
+              Introduced EarthBasedStation and updated GroundStation.
+          </action>
+          <action dev="luc" type="add" issue="1960" due-to="Nathan Schiffmacher">
+              Added support for RTCM MSM7 messages.
+          </action>
+          <action dev="serrof" type="add" issue="1956">
+              Add stand-alone Keplerian element converter.
+          </action>
+          <action dev="vcucchie" type="fix" issue="1955">
+              Fix IntelliJ compilation issue.
+          </action>
+          <action dev="vcucchie" type="update" issue="1954">
+              Upgrade to JUnit 6.
+          </action>
+          <action dev="luc" type="fix" issue="1953">
+              Removed default implementation of `Propagator.setupMatricesComputation`.
+          </action>
+          <action dev="serrof" type="fix" issue="1951">
+              Remove while loop in (Field)KeplerianPropagator.
+          </action>
+          <action dev="rafa" type="fix" issue="1950">
+              Implement logic from Algorithm 2 from Izzo's 2014 paper to correct nMax in LambertSolver.
+          </action>
+          <action dev="markrutten" type="add" issue="1946">
+              Add Gooding's guesses and refactored IOD method.
+          </action>
+          <action dev="rodrigomarcelino" type="add" issue="1936">
+              Allowed configuring the TLE generation algorithm used when resetting
+              TLE from state in (Field)TLEPropagator and TLEGradientConverter.
+          </action>
+          <action dev="Nicolas Kaikati" type="add" issue="1935">
+          Added an Observer for LeastSquaresConverter.
+          </action>
+          <action dev="evan" type="fix" issue="1914">
+              Account for central body in CCSDS NDM when ModifiedFrame is used.
+              When parsing a CCSDS file Earth-centered ICRF is GCRF.
+          </action>
+          <action dev="evan" type="add" issue="1914">
+              Add CcsdsFrameMapper interface to improve consistency and allow
+              users to provide their own mapping.
+          </action>
+          <action dev="evan" type="update" issue="1914">
+              Update ModifiedFrame to translate first, then rotate.
+          </action>
+          <action dev="evan" type="update" issue="1914">
+              Ensure CelestialBody frames are not duplicated within a DataContext.
+              Previously many equivalent instances of ICRF were created.
+          </action>
+          <action dev="serrof" type="update" issue="1947">
+              Use (Field)StaticTransform in GroundStation.
+          </action>
+          <action dev="serrof" type="update" issue="1945">
+              Remove noise generator from measurement builder and create dedicated modifier.
+          </action>
+          <action dev="serrof" type="add" issue="1940">
+              Add Shapiro modifier for bistatic range.
+          </action>
+          <action dev="vcucchie" type="add" issue="1931">
+              Add class diagram for osc2mean package.
+          </action>
+          <action dev="luc" type="fix" due-to="q_wertz">
+              Fixed documentation of Saastamoinen tropospheric model.
+          </action>
+          <action dev="bryan" type="add" issue="1928">
+              Added IAU 2015 nominal equatorial and polar radius constants for
+              all solar system planets (Mercury, Venus, Mars, Saturn, Uranus, Neptune).
+          </action>
+          <action dev="vcucchie" type="add" issue="1927">
+              Add class and sequence diagrams specific to PropagatorsParallelizer.
+          </action>
+          <action dev="vcucchie" type="add" issue="1926">
+              Add .puml diagram specific to SpacecraftState.
+          </action>
+          <action dev="brian.carter" type="update" issue="1924">
+              Generalize quadratic to polynomial clock in measurements.
+          </action>
+          <action dev="serrof" type="update" issue="1923">
+              Use crossed terms from covariance matrix in any non-scalar measurements with Kalman filters.
+          </action>
+          <action dev="serrof" type="update" issue="1922">
+              Renamed (systematic) offset as bias to avoid confusion with total offset.
+          </action>
+          <action dev="briannaaubin" type="update" issue="1921">
+              Replace incorrect calls to clock driver values with calls to clock offset function.
+          </action>
+          <action dev="serrof" type="update" issue="1919">
+              Use generic observer in AngularRaDec.
+          </action>
+          <action dev="jtabeaud" type="add" issue="1918">
+              Add LOF.transformToInertial and LOF.rotationToInertial.
+          </action>
+          <action dev="serrof" type="add" issue="1916">
+              Introduce data container for measurement data.
+          </action>
+          <action dev="serrof" type="update" issue="1915">
+              Propose proper way of accessing propagator in indirect shooting.
+          </action>
+          <action dev="serrof" type="add" issue="1911">
+              Reducing code duplication and renaming for estimators.
+          </action>
+          <action dev="bryan" type="fix" issue="1910">
+              Fixed typo in EOPHistory#getNonRotatingOriginNutationCorrection method name.
+          </action>
+          <action dev="serrof" type="add" issue="1905">
+              Add ephemeris-based ExtendedPositionProvider.
+          </action>
+          <action dev="rafa" type="add" issue="1899">
+              Add support for NAIF SPICE generic DAF binary files.
+          </action>
+          <action dev="bryan" type="fix" issue="1898">
+              Refactored orbit determination contexts to reduce code duplication.
+          </action>
+          <action dev="serrof" type="add" issue="1897">
+              Introduce abstract class for GNSS one way measurements.
+          </action>
+          <action dev="serrof" type="fix" issue="1893">
+              Use proper shiftedBy for position-velocity of observable satellites with light-time delay.
+          </action>
+          <action dev="luc" type="add" issue="issue-1896">
+              Allow to build simply a Starlette or Lageos type shape without wings
+              for BoxAndSolarArray (aka disco ball).
+          </action>
+          <action dev="serrof" type="update" issue="issue-1889">
+              Add signal model in relevant measurement builders.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1888">
+              Add plane crossing event function and detector.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1886">
+              Add performance flag in (Field)EnablingPredicate.
+          </action>
+          <action dev="serrof" type="update" issue="issue-1885">
+              Refactoring of indirect control switches.
+          </action>
+          <action dev="serrof" type="update" issue="issue-1884">
+              Make IntervalEventTrigger and StartStopEventsTrigger non abstract.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1881">
+              Add toEventDetector in FieldAbstractDetector.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1879">
+              Introduce EventFunction.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1877">
+              Add Taylor ExtendedPositionProvider.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1871">
+              Add GNSS ExtendedPositionProvider.
+          </action>
+          <action dev="serrof" type="add" issue="issue-1870">
+              Add FieldEphemeris.
+          </action>
+          <action dev="luc" type="add" issue="1867">
+              Replaced template orbits by orbital parameters factory.
+          </action>
+          <action dev="xiaozhongguo" type="add" issue="1865">
+              Add a method of loadLibration in JPLEphemerisLoader and an new JPLLibration class.
+          </action>
+          <action dev="luc" type="update" issue="issue-1863">
+              Use more realistic scaling factors in GNSS propagators parameter drivers.
+          </action>
+          <action dev="luc" type="update" issue="issue-1862">
+              Fixed field conversion of aDot, deltaN0 and deltaN0Dot in GNSS propagators.
+          </action>
+          <action dev="luc" type="update" issue="issue-1861">
+              Added getSystem in GNSSDate.
+          </action>
+          <action dev="luc" type="update" issue="issue-1860">
+              Use parameter drivers for ADot, DeltaN0 and DeltaN0Dot.
+          </action>
+          <action dev="serrof" type="add" issue="1858">
+              Add impulsive maneuver targeting mean semi-major axis.
+          </action>
+          <action dev="luc" type="update" issue="issue-1857">
+              Fixed missing drivers in GNSSPropagatorBuilder.
+          </action>
+          <action dev="serrof" type="add" issue="1856">
+              Add circularizing impulsive maneuver.
+          </action>
+          <action dev="luc" type="update" issue="issue-1850">
+              Revamped GNSSPropagatorBuilder as a regular implementation of PropagatorBuilder.
+          </action>
+          <action dev="rafa" type="update" issue="1781">
+              Updated LambertSolver to one based on Izzo's solver.
+          </action>
+          <action dev="serrof" type="update" issue="1853">
+              Do not pass secondary states to event detectors if not necessary.
+          </action>
+          <action dev="serrof" type="update" issue="1852">
+              Make (Field)EventsLogger more flexible.
+          </action>
+          <action dev="serrof" type="add" issue="1851">
+              Add (Field)AdaptableInterval based on Keplerian period.
+          </action>
+          <action dev="serrof" type="add" issue="1848">
+              Add CartesianToleranceProvider with given relative tolerance.
+          </action>
+          <action dev="serrof" type="add" issue="1846">
+              Add (Field)EventHandlerModifier.
+          </action>
+          <action dev="luc" type="update" issue="issue-1845">
+              Added toRawElements to AttitudeElementsType and RateElementsType.
+          </action>
+          <action dev="serrof" type="update" issue="1843">
+              Only trigger impulsive maneuver when Action is not CONTINUE.
+          </action>
+          <action dev="serrof" type="update" issue="1842">
+              Refactored counting handlers.
+          </action>
+          <action dev="serrof" type="update" issue="1840">
+              Removed ConstantPVCoordinatesProvider.
+          </action>
+          <action dev="serrof" type="add" issue="1839">
+              Added geodetic position provider.
+          </action>
+          <action dev="serrof" type="update" issue="1837">
+              Reduced code duplication for non-Keplerian part of (Field)Orbit's shiftedBy.
+          </action>
+          <action dev="serrof" type="update" issue="1836">
+              Reworked finite differences.
+          </action>
+          <action dev="serrof" type="update" issue="1835">
+              Introduced dedicated classes for signal travel time.
+          </action>
+          <action dev="serrof" type="update" issue="1832">
+              Remove serialization in TimestampedAngularCoordinates and add constructors.
+          </action>
+          <action dev="serrof" type="add" issue="1832">
+              Add more options for toDerivativeStructureVector in TimestampedPVCoordinates and Field.
+          </action>
+          <action dev="serrof" type="update" issue="1830">
+              Refactored (Field)AbsolutePVCoordinates and deleted (Field)ShiftingPVCoordinatesProvider.
+          </action>
+          <action dev="serrof" type="update" issue="1828">
+              Update 6x6 numerical STM with state-dependent events.
+          </action>
+          <action dev="serrof" type="add" issue="1825">
+              Add getVelocity in ExtendedPositionProvider.
+          </action>
+          <action dev="rocuv, jtabeaud" type="add" issue="1823">
+              Add analytical relative motion classes and RendezVous and Proximity operations maneuvers.
+          </action>
+          <action dev="afossa" type="fix" issue="1822">
+              Change algorithm in KeplerianMotionCartesianUtility.predictPVElliptic(), fixing high order terms with Field.
+          </action>
+          <action dev="serrof" type="update" issue="1815">
+              Make protected constructors in abstract classes.
+          </action>
+          <action dev="serrof" type="add" issue="1813">
+              Add FieldLatitudeExtremumDetector and FieldLongitudeExtremumDetector.
+          </action>
+          <action dev="bryan" type="update" issue="1808">
+              Removed useless field parameter in FieldDSSTPropagator and FieldNumericalPropagator.
+          </action>
+          <action dev="serrof" type="update" issue="1807">
+              Created cr3bp package inside orbit.
+          </action>
+          <action dev="serrof" type="update" issue="1806">
+              Moved (Field)OrbitBlender to propagation package.
+          </action>
+          <action dev="serrof" type="add" issue="1808">
+              Added mass rate in state.
+          </action>
+          <action dev="vcucchie" type="update" issue="1805">
+              Upgrade to Java 21.
+          </action>
+          <action dev="luc" type="add" issue="1803">
+              Added TimeUtils.earliest() and TimeUtils.latest().
+          </action>
+          <action dev="luc" type="add" issue="1802">
+              Created org.orekit.time.clocks package.
+          </action>
+          <action dev="luc" type="add" issue="1801">
+              Added ClocksSum, ClocksDifference and ConstantClockModel.
+          </action>
+          <action dev="luc" type="add" issue="1800">
+              Added {Field}ClockOffset.add() and {Field}ClockOffset.subtract().
+          </action>
+          <action dev="serrof" type="add" issue="1796">
+              Added TleExtendedPositionProvider.
+          </action>
+          <action dev="serrof" type="add" issue="1791">
+              Added (Field)SingleDateDetector.
+          </action>
+          <action dev="serrof" type="update" issue="1789">
+              Created subpackage for covariance inside propagation.
+          </action>
+          <action dev="luc" type="add" issue="907">
+              Added writer for Rinex navigation files.
+          </action>
+          <action dev="serrof" type="add" issue="1795">
+              add KeplerianExtendedPositionProvider.
+          </action>
+          <action dev="luc" type="add" issue="1780">
+              Added FastScientificFormatter.
+          </action>
+          <action dev="luc" type="add" issue="1776">
+              Revamped RinexClock and added a RinexClockWriter.
+          </action>
+          <action dev="luc" type="add" issue="1775">
+              Allow custom GNSS time systems.
+          </action>
+          <action dev="serrof" type="update" issue="1787">
+              Introduce Archunit as test dependency.
+          </action>
+          <action dev="serrof" type="fix" issue="1784">
+              Compute derivatives properly in mean-to-eccentric conversions.
+          </action>
+          <action dev="serrof" type="fix" issue="1774">
+              Use correct shiftedBy in theoretical measurement with derivatives.
+          </action>
+          <action dev="briannaaubin" type="update" issue="1745">
+              Abstract away space/ground receiver requirements in estimation/measurements.
+          </action>
+          <action dev="maxime" type="update" issue="1734">
+              Add clone() method signature in interface PropagatorBuilder.
+          </action>
+          <action dev="afossa" type="fix" issue="1642">
+              Change algorithm in KeplerianMotionCartesianUtility.predictPVHyperbolic() to fix numerical issues.
+          </action>
+          <action dev="bryan" type="add" issue="1636">
+              Added wind-up effect modifier for one-way GNSS phase measurements.
+          </action>
+          <action dev="vcucchie" type="fix" issue="1521">
+              Fixed state covariance interpolator getSubInterpolators method.
+          </action>
+          <action dev="serrof" type="add" issue="1517">
+              Add analytical ephemerides for the Moon.
+          </action>
+          <action dev="vcucchie" type="add" issue="1502">
+              Added GitLab issue templates for bug reports and feature requests.
+          </action>
+          <action dev="serrof" type="update" issue="1462">
+              Add option to use other atmospheric model for derivatives computation.
+          </action>
+          <action dev="serrof" type="update" issue="1244">
+              Add abstract classes for detectors based on body shape.
+          </action>
+          <action dev="bryan" type="fix" issue="1162">
+              Throw OrekitException with clear message when getBody() is called with an unknown celestial body name.
+          </action>
+          <action dev="bryan" type="update" issue="1103">
+              Used Optional for not-mandatory fields in CCSDS messages.
+          </action>
+          <action dev="bryan" type="fix" issue="1054">
+              Fixed default value of optional parameters in ODParameters by using Java Optional.
+          </action>
+          <action dev="xiaozhongguo" type="update" issue="778">
+              Update PredefinedIAUPoles to WGCCRE 2015 report
+          </action>
+    </release>
     <release version="13.1.10" date="2026-11-17" description="Orekit 13.1.10 is a patch release. It solves a few bugs including a long-standing one with the L1 Lagrange point.">
         <action dev="serrof" type="fix" issue="2042">
             Fixed non-Keplerian acceleration in (Field)Orbit shiftedBy with zero.
@@ -36,42 +541,38 @@
     </release>
     <release version="13.1.9" date="2026-10-03" description="Orekit 13.1.9 is a patch release. It solves a range of bugs including some related to Albedo and EOPs.">
         <action dev="luc" type="fix" issue="2028" due-to="LordRaptor">
-          Fixed power computation of units containing a current part.
+            Fixed power computation of units containing a current part.
         </action>
         <action dev="rodrigomarcelino" type="fix" issue="2025">
-          Fix wrong term in Coppola's encounter duration.
+            Fix wrong term in Coppola's encounter duration.
         </action>
         <action dev="nlowing" type="fix" issue="2026">
-          Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
+            Fix calculation of inferred LOD in EOPHistory to be scaled by JULIAN_DAY.
         </action>
         <action dev="luc" type="fix" issue="2023">
-          Fixed EOP fitting when leap seconds are present.
+            Fixed EOP fitting when leap seconds are present.
         </action>
         <action dev="scottshambaugh" type="fix" issue="2022">
-          Fixed area calculations leading to too-high albedo flux in KnockeRediffusedForceModel.
+            Fixed area calculations leading to too-high albedo flux in KnockeRediffusedForceModel.
         </action>
         <action dev="luc" type="fix" issue="2019">
-          Improved tidal displacement performance.
+            Improved tidal displacement performance.
         </action>
         <action dev="luc" type="fix" issue="2018">
-          Avoid unnecessary recomputation in Vienna 3 tropospheric model.
+            Avoid unnecessary recomputation in Vienna 3 tropospheric model.
         </action>
         <action dev="nlowing" type="fix" issue="2016">
-          Fix implementation of OrekitCcsdsFrameMapper equals method.
-        </action>
-        <action dev="luc" type="fix" issue="2012">
-          Fixed spurious non-zero velocity appearing when transforming
-          SP3 files between Earth and inertial frames.
+            Fix implementation of OrekitCcsdsFrameMapper equals method.
         </action>
         <action dev="marconugnes" type="fix" issue="2008">
-          Replaced geocentric position vector with relative position vector in KnockeRediffusedForceModel.
+            Replaced geocentric position vector with relative position vector in KnockeRediffusedForceModel.
         </action>
         <action dev="luc" type="fix" issue="1965" due-to="Julian Rengstorf">
-          Align OpsStatus enum with the SANA Operational Status registry.
+            Align OpsStatus enum with the SANA Operational Status registry.
         </action>
         <action dev="vcucchie" type="fix" issue="1738">
-          Fixed date indexing in GenericTimeStampedCache, which used a 1 microsecond
-          quantization. Exact time offsets are now used instead (attosecond accuracy).
+            Fixed date indexing in GenericTimeStampedCache, which used a 1 microsecond
+            quantization. Exact time offsets are now used instead (attosecond accuracy).
         </action>
     </release>
     <release version="13.1.8" date="2026-08-30" description="Orekit 13.1.8 is a patch release. It solves bugs related to NRLMSISE, numerical state transition matrix and rates in pseudo-inertial frames.">
@@ -96,26 +597,23 @@
         </action>
     </release>
     <release version="13.1.7" date="2026-07-03" description="Orekit 13.1.7 is a patch release. It solves various bugs related to propagators, solid tides and Alpha-5 parsing.">
-      <action dev="luc" type="fix" issue="1977">
-          Fixed AbstractPropagatorConverter.getRMS().
-      </action>
-      <action dev="luc" type="fix" issue="1976">
-          Fixed initial warm-up fitting in AbstractPropagatorConverter.
-      </action>
-       <action dev="luc" type="fix" issue="1972">
-          Allow Ephemeris with null attitude providers to be used in AggregateBoundedPropagator.
-      </action>
-       <action dev="rafa" type="add" issue="1925">
-          Add constructors with custom Love numbers in SolidTides.
-      </action>
-      <action dev="rodrigomarcelino" type="add" issue="1159">
-          Exposed Alpha-5 satellite number parsing in TLE class.
-      </action>
+        <action dev="luc" type="fix" issue="1977">
+            Fixed AbstractPropagatorConverter.getRMS().
+        </action>
+        <action dev="luc" type="fix" issue="1976">
+            Fixed initial warm-up fitting in AbstractPropagatorConverter.
+        </action>
+        <action dev="luc" type="fix" issue="1972">
+            Allow Ephemeris with null attitude providers to be used in AggregateBoundedPropagator.
+        </action>
+        <action dev="rafa" type="add" issue="1925">
+            Add constructors with custom Love numbers in SolidTides.
+        </action>
+        <action dev="rodrigomarcelino" type="add" issue="1159">
+            Exposed Alpha-5 satellite number parsing in TLE class.
+        </action>
     </release>
-    <release version="13.1.6" date="2026-06-03" description="Orekit 13.1.6 is a patch release.
-                                                             It solves various bugs related to CCSDS parsing and writing, DSST
-                                                             propagation, and GNSS combination of measurements. This version
-                                                             also includes performance improvements in interpolation.">
+    <release version="13.1.6" date="2026-06-03" description="Orekit 13.1.6 is a patch release.                                                              It solves various bugs related to CCSDS parsing and writing, DSST                                                              propagation, and GNSS combination of measurements. This version                                                              also includes performance improvements in interpolation.">
       <action dev="bryan" type="fix" issue="1964">
           Fixed empty NDM generation to include mandatory ndm tags.
       </action>
@@ -383,6 +881,9 @@
         </action>
         <action dev="serrof" type="add" issue="1747">
             Add method to remove AdditionalDataProvider.
+        </action>
+        <action dev="bryan" type="add" issue="1744">
+            Added support for the CCSDS frame names.
         </action>
         <action dev="luc" type="add" issue="1743">
             Made FieldTimeSpanMap consistent with TimeSpanMap.
@@ -2609,7 +3110,7 @@
         Take additional derivatives into account in {Field}SpacecraftState.shiftedBy.
       </action>
     </release>
-    <release version="11.1" date="2022-02-14" description="Version 11.1 is a minor release of Orekit.              It includes both new features and bug fixes. New features introduced              in 11.1 are: the estimation of maneuver start/stop time, the Brouwer-Lyddane              orbit propagation model with Warren Phipps&#x2019; correction for the critical              inclination of 63.4&#xB0; and the perturbative acceleration due to atmospheric              drag, the Extended Semi-analytical Kalman Filter, a new API for              State Transition Matrix and Jacobian matrices computation, orbit              determination  using analytical propagation models, parsing of ICGEM V2.0 format.              This release includes important fixes in CCSDS files, TimeSpanMap, and              display of dates. See the list below for a full description of the changes.">
+    <release version="11.1" date="2022-02-14" description="Version 11.1 is a minor release of Orekit.              It includes both new features and bug fixes. New features introduced              in 11.1 are: the estimation of maneuver start/stop time, the Brouwer-Lyddane              orbit propagation model with Warren Phipps’ correction for the critical              inclination of 63.4° and the perturbative acceleration due to atmospheric              drag, the Extended Semi-analytical Kalman Filter, a new API for              State Transition Matrix and Jacobian matrices computation, orbit              determination  using analytical propagation models, parsing of ICGEM V2.0 format.              This release includes important fixes in CCSDS files, TimeSpanMap, and              display of dates. See the list below for a full description of the changes.">
       <action dev="luc" type="fix" issue="722">
         Prefer values from Bulletin B rather than Bulletin A if both are present
         in rapid data column format. This handling of priority was already in
@@ -3915,13 +4416,13 @@
         are simultaneous (which occurs a lot in GNSS), and ensuring no
         measurements are lost if stored in SortedSet
       </action>
-      <action dev="luc" type="add" due-to="Albert Alcarraz Garc&#xED;a">
+      <action dev="luc" type="add" due-to="Albert Alcarraz García">
         Added GNSS code measurements
       </action>
-      <action dev="luc" type="add" due-to="Albert Alcarraz Garc&#xED;a">
+      <action dev="luc" type="add" due-to="Albert Alcarraz García">
         Added GNSS phase measurements (very basic implementation for now, not usable as is)
       </action>
-      <action dev="luc" type="add" due-to="Albert Alcarraz Garc&#xED;a">
+      <action dev="luc" type="add" due-to="Albert Alcarraz García">
         Added loading of RINEX observation files (versions 2 and 3)
       </action>
       <action dev="luc" type="fix">
@@ -4085,7 +4586,7 @@
         Fixed a singularity error in derivatives for perfectly circular orbits in DSST third body force model.
         Fixes issue #364.
       </action>
-      <action dev="luc" type="fix" due-to="Lucian B&#x103;rbulescu">
+      <action dev="luc" type="fix" due-to="Lucian Bărbulescu">
         Fixed an error in array size computation for Hansen coefficients.
         Fixes issue #363.
       </action>
@@ -4262,7 +4763,7 @@
         Fixed infinite recursion when attempting two orbit determinations in row.
         Fixes issue #347.
       </action>
-      <action dev="luc" type="add" due-to="Lars N&#xE6;sbye Christensen">
+      <action dev="luc" type="add" due-to="Lars Næsbye Christensen">
         Added Danish translations.
         Fixes issue #346.
       </action>
@@ -4668,7 +5169,7 @@
         Added a protection against low altitudes in JB2006 model.
         Fixes issue #214
       </action>
-      <action dev="luc" type="fix" due-to="Petrus Hyv&#xF6;nen">
+      <action dev="luc" type="fix" due-to="Petrus Hyvönen">
         Enlarged access to SGP4 and DeepSDP4 propagators.
         Fixes issue #207
       </action>
@@ -5785,15 +6286,15 @@
         cases reducing local precision at event occurrence, reducing max step size is often
         sufficient to compensate for this drawback
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         all propagators, including analytical ones or tabulated ones can now be used for
         event detection. Of course for tabulated propagators, setting up an event that
         would try to reset the state triggers an error when the event occurs
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         propagation can now be done between two dates, regardless of the date of the initial state
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         attitude can be specified either using a date only thanks to a new AttitudeLaw interface
         or using a date, a position-velocity provider and a frame (which can be any frame) thanks
         to a new AttitudeProvider interface, wrappers have been added to convert between the two
@@ -5946,7 +6447,7 @@
       <action dev="luc" type="fix">
         fixed deserialization problems of frame singletons, they were not unique any more
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         numerical propagation can now be done either using Cartesian parameters, circular
         parameters, equinoctial parameters, or Keplerian parameters (elliptical or hyperbolic)
         and using mean, eccentric or true position angles for the parameters where it is relevant.
@@ -5954,11 +6455,11 @@
         of any kind of trajectories, including hyperbolic orbits used for interplanetary missions,
         or atmospheric re-entry trajectories
       </action>
-      <action dev="v&#xE9;ronique" type="update">
+      <action dev="véronique" type="update">
         completely revamped the partial derivatives matrices computation using the additional
         equations mechanism
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         added a mechanism to integrate user-supplied additional equations alongside with
         orbital parameters during numerical propagation
       </action>
@@ -6074,7 +6575,7 @@
         contain TLE for several objects in one file, and they may contain some non-TLE lines
         if desired.
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         a new PVCoordinatesProvider interface has been created on top of several existing classes
         and interfaces (orbit propagator, celestial bodies, some moving frames ...). This is a
         major generalization that allows to use either satellites or celestial bodies in many
@@ -6143,7 +6644,7 @@
       <action dev="pascal" type="add">
         added a new EclipseDetector handling either umbra or penumbra entry and exit events.
       </action>
-      <action dev="v&#xE9;ronique" type="add">
+      <action dev="véronique" type="add">
         added new CircularFieldOfViewDetector and DihedralFieldOfViewDetector handling
         field of view entry and exit events for any type of target.
       </action>
@@ -6230,7 +6731,7 @@
       <action dev="luc" type="fix" due-to="Aude Privat">
         fixed configuration problems on Windows systems
       </action>
-      <action dev="luc" type="fix" due-to="S&#xE9;bastien Herbini&#xE8;re">
+      <action dev="luc" type="fix" due-to="Sébastien Herbinière">
         fixed a reversed sign in solar radiation pressure
       </action>
       <action dev="pascal" type="update">
@@ -6284,7 +6785,7 @@
       <action dev="luc" type="fix" due-to="Christophe Pipo">
         fixed an error occurring when DE406 JPL ephemerides were loaded before DE405 ones
       </action>
-      <action dev="luc" type="fix" due-to="S&#xE9;bastien Herbini&#xE8;re">
+      <action dev="luc" type="fix" due-to="Sébastien Herbinière">
         fixed an error in EGM potential file loader
       </action>
       <action dev="luc" type="update">
@@ -6318,7 +6819,7 @@
       <action dev="luc" type="update">
         updated to latest version of commons-math.
       </action>
-      <action dev="luc" type="add" due-to="Silvia R&#xED;os Berganti&#xF1;os">
+      <action dev="luc" type="add" due-to="Silvia Ríos Bergantiños">
         added galician localization for error messages.
       </action>
       <action dev="luc" type="fix" due-to="Guylaine Prat">
@@ -6426,10 +6927,10 @@
         Added methods to get zenith, nadir, north, south, east and west direction for
         any GeodeticPoint.
       </action>
-      <action dev="luc" type="add" due-to="Silvia R&#xED;os Berganti&#xF1;os">
+      <action dev="luc" type="add" due-to="Silvia Ríos Bergantiños">
         Added spanish localization for error messages.
       </action>
-      <action dev="luc" type="add" due-to="Espen Bj&#xF8;rntvedt">
+      <action dev="luc" type="add" due-to="Espen Bjørntvedt">
         Added norse localization for error messages.
       </action>
       <action dev="luc" type="add" due-to="Francesco Coccoluto">

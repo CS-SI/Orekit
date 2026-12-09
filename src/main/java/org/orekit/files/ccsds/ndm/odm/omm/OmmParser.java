@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -24,14 +24,13 @@ import java.util.function.Function;
 import org.hipparchus.util.FastMath;
 import org.orekit.data.DataContext;
 import org.orekit.files.ccsds.definitions.CcsdsFrameMapper;
-import org.orekit.files.ccsds.definitions.OrekitCcsdsFrameMapper;
 import org.orekit.files.ccsds.ndm.ParsedUnitsBehavior;
 import org.orekit.files.ccsds.ndm.odm.CartesianCovariance;
 import org.orekit.files.ccsds.ndm.odm.CartesianCovarianceKey;
-import org.orekit.files.ccsds.ndm.odm.OdmCommonMetadata;
 import org.orekit.files.ccsds.ndm.odm.CommonMetadataKey;
 import org.orekit.files.ccsds.ndm.odm.KeplerianElements;
 import org.orekit.files.ccsds.ndm.odm.KeplerianElementsKey;
+import org.orekit.files.ccsds.ndm.odm.OdmCommonMetadata;
 import org.orekit.files.ccsds.ndm.odm.OdmHeader;
 import org.orekit.files.ccsds.ndm.odm.OdmMetadataKey;
 import org.orekit.files.ccsds.ndm.odm.OdmParser;
@@ -103,33 +102,6 @@ public class OmmParser extends OdmParser<Omm, OmmParser> {
 
     /** Processor for global message structure. */
     private ProcessingState structureProcessor;
-
-    /** Complete constructor.
-     * <p>
-     * Calling this constructor directly is not recommended. Users should rather use
-     * {@link org.orekit.files.ccsds.ndm.ParserBuilder#buildOmmParser()
-     * parserBuilder.buildOmmParser()}.
-     * </p>
-     * @param conventions IERS Conventions
-     * @param simpleEOP if true, tidal effects are ignored when interpolating EOP
-     * @param dataContext used to retrieve frames, time scales, etc.
-     * @param missionReferenceDate reference date for Mission Elapsed Time or Mission Relative Time time systems
-     * @param mu gravitational coefficient
-     * @param defaultMass default mass to use if there are no spacecraft parameters block logical block in the file
-     * @param parsedUnitsBehavior behavior to adopt for handling parsed units
-     * @param filters filters to apply to parse tokens
-     * @since 12.0
-     * @deprecated in favor of {@link #OmmParser(IERSConventions, boolean, DataContext,
-     * AbsoluteDate, double, double, ParsedUnitsBehavior, Function[], CcsdsFrameMapper)}.
-     */
-    @Deprecated
-    public OmmParser(final IERSConventions conventions, final boolean simpleEOP,
-                     final DataContext dataContext, final AbsoluteDate missionReferenceDate,
-                     final double mu, final double defaultMass, final ParsedUnitsBehavior parsedUnitsBehavior,
-                     final Function<ParseToken, List<ParseToken>>[] filters) {
-        this(conventions, simpleEOP, dataContext, missionReferenceDate, mu, defaultMass,
-                parsedUnitsBehavior, filters, new OrekitCcsdsFrameMapper());
-    }
 
     /** Complete constructor.
      * <p>
@@ -247,8 +219,8 @@ public class OmmParser extends OdmParser<Omm, OmmParser> {
     public boolean finalizeMetadata() {
         metadata.finalizeMetadata(context);
         metadata.validate(header.getFormatVersion());
-        if (metadata.getCenter().getBody() != null) {
-            setMuCreated(metadata.getCenter().getBody().getGM());
+        if (metadata.getCenter().getBody().isPresent()) {
+            setMuCreated(metadata.getCenter().getBody().get().getGM());
         }
         return true;
     }
@@ -275,11 +247,11 @@ public class OmmParser extends OdmParser<Omm, OmmParser> {
                 userDefinedBlock = null;
             }
             if (tleBlock != null) {
-                if (Double.isNaN(keplerianElementsBlock.getMu())) {
+                if (keplerianElementsBlock.getMu().isEmpty()) {
                     keplerianElementsBlock.setMu(TLEPropagator.getMU());
                 }
-                final double mu = keplerianElementsBlock.getMu();
-                final double n  = keplerianElementsBlock.getMeanMotion();
+                final double mu = keplerianElementsBlock.getMu().get();
+                final double n  = keplerianElementsBlock.getMeanMotion().orElseThrow(); // mandatory of OMM
                 keplerianElementsBlock.setA(FastMath.cbrt(mu / (n * n)));
                 setMuParsed(mu);
             }
@@ -306,7 +278,7 @@ public class OmmParser extends OdmParser<Omm, OmmParser> {
         // OMM KVN file lack a DATA_STOP keyword, hence we can't call finalizeData()
         // automatically before the end of the file
         finalizeData();
-        return new Omm(header, segments, getConventions(), getDataContext());
+        return new Omm(header, segments, getConventions(), getDataContext(), getSelectedMu());
     }
 
     /** Manage Keplerian elements section.

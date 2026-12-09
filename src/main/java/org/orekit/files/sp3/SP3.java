@@ -200,7 +200,7 @@ public class SP3 implements EphemerisFile<SP3Coordinate, SP3Segment> {
         sorted.addAll(sp3);
 
         // prepare spliced file
-        final SP3 first   = sorted.first();
+        final SP3 first   = sorted.getFirst();
         final SP3 spliced = new SP3(first.mu, first.interpolationSamples, first.frame);
         spliced.header.setVersion(first.header.getVersion());
         spliced.header.setFilter(first.header.getFilter());
@@ -399,7 +399,7 @@ public class SP3 implements EphemerisFile<SP3Coordinate, SP3Segment> {
 
         if (!(previous.header.getType()             == header.getType()                  &&
               previous.header.getTimeSystem()       == header.getTimeSystem()            &&
-              previous.header.getOrbitType()        == header.getOrbitType()             &&
+              previous.header.getOrbitParamsType()        == header.getOrbitParamsType()             &&
               previous.header.getCoordinateSystem().equals(header.getCoordinateSystem()) &&
               previous.header.getDataUsed().equals(header.getDataUsed())                 &&
               previous.header.getAgency().equals(header.getAgency()))) {

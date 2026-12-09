@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -361,7 +361,7 @@ public class GlobalPressureTemperature3Test {
 
         Utils.setDataRoot("regular-data");
 
-        final String fileName = "corrupted-irregular-grid-gpt3_15.grd";
+        final String fileName = "corrupted-irregular-grid.grd";
         final URL url = GlobalPressureTemperature3Test.class.getClassLoader().getResource("gpt-grid/" + fileName);
         try {
             new GlobalPressureTemperature3(new DataSource(url.toURI()), TimeScalesFactory.getUTC());

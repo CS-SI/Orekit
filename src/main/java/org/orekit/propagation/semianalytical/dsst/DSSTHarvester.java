@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -25,7 +25,7 @@ import java.util.Map;
 import org.hipparchus.analysis.differentiation.Gradient;
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.linear.RealMatrix;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.AbstractMatricesHarvester;
 import org.orekit.propagation.FieldSpacecraftState;
@@ -35,9 +35,7 @@ import org.orekit.propagation.semianalytical.dsst.forces.DSSTForceModel;
 import org.orekit.propagation.semianalytical.dsst.forces.FieldShortPeriodTerms;
 import org.orekit.propagation.semianalytical.dsst.utilities.FieldAuxiliaryElements;
 import org.orekit.utils.DoubleArrayDictionary;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Harvester between two-dimensional Jacobian matrices and one-dimensional {@link
  * SpacecraftState#getAdditionalState(String) additional state arrays}.
@@ -85,7 +83,7 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
     /** Simple constructor.
      * <p>
      * The arguments for initial matrices <em>must</em> be compatible with the
-     * {@link org.orekit.orbits.OrbitType#EQUINOCTIAL equinoctial orbit type}
+     * {@link OrbitParamsType#EQUINOCTIAL equinoctial orbit type}
      * and {@link PositionAngleType position angle} that will be used by propagator
      * </p>
      * @param propagator propagator bound to this harvester
@@ -98,7 +96,8 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
      */
     DSSTHarvester(final DSSTPropagator propagator, final String stmName,
                   final RealMatrix initialStm, final DoubleArrayDictionary initialJacobianColumns) {
-        super(stmName, initialStm, initialJacobianColumns);
+        setInitialStm(stmName, initialStm);
+        setInitialJacobianColumns(initialJacobianColumns);
         this.propagator                            = propagator;
         this.shortPeriodDerivativesStm             = new double[getStateDimension()][getStateDimension()];
         this.shortPeriodDerivativesJacobianColumns = new DoubleArrayDictionary();
@@ -110,7 +109,7 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
     @Override
     public RealMatrix getStateTransitionMatrix(final SpacecraftState state) {
 
-        final RealMatrix stm = super.getStateTransitionMatrix(state);
+        final RealMatrix stm = getB2(state);
 
         final int stateDimension = getStateDimension();
         if (propagator.getPropagationType() == PropagationType.OSCULATING) {
@@ -130,7 +129,7 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
     @Override
     public RealMatrix getParametersJacobian(final SpacecraftState state) {
 
-        final RealMatrix jacobian = super.getParametersJacobian(state);
+        final RealMatrix jacobian = getB3(state);
         if (jacobian != null && propagator.getPropagationType() == PropagationType.OSCULATING) {
 
             // add the short period terms
@@ -182,7 +181,10 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
      * @return the B2 jacobian matrix
      */
     public RealMatrix getB2(final SpacecraftState state) {
-        return super.getStateTransitionMatrix(state);
+        if (!state.hasAdditionalData(getStmName())) {
+            return null;
+        }
+        return toSquareMatrix(state.getAdditionalState(getStmName()));
     }
 
     /** Get the Jacobian matrix B3 (B3 = ∂Y/∂P).
@@ -194,7 +196,20 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
      * @return the B3 jacobian matrix
      */
     public RealMatrix getB3(final SpacecraftState state) {
-        return super.getParametersJacobian(state);
+
+        final List<String> names = getJacobiansColumnsNames();
+
+        if (names == null || names.isEmpty()) {
+            return null;
+        }
+
+        final RealMatrix dYdP = MatrixUtils.createRealMatrix(getStateDimension(), names.size());
+        for (int j = 0; j < names.size(); j++) {
+            dYdP.setColumn(j, state.getAdditionalState(names.get(j)));
+        }
+
+        return dYdP;
+
     }
 
     /** Get the Jacobian matrix B4 (B4 = ∂εη/∂c).
@@ -359,25 +374,20 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
             for (ParameterDriver driver : forceModel.getParametersDrivers()) {
                 if (driver.isSelected()) {
 
-                    final TimeSpanMap<String> driverNameSpanMap = driver.getNamesSpanMap();
-                    // for each span (for each estimated value) corresponding name is added
-
-                    for (Span<String> span = driverNameSpanMap.getFirstSpan(); span != null; span = span.next()) {
-                        // get the partials derivatives for this driver
-                        DoubleArrayDictionary.Entry entry = shortPeriodDerivativesJacobianColumns.getEntry(span.getData());
-                        if (entry == null) {
-                            // create an entry filled with zeroes
-                            shortPeriodDerivativesJacobianColumns.put(span.getData(), new double[getStateDimension()]);
-                            entry = shortPeriodDerivativesJacobianColumns.getEntry(span.getData());
-                        }
-
-                        // add the contribution of the current force model
-                        entry.increment(new double[] {
-                            derivativesASP[paramsIndex], derivativesExSP[paramsIndex], derivativesEySP[paramsIndex],
-                            derivativesHxSP[paramsIndex], derivativesHySP[paramsIndex], derivativesLSP[paramsIndex]
-                        });
-                        ++paramsIndex;
+                    // get the partials derivatives for this driver
+                    DoubleArrayDictionary.Entry entry = shortPeriodDerivativesJacobianColumns.getEntry(driver.getName());
+                    if (entry == null) {
+                        // create an entry filled with zeroes
+                        shortPeriodDerivativesJacobianColumns.put(driver.getName(), new double[getStateDimension()]);
+                        entry = shortPeriodDerivativesJacobianColumns.getEntry(driver.getName());
                     }
+
+                    // add the contribution of the current force model
+                    entry.increment(new double[] {
+                        derivativesASP[paramsIndex], derivativesExSP[paramsIndex], derivativesEySP[paramsIndex],
+                        derivativesHxSP[paramsIndex], derivativesHySP[paramsIndex], derivativesLSP[paramsIndex]
+                    });
+                    ++paramsIndex;
                 }
             }
         }
@@ -396,8 +406,8 @@ public class DSSTHarvester extends AbstractMatricesHarvester {
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getOrbitType() {
-        return propagator.getOrbitType();
+    public OrbitParamsType getOrbitParamsType() {
+        return propagator.getOrbitParamsType();
     }
 
     /** {@inheritDoc} */

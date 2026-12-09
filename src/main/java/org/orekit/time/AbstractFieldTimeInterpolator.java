@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -62,7 +62,7 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
      * @param interpolationPoints number of interpolation points
      * @param extrapolationThreshold extrapolation threshold beyond which the propagation will fail
      */
-    public AbstractFieldTimeInterpolator(final int interpolationPoints, final double extrapolationThreshold) {
+    protected AbstractFieldTimeInterpolator(final int interpolationPoints, final double extrapolationThreshold) {
         this.interpolationPoints    = interpolationPoints;
         this.extrapolationThreshold = extrapolationThreshold;
     }
@@ -79,9 +79,9 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
             final int sampleSize) {
 
         // Retrieve all sub-interpolators (or a singleton list with given interpolator if there are no sub-interpolators)
-        final List<FieldTimeInterpolator<? extends FieldTimeStamped<T>, T>> subInterpolators =
+        final List<FieldTimeInterpolator<?, T>> subInterpolators =
                 interpolator.getSubInterpolators();
-        for (final FieldTimeInterpolator<? extends FieldTimeStamped<T>, T> subInterpolator : subInterpolators) {
+        for (final FieldTimeInterpolator<?, T> subInterpolator : subInterpolators) {
             if (sampleSize < subInterpolator.getNbInterpolationPoints()) {
                 throw new OrekitIllegalArgumentException(OrekitMessages.NOT_ENOUGH_DATA, sampleSize);
             }
@@ -94,7 +94,8 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
      * The stream must yield elements in chronological order.
      */
     @Override
-    public T interpolate(final FieldAbsoluteDate<KK> interpolationDate, final Stream<T> sample) {
+    public T interpolate(final FieldAbsoluteDate<KK> interpolationDate,
+                         final Stream<? extends T> sample) {
         return interpolate(interpolationDate, sample.collect(Collectors.toList()));
     }
 
@@ -106,7 +107,8 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
      * {@link org.orekit.errors.TimeStampedCacheException}.
      */
     @Override
-    public T interpolate(final FieldAbsoluteDate<KK> interpolationDate, final Collection<T> sample) {
+    public T interpolate(final FieldAbsoluteDate<KK> interpolationDate,
+                         final Collection<? extends T> sample) {
         final InterpolationData interpolationData = new InterpolationData(interpolationDate, sample);
         return interpolate(interpolationData);
     }
@@ -167,7 +169,7 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
     }
 
     /** {@inheritDoc} */
-    public List<FieldTimeInterpolator<? extends FieldTimeStamped<KK>, KK>> getSubInterpolators() {
+    public List<FieldTimeInterpolator<?, KK>> getSubInterpolators() {
         return Collections.singletonList(this);
     }
 
@@ -214,8 +216,8 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
      * @param <S> type of the field element
      */
     protected <S extends CalculusFieldElement<S>> void addOptionalSubInterpolatorIfDefined(
-            final FieldTimeInterpolator<? extends FieldTimeStamped<S>, S> subInterpolator,
-            final List<FieldTimeInterpolator<? extends FieldTimeStamped<S>, S>> subInterpolators) {
+            final FieldTimeInterpolator<?, S> subInterpolator,
+            final List<? super FieldTimeInterpolator<?, S>> subInterpolators) {
         // Add all lowest level sub interpolators
         if (subInterpolator != null) {
             subInterpolators.addAll(subInterpolator.getSubInterpolators());
@@ -280,8 +282,9 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
          * @param interpolationDate interpolation date
          * @param sample            time stamped sample (chronologically sorted)
          */
-        protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate, final Collection<T> sample) {
-            this(interpolationDate, (sample instanceof List) ? (List<T>) sample : new ArrayList<>(sample));
+        protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate,
+                                    final Collection<? extends T> sample) {
+            this(interpolationDate, (sample instanceof List) ? (List<? extends T>) sample : new ArrayList<>(sample));
         }
 
         /**
@@ -295,7 +298,7 @@ public abstract class AbstractFieldTimeInterpolator<T extends FieldTimeStamped<K
          * @param interpolationDate interpolation date
          * @param sample            time stamped sample (chronologically sorted)
          */
-        protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate, final List<T> sample) {
+        protected InterpolationData(final FieldAbsoluteDate<KK> interpolationDate, final List<? extends T> sample) {
 
             // Check if there is enough sample points
             final int nbInterpolationPoints = getNbInterpolationPoints();

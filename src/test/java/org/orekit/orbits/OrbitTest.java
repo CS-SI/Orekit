@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,8 @@
  */
 package org.orekit.orbits;
 
+import java.util.function.Function;
+
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
@@ -31,8 +33,6 @@ import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.util.function.Function;
 
 
 class OrbitTest {
@@ -165,7 +165,7 @@ class OrbitTest {
         }
 
         @Override
-        public OrbitType getType() {
+        public OrbitParamsType getType() {
             return null;
         }
 
@@ -270,6 +270,16 @@ class OrbitTest {
         }
 
         @Override
+        public double getPeriapsisRadius() {
+            return 0;
+        }
+
+        @Override
+        public double getApoapsisRadius() {
+            return 0;
+        }
+
+        @Override
         protected Vector3D initPosition() {
             return new Vector3D(a, 0., 0.);
         }
@@ -295,6 +305,11 @@ class OrbitTest {
         }
 
         @Override
+        protected Orbit keplerianShiftedBy(double dt) {
+            return new TestOrbit(a);
+        }
+
+        @Override
         protected double[][] computeJacobianMeanWrtCartesian() {
             return new double[0][];
         }
@@ -311,7 +326,11 @@ class OrbitTest {
 
         @Override
         public void addKeplerContribution(PositionAngleType type, double gm, double[] pDot) {
+        }
 
+        @Override
+        public AbstractOrbitFactory<TestOrbit> factory(PositionAngleType type, double positionScale) {
+            return null;
         }
     }
 

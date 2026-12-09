@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -90,22 +90,22 @@ public abstract class AbstractCartesianAdjointNewtonianTerm extends AbstractCart
         final T z2 = z.multiply(z);
         final T r2 = x2.add(y2).add(z2);
         final T r = r2.sqrt();
-        final T factor = (r2.multiply(r2).multiply(r)).reciprocal().multiply(getMu());
+        final T factor = r2.multiply(r2).multiply(r).reciprocal().multiply(getMu());
         final T xy = x.multiply(y);
         final T xz = x.multiply(z);
         final T yz = y.multiply(z);
         final T pvx = adjointVariables[3];
         final T pvy = adjointVariables[4];
         final T pvz = adjointVariables[5];
-        contribution[0] = ((x2.multiply(MINUS_THREE).add(r2)).multiply(pvx).
-                add((xy.multiply(MINUS_THREE)).multiply(pvy)).
-                add((xz.multiply(MINUS_THREE)).multiply(pvz))).multiply(factor);
-        contribution[1] = ((xy.multiply(MINUS_THREE)).multiply(pvx).
-                add((y2.multiply(MINUS_THREE).add(r2)).multiply(pvy)).
-                add((yz.multiply(MINUS_THREE)).multiply(pvz))).multiply(factor);
-        contribution[2] = ((xz.multiply(MINUS_THREE)).multiply(pvx).
-                add((yz.multiply(MINUS_THREE)).multiply(pvy)).
-                add((z2.multiply(MINUS_THREE).add(r2)).multiply(pvz))).multiply(factor);
+        contribution[0] = x2.multiply(MINUS_THREE).add(r2).multiply(pvx).
+                add(xy.multiply(MINUS_THREE).multiply(pvy)).
+                add(xz.multiply(MINUS_THREE).multiply(pvz)).multiply(factor);
+        contribution[1] = xy.multiply(MINUS_THREE).multiply(pvx).
+                add(y2.multiply(MINUS_THREE).add(r2).multiply(pvy)).
+                add(yz.multiply(MINUS_THREE).multiply(pvz)).multiply(factor);
+        contribution[2] = xz.multiply(MINUS_THREE).multiply(pvx).
+                add(yz.multiply(MINUS_THREE).multiply(pvy)).
+                add(z2.multiply(MINUS_THREE).add(r2).multiply(pvz)).multiply(factor);
         return contribution;
     }
 
@@ -116,7 +116,7 @@ public abstract class AbstractCartesianAdjointNewtonianTerm extends AbstractCart
      */
     protected Vector3D getNewtonianAcceleration(final double[] position) {
         final Vector3D positionVector = new Vector3D(position[0], position[1], position[2]);
-        final double squaredRadius = positionVector.getNormSq();
+        final double squaredRadius = positionVector.getNorm2Sq();
         final double factor = -getMu() / (squaredRadius * FastMath.sqrt(squaredRadius));
         return positionVector.scalarMultiply(factor);
     }
@@ -129,8 +129,8 @@ public abstract class AbstractCartesianAdjointNewtonianTerm extends AbstractCart
      */
     protected <T extends CalculusFieldElement<T>> FieldVector3D<T> getFieldNewtonianAcceleration(final T[] position) {
         final FieldVector3D<T> positionVector = new FieldVector3D<>(position[0], position[1], position[2]);
-        final T squaredRadius = positionVector.getNormSq();
-        final T factor = (squaredRadius.multiply(FastMath.sqrt(squaredRadius))).reciprocal().multiply(-getMu());
+        final T squaredRadius = positionVector.getNorm2Sq();
+        final T factor = squaredRadius.multiply(FastMath.sqrt(squaredRadius)).reciprocal().multiply(-getMu());
         return positionVector.scalarMultiply(factor);
     }
 }

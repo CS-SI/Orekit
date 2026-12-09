@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -35,9 +35,9 @@ import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.conversion.PropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 /** Class defining the process model dynamics to use with a {@link KalmanEstimator}.
  * @author Romain Gerbaud
@@ -129,7 +129,7 @@ abstract class AbstractKalmanEstimationCommon implements KalmanEstimation {
         this.estimatedMeasurementsParameters = estimatedMeasurementParameters;
         this.measurementParameterColumns     = new HashMap<>(estimatedMeasurementsParameters.getDrivers().size());
         this.currentMeasurementNumber        = 0;
-        this.referenceDate                   = propagatorBuilders.get(0).getInitialOrbitDate();
+        this.referenceDate                   = propagatorBuilders.getFirst().getOrbitalStateFactory().getDate();
         this.currentDate                     = referenceDate;
 
         final Map<String, Integer> orbitalParameterColumns = new HashMap<>(6 * builders.size());
@@ -142,7 +142,10 @@ abstract class AbstractKalmanEstimationCommon implements KalmanEstimation {
             estimatedOrbitalParameters[k] = new ParameterDriversList();
             orbitsStartColumns[k] = columns;
             final String suffix = propagatorBuilders.size() > 1 ? "[" + k + "]" : null;
-            for (final ParameterDriver driver : builders.get(k).getOrbitalParametersDrivers().getDrivers()) {
+            final ParameterDriversList drivers = builders.get(k).
+                    getOrbitalStateFactory().
+                                                 getOrbitalParametersDrivers();
+            for (final ParameterDriver driver : drivers.getDrivers()) {
                 if (driver.getReferenceDate() == null) {
                     driver.setReferenceDate(currentDate);
                 }
@@ -204,8 +207,11 @@ abstract class AbstractKalmanEstimationCommon implements KalmanEstimation {
         this.measurementProcessNoiseMatrix = measurementProcessNoiseMatrix;
         this.covarianceIndirection       = new int[builders.size()][columns];
         for (int k = 0; k < covarianceIndirection.length; ++k) {
-            final ParameterDriversList orbitDrivers      = builders.get(k).getOrbitalParametersDrivers();
-            final ParameterDriversList parametersDrivers = builders.get(k).getPropagationParametersDrivers();
+            final ParameterDriversList orbitDrivers      = builders.get(k).
+                    getOrbitalStateFactory().
+                                                           getOrbitalParametersDrivers();
+            final ParameterDriversList parametersDrivers = builders.get(k).
+                                                           getPropagationParametersDrivers();
             Arrays.fill(covarianceIndirection[k], -1);
             int i = 0;
             for (final ParameterDriver driver : orbitDrivers.getDrivers()) {
@@ -298,9 +304,9 @@ abstract class AbstractKalmanEstimationCommon implements KalmanEstimation {
             }
 
             KalmanEstimatorUtil.checkDimension(noiseK.getRowDimension(),
-                    builders.get(k).getOrbitalParametersDrivers(),
-                    builders.get(k).getPropagationParametersDrivers(),
-                    estimatedMeasurementsParameters);
+                                               builders.get(k).getOrbitalStateFactory().getOrbitalParametersDrivers(),
+                                               builders.get(k).getPropagationParametersDrivers(),
+                                               estimatedMeasurementsParameters);
 
             final int[] indK = covarianceIndirection[k];
             for (int i = 0; i < indK.length; ++i) {
@@ -528,9 +534,9 @@ abstract class AbstractKalmanEstimationCommon implements KalmanEstimation {
             }
 
             KalmanEstimatorUtil.checkDimension(noiseK.getRowDimension(),
-                    builders.get(k).getOrbitalParametersDrivers(),
-                    builders.get(k).getPropagationParametersDrivers(),
-                    estimatedMeasurementsParameters);
+                                              builders.get(k).getOrbitalStateFactory().getOrbitalParametersDrivers(),
+                                              builders.get(k).getPropagationParametersDrivers(),
+                                              estimatedMeasurementsParameters);
 
             final int[] indK = covarianceIndirection[k];
             for (int i = 0; i < indK.length; ++i) {

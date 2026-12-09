@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -77,7 +77,7 @@ public class DoubleDihedraFieldOfViewTest {
         Assertions.assertEquals(square1.getZone().getSize(),         square2.getZone().getSize(),         1.0e-15);
         Assertions.assertEquals(square1.getZone().getBoundarySize(), square2.getZone().getBoundarySize(), 1.0e-15);
         UnitSphereRandomVectorGenerator random =
-                        new UnitSphereRandomVectorGenerator(3, new Well1024a(0x17df21c7598b114bl));
+                        new UnitSphereRandomVectorGenerator(3, new Well1024a( 0x17df21c7598b114bL));
         for (int i = 0; i < 1000; ++i) {
             Vector3D v = new Vector3D(random.nextVector()).scalarMultiply(1.0e6);
             Assertions.assertEquals(square1.offsetFromBoundary(v, 0.125, VisibilityTrigger.VISIBLE_ONLY_WHEN_FULLY_IN_FOV),

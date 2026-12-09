@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -65,8 +65,9 @@ import org.orekit.propagation.semianalytical.dsst.utilities.hansen.FieldHansenTe
 import org.orekit.propagation.semianalytical.dsst.utilities.hansen.HansenTesseralLinear;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.FieldTimeSpanMap;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeSpanMap;
 
 /** Tesseral contribution to the central body gravitational perturbation.
@@ -259,7 +260,7 @@ public class DSSTTesseral implements DSSTForceModel {
 
         gmParameterDriver = new ParameterDriver(DSSTNewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT,
                                                 provider.getMu(), MU_SCALE,
-                                                0.0, Double.POSITIVE_INFINITY);
+                                                0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
 
         // Central body rotating frame
         this.bodyFrame = centralBodyFrame;
@@ -437,10 +438,7 @@ public class DSSTTesseral implements DSSTForceModel {
      *  This method aims at being called before mean elements rates computation.
      *  </p>
      *  @param auxiliaryElements auxiliary elements related to the current orbit
-     *  @param parameters values of the force model parameters (only 1 value for each parameter)
-     *  that is to say that the extract parameter method {@link #extractParameters(double[], AbsoluteDate)}
-     *  should have be called before or the parameters list given in argument must correspond
-     *  to the extraction of parameter for a precise date {@link #getParameters(AbsoluteDate)}.
+     *  @param parameters values of the force model parameters
      *  @return new force model context
      */
     private DSSTTesseralContext initializeStep(final AuxiliaryElements auxiliaryElements, final double[] parameters) {
@@ -515,15 +513,15 @@ public class DSSTTesseral implements DSSTForceModel {
         final T UAlphaBeta    = udu.getdUdBe().multiply(context.getAlpha()).subtract(udu.getdUdAl().multiply(context.getBeta()));
         final T UBetaGamma    = udu.getdUdGa().multiply(context.getBeta()).subtract(udu.getdUdBe().multiply(context.getGamma()));
         final T Uhk           = udu.getdUdk().multiply(auxiliaryElements.getH()).subtract(udu.getdUdh().multiply(auxiliaryElements.getK()));
-        final T pUagmIqUbgoAB = (UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I))).multiply(context.getOoAB());
+        final T pUagmIqUbgoAB = UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I)).multiply(context.getOoAB());
         final T UhkmUabmdUdl  = Uhk.subtract(UAlphaBeta).subtract(udu.getdUdl());
 
         final T da = udu.getdUdl().multiply(context.getAx2oA());
         final T dh = udu.getdUdk().multiply(context.getBoA()).add(pUagmIqUbgoAB.multiply(auxiliaryElements.getK())).subtract(udu.getdUdl().multiply(auxiliaryElements.getH()).multiply(context.getBoABpo()));
-        final T dk = (udu.getdUdh().multiply(context.getBoA()).add(pUagmIqUbgoAB.multiply(auxiliaryElements.getH())).add(udu.getdUdl().multiply(context.getBoABpo()).multiply(auxiliaryElements.getK()))).negate();
+        final T dk = udu.getdUdh().multiply(context.getBoA()).add(pUagmIqUbgoAB.multiply(auxiliaryElements.getH())).add(udu.getdUdl().multiply(context.getBoABpo()).multiply(auxiliaryElements.getK())).negate();
         final T dp = context.getCo2AB().multiply(auxiliaryElements.getP().multiply(UhkmUabmdUdl).subtract(UBetaGamma));
         final T dq = context.getCo2AB().multiply(auxiliaryElements.getQ().multiply(UhkmUabmdUdl).subtract(UAlphaGamma.multiply(I)));
-        final T dM = pUagmIqUbgoAB.add(udu.getdUda().multiply(context.getAx2oA()).negate()).add((udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK()))).multiply(context.getBoABpo()));
+        final T dM = pUagmIqUbgoAB.add(udu.getdUda().multiply(context.getAx2oA()).negate()).add(udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK())).multiply(context.getBoABpo()));
 
         final T[] elements = MathArrays.buildArray(field, 6);
         elements[0] = da;
@@ -547,9 +545,7 @@ public class DSSTTesseral implements DSSTForceModel {
 
             final AuxiliaryElements auxiliaryElements = new AuxiliaryElements(meanState.getOrbit(), I);
 
-            // Extract the proper parameters valid at date from the input array
-            final double[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-            final DSSTTesseralContext context = initializeStep(auxiliaryElements, extractedParameters);
+            final DSSTTesseralContext context = initializeStep(auxiliaryElements, parameters);
 
             // Initialise the Hansen coefficients
             for (int s = -maxDegree; s <= maxDegree; s++) {
@@ -605,16 +601,15 @@ public class DSSTTesseral implements DSSTForceModel {
         // Field used by default
         final Field<T> field = meanStates[0].getDate().getField();
 
-        final FieldTesseralShortPeriodicCoefficients<T> ftspc = (FieldTesseralShortPeriodicCoefficients<T>) fieldShortPeriodTerms.get(field);
+        final FieldTesseralShortPeriodicCoefficients<T> ftspc =
+            (FieldTesseralShortPeriodicCoefficients<T>) fieldShortPeriodTerms.get(field);
         final FieldSlot<T> slot = ftspc.createSlot(meanStates);
 
         for (final FieldSpacecraftState<T> meanState : meanStates) {
 
             final FieldAuxiliaryElements<T> auxiliaryElements = new FieldAuxiliaryElements<>(meanState.getOrbit(), I);
 
-            // Extract the proper parameters valid at date from the input array
-            final T[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-            final FieldDSSTTesseralContext<T> context = initializeStep(auxiliaryElements, extractedParameters);
+            final FieldDSSTTesseralContext<T> context = initializeStep(auxiliaryElements, parameters);
 
             final FieldHansenObjects<T> fho = (FieldHansenObjects<T>) fieldHansen.get(field);
             // Initialise the Hansen coefficients
@@ -629,7 +624,8 @@ public class DSSTTesseral implements DSSTForceModel {
                 }
             }
 
-            final FieldFourierCjSjCoefficients<T> cjsjFourier = new FieldFourierCjSjCoefficients<>(maxFrequencyShortPeriodics, mMax, field);
+            final FieldFourierCjSjCoefficients<T> cjsjFourier =
+                new FieldFourierCjSjCoefficients<>(maxFrequencyShortPeriodics, mMax, field);
 
             // Compute coefficients
             // Compute only if there is at least one non-resonant tesseral
@@ -737,7 +733,7 @@ public class DSSTTesseral implements DSSTForceModel {
         Arrays.fill(currentSijm, zero);
 
         // compute the term 1 / (jn - mθ<sup>.</sup>)
-        final T oojnmt = (context.getMeanMotion().multiply(j).subtract(m * centralBodyRotationRate)).reciprocal();
+        final T oojnmt = context.getMeanMotion().multiply(j).subtract(m * centralBodyRotationRate).reciprocal();
 
         // initialise the coeficients
         for (int i = 0; i < 6; i++) {
@@ -1593,8 +1589,8 @@ public class DSSTTesseral implements DSSTForceModel {
             final T RBetaGammaSin    =  context.getBeta().multiply(dRdGaSin).subtract(context.getGamma().multiply(dRdBeSin));
             final T RhkCos           =     auxiliaryElements.getH().multiply(dRdkCos).subtract(auxiliaryElements.getK().multiply(dRdhCos));
             final T RhkSin           =     auxiliaryElements.getH().multiply(dRdkSin).subtract(auxiliaryElements.getK().multiply(dRdhSin));
-            final T pRagmIqRbgoABCos = (auxiliaryElements.getP().multiply(RAlphaGammaCos).subtract(auxiliaryElements.getQ().multiply(RBetaGammaCos).multiply(I))).multiply(context.getOoAB());
-            final T pRagmIqRbgoABSin = (auxiliaryElements.getP().multiply(RAlphaGammaSin).subtract(auxiliaryElements.getQ().multiply(RBetaGammaSin).multiply(I))).multiply(context.getOoAB());
+            final T pRagmIqRbgoABCos = auxiliaryElements.getP().multiply(RAlphaGammaCos).subtract(auxiliaryElements.getQ().multiply(RBetaGammaCos).multiply(I)).multiply(context.getOoAB());
+            final T pRagmIqRbgoABSin = auxiliaryElements.getP().multiply(RAlphaGammaSin).subtract(auxiliaryElements.getQ().multiply(RBetaGammaSin).multiply(I)).multiply(context.getOoAB());
             final T RhkmRabmdRdlCos  =  RhkCos.subtract(RAlphaBetaCos).subtract(dRdlCos);
             final T RhkmRabmdRdlSin  =  RhkSin.subtract(RAlphaBetaSin).subtract(dRdlSin);
 
@@ -1603,8 +1599,8 @@ public class DSSTTesseral implements DSSTForceModel {
             sCoef[m][j + jMax][0] = context.getAx2oA().multiply(dRdlSin);
 
             // dk/dt
-            cCoef[m][j + jMax][1] = (context.getBoA().multiply(dRdhCos).add(auxiliaryElements.getH().multiply(pRagmIqRbgoABCos)).add(auxiliaryElements.getK().multiply(context.getBoABpo()).multiply(dRdlCos))).negate();
-            sCoef[m][j + jMax][1] = (context.getBoA().multiply(dRdhSin).add(auxiliaryElements.getH().multiply(pRagmIqRbgoABSin)).add(auxiliaryElements.getK().multiply(context.getBoABpo()).multiply(dRdlSin))).negate();
+            cCoef[m][j + jMax][1] = context.getBoA().multiply(dRdhCos).add(auxiliaryElements.getH().multiply(pRagmIqRbgoABCos)).add(auxiliaryElements.getK().multiply(context.getBoABpo()).multiply(dRdlCos)).negate();
+            sCoef[m][j + jMax][1] = context.getBoA().multiply(dRdhSin).add(auxiliaryElements.getH().multiply(pRagmIqRbgoABSin)).add(auxiliaryElements.getK().multiply(context.getBoABpo()).multiply(dRdlSin)).negate();
 
             // dh/dt
             cCoef[m][j + jMax][2] = context.getBoA().multiply(dRdkCos).add(auxiliaryElements.getK().multiply(pRagmIqRbgoABCos)).subtract(auxiliaryElements.getH().multiply(context.getBoABpo()).multiply(dRdlCos));
@@ -1692,7 +1688,7 @@ public class DSSTTesseral implements DSSTForceModel {
         private final int interpolationPoints;
 
         /** All coefficients slots. */
-        private final transient TimeSpanMap<Slot> slots;
+        private final TimeSpanMap<Slot> slots;
 
         /** Constructor.
          * @param bodyFrame central body rotating frame
@@ -1930,7 +1926,7 @@ public class DSSTTesseral implements DSSTForceModel {
         private final int interpolationPoints;
 
         /** All coefficients slots. */
-        private final transient FieldTimeSpanMap<FieldSlot<T>, T> slots;
+        private final FieldTimeSpanMap<FieldSlot<T>, T> slots;
 
         /** Constructor.
          * @param bodyFrame central body rotating frame

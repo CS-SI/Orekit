@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,22 +17,23 @@
 package org.orekit.propagation.analytical.gnss.data;
 
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeStamped;
 
 /**
  * Base class for ephemeris-based navigation messages.
  * @author Bryan Cazabonne
  * @since 11.0
  *
- * @see GLONASSNavigationMessage
+ * @see GLONASSFdmaNavigationMessage
  * @see SBASNavigationMessage
  */
-public abstract class AbstractEphemerisMessage {
+public abstract class AbstractEphemerisMessage implements TimeStamped, NavigationMessage {
 
     /** Ephemeris reference epoch. */
     private AbsoluteDate date;
 
     /** Time of clock epoch. */
-    private AbsoluteDate epochToc;
+    private AbsoluteDate toc;
 
     /** PRN number of the satellite. */
     private int prn;
@@ -68,7 +69,7 @@ public abstract class AbstractEphemerisMessage {
     private double health;
 
     /** Constructor. */
-    public AbstractEphemerisMessage() {
+    protected AbstractEphemerisMessage() {
         // Nothing to do ...
     }
 
@@ -92,16 +93,16 @@ public abstract class AbstractEphemerisMessage {
      * Getter for the time of clock epoch.
      * @return the time of clock epoch
      */
-    public AbsoluteDate getEpochToc() {
-        return epochToc;
+    public AbsoluteDate getToc() {
+        return toc;
     }
 
     /**
      * Setter for the time of clock epoch.
-     * @param epochToc the epoch to set
+     * @param toc the epoch to set
      */
-    public void setEpochToc(final AbsoluteDate epochToc) {
-        this.epochToc = epochToc;
+    public void setToc(final AbsoluteDate toc) {
+        this.toc = toc;
     }
 
     /**

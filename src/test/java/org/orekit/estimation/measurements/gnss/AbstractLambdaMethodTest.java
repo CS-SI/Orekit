@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -60,7 +60,7 @@ public abstract class AbstractLambdaMethodTest {
 
     @Test
     public void testRandomDecomposition() {
-        RandomGenerator random = new Well19937a(0x7aa94f3683fd08c1l);
+        RandomGenerator random = new Well19937a( 0x7aa94f3683fd08c1L);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));
@@ -73,7 +73,7 @@ public abstract class AbstractLambdaMethodTest {
 
     @Test
     public void testRandomProblems() {
-        RandomGenerator random = new Well19937a(0x1c68f36088a9133al);
+        RandomGenerator random = new Well19937a( 0x1c68f36088a9133aL);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));
@@ -105,13 +105,13 @@ public abstract class AbstractLambdaMethodTest {
 
         Assertions.assertEquals(2, solutions.length);
         Assertions.assertEquals(0.2183310953369383, solutions[0].getSquaredDistance(), 1.0e-15);
-        Assertions.assertEquals(5l, solutions[0].getSolution()[0]);
-        Assertions.assertEquals(3l, solutions[0].getSolution()[1]);
-        Assertions.assertEquals(4l, solutions[0].getSolution()[2]);
+        Assertions.assertEquals(5L, solutions[0].getSolution()[0]);
+        Assertions.assertEquals(3L, solutions[0].getSolution()[1]);
+        Assertions.assertEquals(4L, solutions[0].getSolution()[2]);
         Assertions.assertEquals(0.3072725757902666, solutions[1].getSquaredDistance(), 1.0e-12);
-        Assertions.assertEquals(6l, solutions[1].getSolution()[0]);
-        Assertions.assertEquals(4l, solutions[1].getSolution()[1]);
-        Assertions.assertEquals(4l, solutions[1].getSolution()[2]);
+        Assertions.assertEquals(6L, solutions[1].getSolution()[0]);
+        Assertions.assertEquals(4L, solutions[1].getSolution()[1]);
+        Assertions.assertEquals(4L, solutions[1].getSolution()[2]);
 
     }
 
@@ -181,7 +181,7 @@ public abstract class AbstractLambdaMethodTest {
         try {
             final Field nField = AbstractLambdaMethod.class.getDeclaredField("n");
             nField.setAccessible(true);
-            return ((Integer) nField.get(reducer)).intValue();
+            return (Integer) nField.get(reducer);
         } catch (NoSuchFieldException | IllegalAccessException e) {
             Assertions.fail(e.getLocalizedMessage());
             return -1;

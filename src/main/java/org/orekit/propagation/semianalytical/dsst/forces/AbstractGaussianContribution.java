@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -36,7 +36,7 @@ import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.FieldEquinoctialOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
@@ -49,8 +49,9 @@ import org.orekit.propagation.semianalytical.dsst.utilities.FieldShortPeriodicsI
 import org.orekit.propagation.semianalytical.dsst.utilities.ShortPeriodicsInterpolatedCoefficient;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.FieldTimeSpanMap;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeSpanMap;
 
 import java.lang.reflect.Array;
@@ -176,7 +177,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             final ForceModel contribution, final double mu) {
 
         gmParameterDriver = new ParameterDriver(DSSTNewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT, mu, MU_SCALE,
-                0.0, Double.POSITIVE_INFINITY);
+                                                0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
 
         this.coefficientsKeyPrefix = coefficientsKeyPrefix;
         this.contribution = contribution;
@@ -494,15 +495,14 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
 
             // Container of attributes
             // Extract the proper parameters valid for the corresponding meanState date from the input array
-            final double[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-            final AbstractGaussianContributionContext context = initializeStep(auxiliaryElements, extractedParameters);
+            final AbstractGaussianContributionContext context = initializeStep(auxiliaryElements, parameters);
 
             // Compute rhoj and sigmaj
             final double[][] currentRhoSigmaj = computeRhoSigmaCoefficients(auxiliaryElements);
 
             // Generate the Cij and Sij coefficients
             final FourierCjSjCoefficients fourierCjSj = new FourierCjSjCoefficients(meanState, JMAX, auxiliaryElements,
-                                                                                    extractedParameters);
+                                                                                    parameters);
 
             // Generate the Uij and Vij coefficients
             final UijVijCoefficients uijvij = new UijVijCoefficients(currentRhoSigmaj, fourierCjSj, JMAX);
@@ -533,15 +533,14 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
 
             // Container of attributes
             // Extract the proper parameters valid for the corresponding meanState date from the input array
-            final T[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-            final FieldAbstractGaussianContributionContext<T> context = initializeStep(auxiliaryElements, extractedParameters);
+            final FieldAbstractGaussianContributionContext<T> context = initializeStep(auxiliaryElements, parameters);
 
             // Compute rhoj and sigmaj
             final T[][] currentRhoSigmaj = computeRhoSigmaCoefficients(context, field);
 
             // Generate the Cij and Sij coefficients
-            final FieldFourierCjSjCoefficients<T> fourierCjSj = new FieldFourierCjSjCoefficients<>(meanState, JMAX,
-                    auxiliaryElements, extractedParameters, field);
+            final FieldFourierCjSjCoefficients<T> fourierCjSj =
+                new FieldFourierCjSjCoefficients<>(meanState, JMAX, auxiliaryElements, parameters, field);
 
             // Generate the Uij and Vij coefficients
             final FieldUijVijCoefficients<T> uijvij = new FieldUijVijCoefficients<>(currentRhoSigmaj, fourierCjSj, JMAX,
@@ -663,10 +662,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
          *                   short periodic elements variation
          * @param j          the j index. used only for short periodic variation.
          *                   Ignored for mean elements variation.
-         * @param parameters values of the force model parameters (only 1 values
-         *                   for each parameters corresponding to state date) obtained by
-         *                   calling the extract parameter method {@link #extractParameters(double[], AbsoluteDate)}
-         *                   to selected the right value for state date or by getting the parameters for a specific date
+         * @param parameters values of the force model parameters
          * @param field      field utilized by default
          */
         public FieldIntegrableFunction(final FieldSpacecraftState<T> state, final boolean meanMode, final int j,
@@ -680,8 +676,8 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             // remove derivatives from state
             final T[] stateVector = MathArrays.buildArray(field, 6);
             final PositionAngleType positionAngleType = PositionAngleType.MEAN;
-            OrbitType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), positionAngleType, stateVector, null);
-            final FieldOrbit<T> fixedOrbit = OrbitType.EQUINOCTIAL.mapArrayToOrbit(stateVector, null,
+            OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), positionAngleType, stateVector, null);
+            final FieldOrbit<T> fixedOrbit = OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(stateVector, null,
                     positionAngleType, state.getDate(), context.getMu(), state.getFrame());
             this.state = new FieldSpacecraftState<>(fixedOrbit, state.getAttitude()).withMass(state.getMass());
         }
@@ -837,7 +833,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
          * @return δh/δv
          */
         private FieldVector3D<T> getHoV(final T X, final T Y, final T Xdot, final T Ydot) {
-            final T kf = (Xdot.multiply(Y).multiply(2.).subtract(X.multiply(Ydot))).multiply(context.getOoMU());
+            final T kf = Xdot.multiply(Y).multiply(2.).subtract(X.multiply(Ydot)).multiply(context.getOoMU());
             final T kg = X.multiply(Xdot).multiply(context.getOoMU());
             final T kw = auxiliaryElements.getK().multiply(
                     auxiliaryElements.getQ().multiply(Y).multiply(I).subtract(auxiliaryElements.getP().multiply(X)))
@@ -860,7 +856,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
          */
         private FieldVector3D<T> getKoV(final T X, final T Y, final T Xdot, final T Ydot) {
             final T kf = Y.multiply(Ydot).multiply(context.getOoMU());
-            final T kg = (X.multiply(Ydot).multiply(2.).subtract(Xdot.multiply(Y))).multiply(context.getOoMU());
+            final T kg = X.multiply(Ydot).multiply(2.).subtract(Xdot.multiply(Y)).multiply(context.getOoMU());
             final T kw = auxiliaryElements.getH().multiply(
                     auxiliaryElements.getQ().multiply(Y).multiply(I).subtract(auxiliaryElements.getP().multiply(X)))
                     .multiply(context.getOOAB());
@@ -964,8 +960,8 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
             // remove derivatives from state
             final double[] stateVector = new double[6];
             final PositionAngleType positionAngleType = PositionAngleType.MEAN;
-            OrbitType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), positionAngleType, stateVector, null);
-            final Orbit fixedOrbit = OrbitType.EQUINOCTIAL.mapArrayToOrbit(stateVector, null, positionAngleType,
+            OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(state.getOrbit(), positionAngleType, stateVector, null);
+            final Orbit fixedOrbit = OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(stateVector, null, positionAngleType,
                     state.getDate(), context.getMu(), state.getFrame());
             this.state = new SpacecraftState(fixedOrbit, state.getAttitude()).withMass(state.getMass());
         }
@@ -1466,7 +1462,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         private <T extends CalculusFieldElement<T>> void transform(final T[] points, final T[] weights, final T a,
                 final T b) {
             // Scaling
-            final T scale = (b.subtract(a)).divide(2.);
+            final T scale = b.subtract(a).divide(2.);
             final T shift = a.add(scale);
             for (int i = 0; i < points.length; i++) {
                 points[i] = scale.multiply(points[i]).add(shift);
@@ -1543,7 +1539,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
                 for (int j = 0; j < v.length; j++) {
                     y[j] = v[j].multiply(w).subtract(c[j]);
                     t[j] = y[j].add(s[j]);
-                    c[j] = (t[j].subtract(s[j])).subtract(y[j]);
+                    c[j] = t[j].subtract(s[j]).subtract(y[j]);
                     s[j] = t[j];
                 }
             }
@@ -1820,7 +1816,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         private final String coefficientsKeyPrefix;
 
         /** All coefficients slots. */
-        private final transient TimeSpanMap<Slot> slots;
+        private final TimeSpanMap<Slot> slots;
 
         /**
          * Constructor.
@@ -2010,6 +2006,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         }
 
         /** {@inheritDoc} */
+        @Override
         public String getCoefficientsKeyPrefix() {
             return coefficientsKeyPrefix;
         }
@@ -2092,7 +2089,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         private final String coefficientsKeyPrefix;
 
         /** All coefficients slots. */
-        private final transient FieldTimeSpanMap<FieldSlot<T>, T> slots;
+        private final FieldTimeSpanMap<FieldSlot<T>, T> slots;
 
         /**
          * Constructor.
@@ -2285,6 +2282,7 @@ public abstract class AbstractGaussianContribution implements DSSTForceModel {
         }
 
         /** {@inheritDoc} */
+        @Override
         public String getCoefficientsKeyPrefix() {
             return coefficientsKeyPrefix;
         }

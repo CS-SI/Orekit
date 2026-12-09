@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,15 +17,16 @@
 
 package org.orekit.files.ccsds.ndm.odm;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.linear.RealMatrix;
+import org.orekit.annotation.Nullable;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.files.ccsds.definitions.CcsdsFrameMapper;
 import org.orekit.files.ccsds.definitions.FrameFacade;
-import org.orekit.files.ccsds.definitions.OrekitCcsdsFrameMapper;
 import org.orekit.files.ccsds.section.CommentsContainer;
 import org.orekit.files.ccsds.section.Data;
 import org.orekit.frames.Frame;
@@ -66,21 +67,11 @@ public class CartesianCovariance extends CommentsContainer implements Data {
     private AbsoluteDate epoch;
 
     /** Reference frame in which data are given. */
+    @Nullable
     private FrameFacade referenceFrame;
 
     /** Position/Velocity covariance matrix. */
     private final RealMatrix covarianceMatrix;
-
-    /** Create an empty data set.
-     * @param defaultFrameSupplier supplier for default reference frame
-     * if no frame is specified in the CCSDS message
-     * @deprecated in favor of {@link #CartesianCovariance(Supplier,
-     * CcsdsFrameMapper)}.
-     */
-    @Deprecated
-    public CartesianCovariance(final Supplier<FrameFacade> defaultFrameSupplier) {
-        this(defaultFrameSupplier, new OrekitCcsdsFrameMapper());
-    }
 
     /**
      * Create an empty data set.
@@ -133,13 +124,13 @@ public class CartesianCovariance extends CommentsContainer implements Data {
     }
 
     /**
-     * Get the reference frame.
+     * Get the reference frame, falling back to the default if not explicitly set.
      *
      * @return The reference frame specified by the {@code COV_REF_FRAME} keyword
      * or inherited from metadata
      */
     public FrameFacade getReferenceFrame() {
-        return referenceFrame == null ? defaultFrameSupplier.get() : referenceFrame;
+        return Optional.ofNullable(referenceFrame).orElse(defaultFrameSupplier.get());
     }
 
     /** Set the reference frame in which data are given.

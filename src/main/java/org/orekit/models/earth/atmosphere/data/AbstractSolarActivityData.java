@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,17 @@
  */
 package org.orekit.models.earth.atmosphere.data;
 
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Serial;
+import java.text.ParseException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import org.hipparchus.exception.DummyLocalizable;
 import org.orekit.data.DataProvidersManager;
 import org.orekit.data.DataSource;
@@ -29,16 +40,6 @@ import org.orekit.time.TimeStamped;
 import org.orekit.utils.GenericTimeStampedCache;
 import org.orekit.utils.ImmutableTimeStampedCache;
 import org.orekit.utils.TimeStampedGenerator;
-
-import java.io.BufferedInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.text.ParseException;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Abstract class for solar activity data.
@@ -56,6 +57,7 @@ public abstract class AbstractSolarActivityData<L extends AbstractSolarActivityD
     protected static final int N_NEIGHBORS = 2;
 
     /** Serializable UID. */
+    @Serial
     private static final long serialVersionUID = 8804818166227680449L;
 
     /** Weather data thread safe cache. */
@@ -65,7 +67,7 @@ public abstract class AbstractSolarActivityData<L extends AbstractSolarActivityD
     private final String supportedNames;
 
     /** UTC time scale. */
-    private final TimeScale utc;
+    private final transient TimeScale utc;
 
     /** First available date. */
     private final AbsoluteDate firstDate;
@@ -121,8 +123,8 @@ public abstract class AbstractSolarActivityData<L extends AbstractSolarActivityD
      *
      * @since 12.0
      */
-    public AbstractSolarActivityData(final DataSource source, final D loader, final TimeScale utc, final int maxSlots,
-                                     final double maxSpan, final double maxInterval, final double minimumStep) {
+    protected AbstractSolarActivityData(final DataSource source, final D loader, final TimeScale utc, final int maxSlots,
+                                        final double maxSpan, final double maxInterval, final double minimumStep) {
         try {
             // Load file
             try (InputStream is = source.getOpener().openStreamOnce();
@@ -260,14 +262,16 @@ public abstract class AbstractSolarActivityData<L extends AbstractSolarActivityD
                                           date.durationFrom(lastDate));
             }
 
-            final List<L> neighbours = cache.getNeighbors(date).collect(Collectors.toList());
+            final List<L> neighbours = cache.getNeighbors(date).toList();
 
             this.currentDate   = date;
-            this.previousParam = neighbours.get(0);
+            this.previousParam = neighbours.getFirst();
             this.nextParam     = neighbours.get(1);
         }
 
-        /** @return current date */
+        /** Get the current date.
+         * @return current date
+         */
         public AbsoluteDate getDate() {
             return currentDate;
         }
@@ -344,7 +348,7 @@ public abstract class AbstractSolarActivityData<L extends AbstractSolarActivityD
             AbsoluteDate  latestNeighbourDate = neighbours.get(1).getDate();
             final List<L> params              = new ArrayList<>(neighbours);
             while (latestNeighbourDate.isBefore(latest)) {
-                neighbours = data.getNeighbors(latestNeighbourDate.shiftedBy(STEP)).collect(Collectors.toList());
+                neighbours = data.getNeighbors(latestNeighbourDate.shiftedBy(STEP)).toList();
                 params.add(neighbours.get(1));
                 latestNeighbourDate = neighbours.get(1).getDate();
             }

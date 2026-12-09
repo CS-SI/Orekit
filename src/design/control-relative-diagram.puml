@@ -1,0 +1,168 @@
+' Copyright 2002-2026 CS GROUP
+' Licensed to CS GROUP (CS) under one or more
+' contributor license agreements.  See the NOTICE file distributed with
+' this work for additional information regarding copyright ownership.
+' CS licenses this file to You under the Apache License, Version 2.0
+' (the "License"); you may not use this file except in compliance with
+' the License.  You may obtain a copy of the License at
+'
+'   http://www.apache.org/licenses/LICENSE-2.0
+'
+' Unless required by applicable law or agreed to in writing, software
+' distributed under the License is distributed on an "AS IS" BASIS,
+' WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+' See the License for the specific language governing permissions and
+' limitations under the License.
+@startuml
+  skinparam svek                  true
+  skinparam ClassBackgroundColor  #F3EFEB/CCC9C5
+  skinparam ClassArrowColor       #691616
+  skinparam ClassBorderColor      #691616
+  skinparam NoteBackgroundColor   #F3EFEB
+  skinparam NoteBorderColor       #691616
+  skinparam NoteFontColor         #691616
+  skinparam ClassFontSize         11
+  skinparam PackageFontSize       12
+  skinparam linetype              ortho
+
+  package org.orekit.propagation.relative #DDEBD8 {
+    interface RelativeProvider {
+      + getLOF() : LOF
+    }
+    class ClohessyWiltshireProvider {
+      + {static} LOF_TYPE : LOF = LOFType.QSW
+    }
+    class YamanakaAnkersenProvider {
+      + {static} LOF_TYPE : LOF = LOFType.LVLH_CCSDS
+    }
+    interface RelativeManeuver {
+      + getDetector() : EventDetector
+      + getDeltaV() : Vector3D
+      + getRelativeProvider() : RelativeProvider
+    }
+    RelativeProvider <|.. ClohessyWiltshireProvider
+    RelativeProvider <|.. YamanakaAnkersenProvider
+  }
+
+  package org.orekit.control.relative #ECEBD8 {
+
+    class RelativeManeuverComputer << utility >> {
+      + {static} forcedManeuvers(initialVelocity, lofIn, targetOrbit, rpoTheory, forcedMotion) : List<RelativeManeuver>
+      + {static} convertToImpulseManeuver(maneuvers, inertialFrame, isp) : List<ImpulseManeuver>
+    }
+
+    package theories #DDEBD8 {
+      interface RPOTheory {
+        + rendezVous(currentWaypoint, nextWaypoint, waypointsLof, targetOrbit) : LambertBoundaryVelocities
+        + getManeuver(firstImpulseTrigger, deltaV) : RelativeManeuver
+        + getLOF() : LOF
+      }
+      class CWTheory {
+        - cwProvider : ClohessyWiltshireProvider
+      }
+      class YATheory {
+        - yaProvider : YamanakaAnkersenProvider
+      }
+      RPOTheory <|.. CWTheory
+      RPOTheory <|.. YATheory
+    }
+
+    package forced #DDEBD8 {
+      interface ForcedMotion {
+        + getLOF() : LOF
+        + waypoints() : List<TimeStampedPVCoordinates>
+        + waypoints(outputLof, targetOrbit) : List<TimeStampedPVCoordinates>
+      }
+      abstract class AbstractForcedMotion {
+        - lof : LOF
+        + getLOF() : LOF
+        + waypoints(outputLof, targetOrbit) : List<TimeStampedPVCoordinates>
+      }
+      class LinearMotion {
+        - initialPVT : TimeStampedPVCoordinates
+        - finalPVT : TimeStampedPVCoordinates
+        - numberOfPoints : int
+      }
+      class CircularMotion {
+        - centerOffset : Vector3D
+        - radius : double
+        - inclination : double
+        - raan : double
+        - orbitDuration : double
+        - pointsOnOrbit : int
+        - numberOfRevolutions : int
+        - startAngle : double
+        - retrograde : boolean
+      }
+      class TearDropMotion {
+        - turnAroundDistance : double
+        - maneuverDistance : double
+        - targetMeanMotion : double
+        - numberOfOrbits : int
+        + computeRelativeOrbitalPeriod() : double
+        + withTolerance(newTolerance) : TearDropMotion
+        + withMaxIterations(newMaxIterations) : TearDropMotion
+      }
+      class CustomMotion {
+        - pvCoordinates : List<TimeStampedPVCoordinates>
+      }
+      ForcedMotion <|.. AbstractForcedMotion
+      AbstractForcedMotion <|-- LinearMotion
+      AbstractForcedMotion <|-- CircularMotion
+      AbstractForcedMotion <|-- TearDropMotion
+      AbstractForcedMotion <|-- CustomMotion
+    }
+
+    package natural #DDEBD8 {
+      interface NaturalCircumnavigation {
+        + getChaserOrbit() : Orbit
+        + getChaserRelativePVCoordinates(outputLOF) : TimeStampedPVCoordinates
+      }
+      abstract class AbstractNaturalCircumnavigation {
+        - targetOrbit : Orbit
+        - chaserOrbit : Orbit
+        - relativeChaserPVT : TimeStampedPVCoordinates
+      }
+      class CWNaturalCircumnavigation
+      class CoEllipticNaturalCircumnavigation
+      NaturalCircumnavigation <|.. AbstractNaturalCircumnavigation
+      AbstractNaturalCircumnavigation <|-- CWNaturalCircumnavigation
+      AbstractNaturalCircumnavigation <|-- CoEllipticNaturalCircumnavigation
+    }
+
+    RelativeManeuverComputer ..> ForcedMotion : waypoints
+    RelativeManeuverComputer ..> RPOTheory   : transfers
+
+  }
+
+  CWTheory o--> ClohessyWiltshireProvider
+  YATheory o--> YamanakaAnkersenProvider
+  RPOTheory ..> RelativeManeuver : creates
+  NaturalCircumnavigation ..> RelativeProvider : "injection state\nfor propagation"
+
+  note top of RelativeManeuverComputer
+    Geometry and theory are orthogonal: a ForcedMotion only produces
+    waypoints in its own local orbital frame, an RPOTheory only solves
+    a two-point transfer in its own local orbital frame, and the computer
+    converts between the two frames (ForcedMotion.waypoints(outputLof,
+    targetOrbit)) before chaining one relative maneuver per waypoint but
+    the last. convertToImpulseManeuver then wraps each of them into an
+    ImpulseManeuver whose attitude override is a LofOffset on the theory
+    local orbital frame.
+  end note
+
+  note top of NaturalCircumnavigation
+    Maneuver-free circumnavigation: these classes do not produce waypoints
+    nor maneuvers, they only build the chaser injection orbit (and its
+    relative state) whose natural Keplerian drift draws the pattern.
+  end note
+
+  note as FieldNote
+    Every type above has a Field<T> counterpart, prefixed with "Field"
+    and mirroring the same relationships:
+    FieldRelativeManeuverComputer, theories.FieldRPOTheory /
+    FieldCWTheory / FieldYATheory, forced.FieldForcedMotion /
+    FieldAbstractForcedMotion / FieldLinearMotion / FieldCircularMotion /
+    FieldTearDropMotion / FieldCustomMotion, natural.*.
+  end note
+  @enduml

@@ -61,6 +61,9 @@ UNABLE_TO_FIND_RESOURCE=imposibil de găsit resursa {0} în classpath
 # no Earth Orientation Parameters loaded
 NO_EARTH_ORIENTATION_PARAMETERS_LOADED=niciun Parametru de Orientare al Pământului nu a fost încărcat
 
+# cannot combine Earth Orientation Parameters at different dates ({0} and {1})
+INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS=
+
 # missing Earth Orientation Parameters between {0} and {1}
 MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES=Parametrii de Orientare ai Pământului lipsesc între {0} și {1}
 
@@ -153,6 +156,9 @@ WRONG_DEGREE_OR_ORDER=nu există termenul ({0}, {1}) în decompozitia armonicilo
 
 # wrong orbital elements for averaging theory
 WRONG_ELEMENTS_FOR_AVERAGING_THEORY=elemente orbitale invalide pentru teoria de mediere
+
+# not a valid Observer type for this calculation
+WRONG_OBSERVER_TYPE=
 
 # several reference dates ({0} and {1} differ by {3,number,0.0##############E0} s) found in gravity field file {2}
 SEVERAL_REFERENCE_DATES_IN_GRAVITY_FIELD=mai multe date de referință ({0} and {1} separate de {3,number,0.0##############E0} s) descoperite în fișierul de câmp gravitațional {2}
@@ -256,6 +262,9 @@ INCONSISTENT_EARTH_MOON_RATIO_IN_FILES=valori incoerente pentru raportul masei P
 # no data loaded for celestial body {0}
 NO_DATA_LOADED_FOR_CELESTIAL_BODY=nicio informație încărcată pentru corpul celest {0}
 
+# unknown celestial body: {0}
+UNKNOWN_CELESTIAL_BODY=<MISSING TRANSLATION>
+
 # file {0} is not a JPL ephemerides binary file
 NOT_A_JPL_EPHEMERIDES_BINARY_FILE=fișierul {0} nu este un fișier de efemeride JPL
 
@@ -282,12 +291,6 @@ UNEXPECTED_TWO_ELEVATION_VALUES_FOR_ONE_AZIMUTH=date neașteptate, două valori 
 
 # unsupported parameter name {0}, supported names: {1}
 UNSUPPORTED_PARAMETER_NAME=parametrul {0} necunoscut, parametrii cunoscuți: {1}
-
-# {0} parameter contains several span in its value TimeSpanMap, the {1} method must be called
-PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES=parametrul {0} conține mai multe intervale în valoarea sa TimeSpanMap, trebuie apelată metoda {1}
-
-# setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed
-PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET=metoda setPeriod a fost deja apelată o dată pentru parametrul {0}, alt parametru trebuie creat dacă intervalele trebuie modificate
 
 # scale factor for parameter {0} is too small: {1}
 TOO_SMALL_SCALE_FOR_PARAMETER=factorul de scalare pentru parametrul {0} este prea mic: {1}
@@ -324,6 +327,9 @@ ORBIT_ANOMALY_OUT_OF_HYPERBOLIC_RANGE=anomalia reală {0} în afara domeniului p
 
 # hyperbolic orbits cannot be handled as {0} instances
 HYPERBOLIC_ORBIT_NOT_HANDLED_AS=orbitele hiperbolice nu pot fi tratate ca instanțe de {0}
+
+# hyperbolic orbits do not have an apoapsis
+HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS=orbitele hiperbolice nu au apoapsis
 
 # invalid preamble field in CCSDS date: {0}
 CCSDS_DATE_INVALID_PREAMBLE_FIELD=preambul nevalid într-o dată CCSDS: {0}
@@ -445,9 +451,6 @@ STK_UNMAPPED_COORDINATE_SYSTEM=sistemul de coordonate STK "{0}" nu a fost mapat 
 # unexpected end of STK file (after line {0})
 STK_UNEXPECTED_END_OF_FILE=sfârșit neașteptat al fișierului STK (după linia {0})
 
-# unsupported clock file version {0}
-CLOCK_FILE_UNSUPPORTED_VERSION=versiune neacceptată a fișierului de ceas {0}
-
 # version {0} from file {1} is not supported, supported version: {2}
 UNSUPPORTED_FILE_FORMAT_VERSION=versiunea {0} din fișierul {1} nu este suportată, versiune suportată: {2}
 
@@ -483,6 +486,9 @@ UNABLE_TO_GENERATE_NEW_DATA_BEFORE=imposibil de generat noi date înainte de {0}
 
 # unable to generate new data after {0}, but data is requested for {1} which is {2,number,0.0##############E0} s after
 UNABLE_TO_GENERATE_NEW_DATA_AFTER=imposibil de generat noi date înainte de {0}, dar există date solicitate pentru {1} care este ulterior cu {2,number,0.0##############E0} s
+
+# unable to compute elliptic eccentric anomaly from the mean anomaly after {0} iterations
+UNABLE_TO_COMPUTE_ELLIPTIC_ECCENTRIC_ANOMALY=imposibil de calculat anomalia excentrică eliptică pornind de la anomalia medie după {0} iterații
 
 # unable to compute hyperbolic eccentric anomaly from the mean anomaly after {0} iterations
 UNABLE_TO_COMPUTE_HYPERBOLIC_ECCENTRIC_ANOMALY=imposibil de calculat anomalia excentrică hiperbolică pornind de la anomalia medie după {0} iterații
@@ -570,6 +576,9 @@ CCSDS_SENSOR_INDEX_ALREADY_USED=senzorul cu indice {0} este deja utilizat
 
 # missing sensor index {0}
 CCSDS_MISSING_SENSOR_INDEX=lipsește senzorul cu indice {0}
+
+# cannot use optional CCSDS value because not present in file
+CCSDS_MISSING_OPTIONAL_VALUE=
 
 # inconsistent number of elements: expected {0}, got {1}
 INCONSISTENT_NUMBER_OF_ELEMENTS=numărul de elemente este inconsistent: așteptat {0}, existent {1}
@@ -747,8 +756,11 @@ NON_COPLANAR_POINTS=observațiile nu sunt în același plan
 # invalid parameter {0}: {1} not in range [{2}, {3}]
 INVALID_PARAMETER_RANGE=parametrul {0} este nevalid: {1} nu este în intervalul [{2}, {3}]
 
-# The parameter {0} should not be null in {1}
-PARAMETER_NOT_SET=Parametrul {0} nu ar trebui să fie nul în {1}
+# no reference values have been set
+NO_REFERENCE_VALUES_SET=
+
+# missing reference value from {0} to {1}
+MISSING_REFERENCE_VALUE=
 
 # {0} is not implemented
 FUNCTION_NOT_IMPLEMENTED={0} nu este implementată
@@ -930,6 +942,9 @@ INFINITE_NRLMSISE00_DENSITY=valori infinite au fost detectate în timpul calculu
 # Propagator builder cannot be cloned
 PROPAGATOR_BUILDER_NOT_CLONEABLE=
 
+# Orbital parameter factory cannot be cloned
+ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE=
+
 # field "{0}" is too long, maximum length is {1} characters
 FIELD_TOO_LONG=
 
@@ -956,3 +971,177 @@ LINE_NEVER_CROSSES_ALTITUDE=linia nu intersectează altitudinea {0}
 
 # body shape must be a one-axis ellipsoid
 BODY_SHAPE_MUST_BE_A_ONE_AXIS_ELLIPSOID=
+
+# missing time system definition in file {0}
+MISSING_TIME_SYSTEM_DEFINITION=
+
+# wrong stations numbers in file {0}, expected {1}, got {2}
+WRONG_STATIONS_NUMBER=
+
+# wrong satellites numbers in file {0}, expected {1}, got {2}
+WRONG_SATELLITES_NUMBER=
+
+# invalid format: width = {0}, precision = {1}
+INVALID_FORMAT=
+
+# width exceeded: value {0} cannot fit in a field {1} characters wide
+WIDTH_EXCEEDED=
+
+# output {0} has already been closed
+OUTPUT_ALREADY_CLOSED=
+
+# Householder solver failed to converge after {0} iterations
+LAMBERT_HOUSEHOLDER_DID_NOT_CONVERGE=
+
+# correction of perturbed Lambert solution failed to converge after {0} iterations
+LAMBERT_CORRECTION_DID_NOT_CONVERGE=
+
+# invalid number of revolutions {0} for Lambert problem, a maximum of {1} is possible with the given time of flight
+LAMBERT_INVALID_NUMBER_OF_REVOLUTIONS=
+
+# invalid number of facets: {0}, it must be an odd number
+NUMBER_OF_FACETS_NOT_ODD=
+
+# Invalid DAF FTP string found in DAF file {0}
+INVALID_DAF_FTPSTR =
+
+# Incomplete DAF comment record found
+INCOMPLETE_DAF_COMMENT_RECORD =
+
+# Incomplete DAF summary record found
+INCOMPLETE_DAF_SUMMARY_RECORD =
+
+# DAF endianness string must be BIG-IEEE or LTL-IEEE, got {0}
+INVALID_DAF_ENDIANNESS =
+
+# DAF file type string must be of the format DAF/XXXX, got {0}
+INVALID_DAF_FILETYPE_STRING =
+
+# Incomplete DAF name record found
+INCOMPLETE_DAF_NAME_RECORD =
+
+# DAF object cannot be null
+NULL_DAF =
+
+# Initial position for two-body propagator is zero
+TWOBODY_ZERO_INITIAL_DISTANCE =
+
+# Initial velocity for two-body propagator is zero
+TWOBODY_ZERO_INITIAL_VELOCITY =
+
+# Rectilinear motion detected in two-body propagator
+TWOBODY_RECTILINEAR_MOTION =
+
+# Two-body propagation numerically unstable
+TWOBODY_UNSTABLE_PROPAGATION =
+
+# GM value cannot be negative
+NEGATIVE_GM =
+
+# Stumpff function order cannot be negative
+STUMPFF_NEGATIVE_ORDER =
+
+# Semilatus rectum cannot be negative
+NEGATIVE_SEMILATUS_RECTUM =
+
+# Eccentricity cannot be negative
+NEGATIVE_ECCENTRICITY =
+
+# Central body radius cannot be negative
+NEGATIVE_CENTRAL_BODY_RADIUS =
+
+# Norm of trajectory pole vector is zero
+ZERO_NORM_TRAJECTORY_POLE_VECTOR =
+
+# Norm of periapsis vector is zero
+ZERO_NORM_PERIAPSIS_VECTOR =
+
+# Norm of central body pole vector is zero
+ZERO_NORM_CENTRAL_BODY_POLE_VECTOR =
+
+# Trajectory pole and periapsis vectors are not orthogonal
+NON_ORTHOGONAL_TRAJECTORY_POLE_PERIAPSIS =
+
+# Semimajor axis cannot be negative
+NEGATIVE_SEMIMAJOR_AXIS =
+
+# Unknown SPK type {0}
+UNKNOWN_SPK_TYPE =
+
+# Unknown SPK subtype code found for SPK segment of type {0}
+UNKNOWN_SPK_SUBTYPE =
+
+# Unexpected number of metadata items in type {0} SPK
+SPK_UNEXPECTED_NUMBER_METADATA =
+
+# Unexpected number of constants in type {0} SPK
+SPK_UNEXPECTED_NUMBER_CONSTANTS =
+
+# Unexpected data packet size in type {0} SPK"
+SPK_UNEXPECTED_DATA_PACKET_SIZE =
+
+# Target date {0} is outside the interval covered by the SPK segment
+SPK_TARGET_DATE_OUTSIDE_INTERVAL =
+
+# Segment does not contain enough data records to perform {0} interpolation ({1} available, at least {2} needed)
+SPK_INTERPOLATION_SEGMENT_TOO_SHORT =
+
+# Unknown PCK segment type {0}.
+UNKNOWN_PCK_TYPE =
+
+# Unexpected number of metadata items in type {0} PCK segment
+PCK_UNEXPECTED_NUMBER_METADATA =
+
+# Unexpected number of constants in type {0} PCK segment
+PCK_UNEXPECTED_NUMBER_CONSTANTS =
+
+# Unexpected data packet size in type {0} PCK segment
+PCK_UNEXPECTED_DATA_PACKET_SIZE =
+
+# Target date {0} is outside the interval covered by the PCK segment
+PCK_TARGET_DATE_OUTSIDE_INTERVAL =
+
+# PCK segment does not contain enough data records to perform {0} interpolation ({1} available, at least {2} needed)
+PCK_INTERPOLATION_SEGMENT_TOO_SHORT =
+
+# Comments require {0} records but DAF file record specifies only {1} reserved records
+DAF_INSUFFICIENT_COMMENT_RECORDS =
+
+# File description string is {0} characters long but should be at most 60 characters
+DAF_TOO_LONG_FILEDESCRIPTION_STRING =
+
+# missing unit for {0} record (line {1} of file {2})
+MISSING_ORBEX_UNIT=
+
+# expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})
+INCOMPLETE_ORBEX_DATA=
+
+# wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record
+ORBEX_WRONG_COLUMNS=
+
+# duplicated satellite {0} (line {1}, file {2})
+DUPLICATED_SATELLITE=
+
+# out of range index: {0} is not in [{1}, {2}]
+INVALID_INDEX=
+
+# Maximum number of iterations {0} exceeded
+IOD_GOODING_ITERATION_LIMIT_EXCEEDED=
+
+# Could not converge after restart
+IOD_GOODING_TOO_MANY_RESTARTS=
+
+# turn-around distance {0} must be lower than maneuver distance {1} when of the same sign, and is unbounded when of the opposite sign
+INVALID_TEARDROP_TURN_AROUND_DISTANCE=
+
+# teardrop maneuver distance cannot be zero
+NULL_TEARDROP_MANEUVER_DISTANCE=distanța de manevră a mișcării în formă de lacrimă nu poate fi zero
+
+# attitude transition model {0} does not support backward propagation
+BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL=
+
+# relative maneuver trigger {0} is not a date detector
+NON_DATE_RELATIVE_MANEUVER_TRIGGER=
+
+# relative maneuver trigger has {0} dates instead of one
+MULTI_DATE_RELATIVE_MANEUVER_TRIGGER=

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -147,6 +147,21 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
     }
 
     /** Creates a new instance without derivatives and with cached position angle same as value inputted.
+     * @param parameters circular orbital parameters
+     * @param frame the frame in which are defined the parameters
+     * (<em>must</em> be a {@link Frame#isPseudoInertial pseudo-inertial frame})
+     * @param date date of the orbital parameters
+     * @param mu central attraction coefficient (m³/s²)
+     * @exception IllegalArgumentException if eccentricity is equal to 1 or larger or
+     * if frame is not a {@link Frame#isPseudoInertial pseudo-inertial frame}
+     */
+    public FieldCircularOrbit(final FieldCircularParameters<T> parameters,
+                              final Frame frame, final FieldAbsoluteDate<T> date, final T mu) {
+        this(parameters.a(), parameters.ex(), parameters.ey(), parameters.i(), parameters.raan(),
+                parameters.latitudeArgument(), parameters.positionAngleType(), parameters.positionAngleType(), frame, date, mu);
+    }
+
+    /** Creates a new instance without derivatives and with cached position angle same as value inputted.
      * @param a  semi-major axis (m)
      * @param ex e cos(ω), first component of circular eccentricity vector
      * @param ey e sin(ω), second component of circular eccentricity vector
@@ -165,7 +180,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
                               final T alpha, final PositionAngleType type,
                               final Frame frame, final FieldAbsoluteDate<T> date, final T mu)
             throws IllegalArgumentException {
-        this(a, ex, ey, i, raan, alpha, type, type, frame, date, mu);
+        this(new FieldCircularParameters<>(a, ex, ey, i, raan, alpha, type), frame, date, mu);
     }
 
     /** Creates a new instance.
@@ -278,9 +293,9 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final FieldVector3D<T> pvP = pvCoordinates.getPosition();
         final FieldVector3D<T> pvV = pvCoordinates.getVelocity();
         final FieldVector3D<T> pvA = pvCoordinates.getAcceleration();
-        final T r2 = pvP.getNormSq();
+        final T r2 = pvP.getNorm2Sq();
         final T r  = r2.sqrt();
-        final T V2 = pvV.getNormSq();
+        final T V2 = pvV.getNorm2Sq();
         final T rV2OnMu = r.multiply(V2).divide(mu);
 
         a = r.divide(rV2OnMu.negate().add(2));
@@ -305,8 +320,8 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T xP      = pvP.getX();
         final T yP      = pvP.getY();
         final T zP      = pvP.getZ();
-        final T x2      = (xP.multiply(scRaan.cos()).add(yP .multiply(scRaan.sin()))).divide(a);
-        final T y2      = (yP.multiply(scRaan.cos()).subtract(xP.multiply(scRaan.sin()))).multiply(scI.cos()).add(zP.multiply(scI.sin())).divide(a);
+        final T x2      = xP.multiply(scRaan.cos()).add(yP .multiply(scRaan.sin())).divide(a);
+        final T y2      = yP.multiply(scRaan.cos()).subtract(xP.multiply(scRaan.sin())).multiply(scI.cos()).add(zP.multiply(scI.sin())).divide(a);
 
         // compute eccentricity vector
         final T eSE    = FieldVector3D.dotProduct(pvP, pvV).divide(a.multiply(mu).sqrt());
@@ -320,9 +335,8 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         ey = a2OnR2.multiply(f.multiply(y2).subtract(g.multiply(x2)));
 
         // compute latitude argument
-        final T beta = (ex.multiply(ex).add(ey.multiply(ey)).negate().add(1)).sqrt().add(1).reciprocal();
-        cachedAlpha = FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, y2.add(ey).add(eSE.multiply(beta).multiply(ex)).atan2(x2.add(ex).subtract(eSE.multiply(beta).multiply(ey)))
-        );
+        final T beta = ex.multiply(ex).add(ey.multiply(ey)).negate().add(1).sqrt().add(1).reciprocal();
+        cachedAlpha = FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, y2.add(ey).add(eSE.multiply(beta).multiply(ex)).atan2(x2.add(ex).subtract(eSE.multiply(beta).multiply(ey))));
 
         partialPV = pvCoordinates;
 
@@ -374,7 +388,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * use {@code mu} and the position to compute the acceleration, including
      * {@link #shiftedBy(CalculusFieldElement)} and {@link #getPVCoordinates(FieldAbsoluteDate, Frame)}.
      *
-     * @param PVCoordinates the {@link FieldPVCoordinates} in inertial frame
+     * @param pvCoordinates the {@link FieldPVCoordinates} in inertial frame
      * @param frame the frame in which are defined the {@link FieldPVCoordinates}
      * (<em>must</em> be a {@link Frame#isPseudoInertial pseudo-inertial frame})
      * @param date date of the orbital parameters
@@ -382,10 +396,10 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @exception IllegalArgumentException if frame is not a {@link
      * Frame#isPseudoInertial pseudo-inertial frame}
      */
-    public FieldCircularOrbit(final FieldPVCoordinates<T> PVCoordinates, final Frame frame,
+    public FieldCircularOrbit(final FieldPVCoordinates<T> pvCoordinates, final Frame frame,
                               final FieldAbsoluteDate<T> date, final T mu)
         throws IllegalArgumentException {
-        this(new TimeStampedFieldPVCoordinates<>(date, PVCoordinates), frame, mu);
+        this(new TimeStampedFieldPVCoordinates<>(date, pvCoordinates), frame, mu);
     }
 
     /** Constructor from any kind of orbital parameters.
@@ -471,13 +485,22 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @since 12.0
      */
     public FieldCircularOrbit(final Field<T> field, final Orbit op) {
-        this(field, (CircularOrbit) OrbitType.CIRCULAR.convertType(op));
+        this(field, (CircularOrbit) OrbitParamsType.CIRCULAR.convertType(op));
+    }
+
+    /**
+     * Method providing with the circular elements, using the cached type for the argument of latitude.
+     * @return circular elements
+     * @since 14.0
+     */
+    public FieldCircularParameters<T> getCircularParameters() {
+        return new FieldCircularParameters<>(a, ex, ey, i, raan, cachedAlpha, cachedPositionAngleType);
     }
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getType() {
-        return OrbitType.CIRCULAR;
+    public OrbitParamsType getType() {
+        return OrbitParamsType.CIRCULAR;
     }
 
     /** {@inheritDoc} */
@@ -620,19 +643,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @return v + ω true latitude argument (rad)
      */
     public T getAlphaV() {
-        switch (cachedPositionAngleType) {
-            case TRUE:
-                return cachedAlpha;
-
-            case ECCENTRIC:
-                return FieldCircularLatitudeArgumentUtility.eccentricToTrue(ex, ey, cachedAlpha);
-
-            case MEAN:
-                return FieldCircularLatitudeArgumentUtility.meanToTrue(ex, ey, cachedAlpha);
-
-            default:
-                throw new OrekitInternalError(null);
-        }
+        return getAlpha(PositionAngleType.TRUE);
     }
 
     /** Get the true latitude argument derivative.
@@ -669,19 +680,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @return E + ω eccentric latitude argument (rad)
      */
     public T getAlphaE() {
-        switch (cachedPositionAngleType) {
-            case TRUE:
-                return FieldCircularLatitudeArgumentUtility.trueToEccentric(ex, ey, cachedAlpha);
-
-            case ECCENTRIC:
-                return cachedAlpha;
-
-            case MEAN:
-                return FieldCircularLatitudeArgumentUtility.meanToEccentric(ex, ey, cachedAlpha);
-
-            default:
-                throw new OrekitInternalError(null);
-        }
+        return getAlpha(PositionAngleType.ECCENTRIC);
     }
 
     /** Get the eccentric latitude argument derivative.
@@ -719,19 +718,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @return M + ω mean latitude argument (rad)
      */
     public T getAlphaM() {
-        switch (cachedPositionAngleType) {
-            case TRUE:
-                return FieldCircularLatitudeArgumentUtility.trueToMean(ex, ey, cachedAlpha);
-
-            case MEAN:
-                return cachedAlpha;
-
-            case ECCENTRIC:
-                return FieldCircularLatitudeArgumentUtility.eccentricToMean(ex, ey, cachedAlpha);
-
-            default:
-                throw new OrekitInternalError(null);
-        }
+        return getAlpha(PositionAngleType.MEAN);
     }
 
     /** Get the mean latitude argument derivative.
@@ -769,9 +756,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @return latitude argument (rad)
      */
     public T getAlpha(final PositionAngleType type) {
-        return (type == PositionAngleType.MEAN) ? getAlphaM() :
-                                              ((type == PositionAngleType.ECCENTRIC) ? getAlphaE() :
-                                                                                   getAlphaV());
+        return getCircularParameters().withPositionAngleType(type).latitudeArgument();
     }
 
     /** Get the latitude argument derivative.
@@ -779,9 +764,11 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @return latitude argument derivative (rad/s)
      */
     public T getAlphaDot(final PositionAngleType type) {
-        return (type == PositionAngleType.MEAN) ? getAlphaMDot() :
-                                              ((type == PositionAngleType.ECCENTRIC) ? getAlphaEDot() :
-                                                                                   getAlphaVDot());
+        return switch (type) {
+            case TRUE -> getAlphaVDot();
+            case MEAN -> getAlphaMDot();
+            case ECCENTRIC -> getAlphaEDot();
+        };
     }
 
     /** {@inheritDoc} */
@@ -885,15 +872,15 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         // inclination-related intermediate parameters
         final T hx2   = hx.multiply(hx);
         final T hy2   = hy.multiply(hy);
-        final T factH = (hx2.add(1).add(hy2)).reciprocal();
+        final T factH = hx2.add(1).add(hy2).reciprocal();
 
         // reference axes defining the orbital plane
-        final T ux = (hx2.add(1).subtract(hy2)).multiply(factH);
+        final T ux = hx2.add(1).subtract(hy2).multiply(factH);
         final T uy =  hx.multiply(2).multiply(hy).multiply(factH);
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -913,7 +900,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T x      = a.multiply(beta.negate().multiply(ey2).add(1).multiply(cLe).add(beta.multiply(exey).multiply(sLe)).subtract(equEx));
         final T y      = a.multiply(beta.negate().multiply(ex2).add(1).multiply(sLe).add(beta.multiply(exey).multiply(cLe)).subtract(equEy));
 
-        final T factor = (getMu().divide(a).sqrt()).divide(exCeyS.negate().add(1));
+        final T factor = getMu().divide(a).sqrt().divide(exCeyS.negate().add(1));
         final T xdot   = factor.multiply( beta.multiply(equEy).multiply(exCeyS).subtract(sLe ));
         final T ydot   = factor.multiply( cLe.subtract(beta.multiply(equEx).multiply(exCeyS)));
 
@@ -990,15 +977,15 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         // inclination-related intermediate parameters
         final T hx2   = hx.multiply(hx);
         final T hy2   = hy.multiply(hy);
-        final T factH = (hx2.add(1).add(hy2)).reciprocal();
+        final T factH = hx2.add(1).add(hy2).reciprocal();
 
         // reference axes defining the orbital plane
-        final T ux = (hx2.add(1).subtract(hy2)).multiply(factH);
+        final T ux = hx2.add(1).subtract(hy2).multiply(factH);
         final T uy =  hx.multiply(2).multiply(hy).multiply(factH);
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -1032,7 +1019,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         computePVWithoutA();
 
         // acceleration
-        final T r2 = partialPV.getPosition().getNormSq();
+        final T r2 = partialPV.getPosition().getNorm2Sq();
         final FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r2.multiply(r2.sqrt()).reciprocal().multiply(getMu().negate()),
                                                                            partialPV.getPosition());
         final FieldVector3D<T> acceleration = hasNonKeplerianRates() ?
@@ -1083,11 +1070,12 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         }
 
         // use Keplerian-only motion
-        final FieldCircularOrbit<T> keplerianShifted = shiftWithKeplerianMotion(dt);
+        final FieldCircularOrbit<T> keplerianShifted = this.keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
         if (hasNonKeplerianRates()) {
-            return keplerianShifted.applyNonKeplerianAcceleration(nonKeplerianAcceleration(), dt);
+            return new FieldCircularOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dt),
+                    getFrame(), getDate().shiftedBy(dt), getMu());
         }
         // Keplerian-only motion is all we can do
         else {
@@ -1109,11 +1097,12 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T        dtValue = field.getOne().newInstance(dt.toDouble());
 
         // use Keplerian-only motion
-        final FieldCircularOrbit<T> keplerianShifted = shiftWithKeplerianMotion(dt);
+        final FieldCircularOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
         if (hasNonKeplerianRates()) {
-            return keplerianShifted.applyNonKeplerianAcceleration(nonKeplerianAcceleration(), dtValue);
+            return new FieldCircularOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dtValue),
+                    getFrame(), getDate().shiftedBy(dt), getMu());
         }
         // Keplerian-only motion is all we can do
         else {
@@ -1128,11 +1117,10 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @param dt time delta
      * @return shifted orbit
      */
-    private FieldCircularOrbit<T> shiftWithKeplerianMotion(final T dt) {
+    protected FieldCircularOrbit<T> keplerianShiftedBy(final T dt) {
         return new FieldCircularOrbit<>(a, ex, ey, i, raan,
                                         getAlphaM().add(getKeplerianMeanMotion().multiply(dt)),
                                         PositionAngleType.MEAN,
-                                        cachedPositionAngleType,
                                         getFrame(),
                                         getDate().shiftedBy(dt),
                                         getMu());
@@ -1145,46 +1133,13 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @param dt time delta
      * @return shifted orbit
      */
-    private FieldCircularOrbit<T> shiftWithKeplerianMotion(final TimeOffset dt) {
+    private FieldCircularOrbit<T> keplerianShiftedBy(final TimeOffset dt) {
         return new FieldCircularOrbit<>(a, ex, ey, i, raan,
                                         getAlphaM().add(getKeplerianMeanMotion().multiply(dt.toDouble())),
                                         PositionAngleType.MEAN,
-                                        cachedPositionAngleType,
                                         getFrame(),
                                         getDate().shiftedBy(dt),
                                         getMu());
-    }
-
-    /**
-     * Shifts the current orbit with consideration of non-Keplerian acceleration by including the quadratic effects of
-     * the acceleration into the position, velocity, and acceleration calculations.
-     *
-     * @param nonKeplerianAcceleration non-Keplerian acceleration vector to apply
-     * @param dt                       the time shift in seconds for which the orbit is to be shifted.
-     * @return a new {@link FieldCircularOrbit} representing the shifted orbit, factoring in non-Keplerian acceleration
-     * effects.
-     */
-    private FieldCircularOrbit<T> applyNonKeplerianAcceleration(final FieldVector3D<T> nonKeplerianAcceleration,
-                                                                final T dt) {
-        // extract non-Keplerian acceleration from first time derivatives
-
-        // add quadratic effect of non-Keplerian acceleration to Keplerian-only shift
-        this.computePVWithoutA();
-        final FieldVector3D<T> fixedP = new FieldVector3D<>(getOne(), this.partialPV.getPosition(),
-                                                            dt.square().multiply(0.5), nonKeplerianAcceleration);
-        final T fixedR2 = fixedP.getNormSq();
-        final T fixedR  = fixedR2.sqrt();
-        final FieldVector3D<T> fixedV = new FieldVector3D<>(getOne(), this.partialPV.getVelocity(),
-                                                            dt, nonKeplerianAcceleration);
-        final FieldVector3D<T> fixedA =
-                new FieldVector3D<>(fixedR2.multiply(fixedR).reciprocal().multiply(getMu().negate()),
-                                    this.partialPV.getPosition(),
-                                    getOne(), nonKeplerianAcceleration);
-
-        // build a new orbit, taking non-Keplerian acceleration into account
-        return new FieldCircularOrbit<>(new TimeStampedFieldPVCoordinates<>(this.getDate(),
-                                                                            fixedP, fixedV, fixedA),
-                                        this.getFrame(), this.getMu());
     }
 
     /** {@inheritDoc} */
@@ -1205,9 +1160,9 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T vy         = velocity.getY();
         final T vz         = velocity.getZ();
         final T pv         = FieldVector3D.dotProduct(position, velocity);
-        final T r2         = position.getNormSq();
+        final T r2         = position.getNorm2Sq();
         final T r          = r2.sqrt();
-        final T v2         = velocity.getNormSq();
+        final T v2         = velocity.getNorm2Sq();
 
         final T mu         = getMu();
         final T oOsqrtMuA  = getOne().divide(a.multiply(mu).sqrt());
@@ -1321,11 +1276,11 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T sle = v.divide(a).add(ey).add(eSinE.multiply(beta).multiply(ex));
         final T m1  = beta.multiply(eCosE);
         final T m2  = m1.multiply(eCosE).negate().add(1);
-        final T m3  = (u.multiply(ey).subtract(v.multiply(ex))).add(eSinE.multiply(beta).multiply(u.multiply(ex).add(v.multiply(ey))));
+        final T m3  = u.multiply(ey).subtract(v.multiply(ex)).add(eSinE.multiply(beta).multiply(u.multiply(ex).add(v.multiply(ey))));
         final T m4  = sle.negate().add(cle.multiply(eSinE).multiply(beta));
         final T m5  = cle.add(sle.multiply(eSinE).multiply(beta));
         final T kk = m3.multiply(2).divide(r).add(aOr.multiply(eSinE)).add(m1.multiply(eSinE).multiply(m1.add(1).subtract(aOr.add(1).multiply(m2))).divide(epsilon)).divide(r2);
-        final T jj = (m1.multiply(m2).divide(epsilon).subtract(1)).multiply(oOsqrtMuA);
+        final T jj = m1.multiply(m2).divide(epsilon).subtract(1).multiply(oOsqrtMuA);
         fillHalfRow(kk, position,
                     jj, velocity,
                     m4, dexP,
@@ -1333,7 +1288,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
                     sle.negate().divide(a), duP,
                     cle.divide(a), dvP,
                     jacobian[5], 0);
-        final T ll = (m1.multiply(m2).divide(epsilon ).subtract(1)).multiply(oOsqrtMuA);
+        final T ll = m1.multiply(m2).divide(epsilon ).subtract(1).multiply(oOsqrtMuA);
         final T mm = m3.multiply(2).add(eSinE.multiply(a)).add(m1.multiply(eSinE).multiply(r).multiply(eCosE.multiply(beta).multiply(2).subtract(aOr.multiply(m2))).divide(epsilon)).divide(mu);
 
         fillHalfRow(ll, position,
@@ -1401,14 +1356,14 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T eSinE             = ex.multiply(sinAe).subtract(ey.multiply(cosAe));
         final T ecosE             = ex.multiply(cosAe).add(ey.multiply(sinAe));
         final T e2                = ex.multiply(ex).add(ey.multiply(ey));
-        final T epsilon           = (getOne().subtract(e2)).sqrt();
+        final T epsilon           = getOne().subtract(e2).sqrt();
         final T onePeps           = getOne().add(epsilon);
         final T d                 = onePeps.subtract(ecosE);
-        final T cT                = (d.multiply(d).add(eSinE.multiply(eSinE))).divide(2);
+        final T cT                = d.multiply(d).add(eSinE.multiply(eSinE)).divide(2);
         final T cE                = ecosE.multiply(onePeps).subtract(e2);
         final T cX                = ex.multiply(eSinE).divide(epsilon).subtract(ey).add(sinAe.multiply(onePeps));
         final T cY                = ey.multiply(eSinE).divide(epsilon).add(ex).subtract(cosAe.multiply(onePeps));
-        final T factorLe          = (cT.add(cE)).divide(cT);
+        final T factorLe          = cT.add(cE).divide(cT);
         final T factorEx          = cX.divide(cT);
         final T factorEy          = cY.divide(cT);
 
@@ -1453,7 +1408,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
         final T ksi;
         if (type == PositionAngleType.ECCENTRIC) {
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));
-            ksi  = ((ex.multiply(sc.cos())).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
+            ksi  = ex.multiply(sc.cos()).add(ey.multiply(sc.sin())).negate().add(1).reciprocal();
             return n.multiply(ksi);
         } else {  // TRUE
             sc = FastMath.sinCos(FieldCircularLatitudeArgumentUtility.convertAlpha(cachedType, alpha, ex, ey, type));
@@ -1468,13 +1423,13 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
      * @return a string representation of this object
      */
     public String toString() {
-        return new StringBuilder().append("circular parameters: ").append('{').
-                                  append("a: ").append(a.getReal()).
-                                  append(", ex: ").append(ex.getReal()).append(", ey: ").append(ey.getReal()).
-                                  append(", i: ").append(FastMath.toDegrees(i.getReal())).
-                                  append(", raan: ").append(FastMath.toDegrees(raan.getReal())).
-                                  append(", alphaV: ").append(FastMath.toDegrees(getAlphaV().getReal())).
-                                  append(";}").toString();
+        return "circular parameters: " + '{' +
+                "a: " + a.getReal() +
+                ", ex: " + ex.getReal() + ", ey: " + ey.getReal() +
+                ", i: " + FastMath.toDegrees(i.getReal()) +
+                ", raan: " + FastMath.toDegrees(raan.getReal()) +
+                ", alphaV: " + FastMath.toDegrees(getAlphaV().getReal()) +
+                ";}";
     }
 
     /** {@inheritDoc} */
@@ -1492,9 +1447,7 @@ public class FieldCircularOrbit<T extends CalculusFieldElement<T>> extends Field
     /** {@inheritDoc} */
     @Override
     public FieldCircularOrbit<T> withKeplerianRates() {
-        return new FieldCircularOrbit<>(getA(), getCircularEx(), getCircularEy(),
-                getI(), getRightAscensionOfAscendingNode(), cachedAlpha,
-                cachedPositionAngleType, getFrame(), getDate(), getMu());
+        return new FieldCircularOrbit<>(getCircularParameters(), getFrame(), getDate(), getMu());
     }
 
     /** {@inheritDoc} */

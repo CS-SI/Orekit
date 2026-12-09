@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -24,6 +24,8 @@ import org.hipparchus.Field;
 import org.hipparchus.analysis.UnivariateFunction;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.FiniteDifferencesDifferentiator;
+import org.hipparchus.analysis.differentiation.Gradient;
+import org.hipparchus.analysis.differentiation.GradientField;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.hipparchus.complex.Complex;
 import org.hipparchus.complex.ComplexField;
@@ -39,6 +41,9 @@ import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.orekit.Utils;
@@ -46,6 +51,7 @@ import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
+import org.orekit.frames.Predefined;
 import org.orekit.frames.Transform;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
@@ -64,7 +70,7 @@ class FieldEquinoctialOrbitTest {
     private double mu;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
 
         Utils.setDataRoot("regular-data");
 
@@ -104,7 +110,7 @@ class FieldEquinoctialOrbitTest {
                 Vector3D.MINUS_K.scalarMultiply(0.1), Vector3D.MINUS_I);
         final CartesianOrbit cartesianOrbit = new CartesianOrbit(pvCoordinates, FramesFactory.getEME2000(),
                 AbsoluteDate.ARBITRARY_EPOCH, 1.);
-        final EquinoctialOrbit equinoctialOrbit = (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(cartesianOrbit);
+        final EquinoctialOrbit equinoctialOrbit = (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(cartesianOrbit);
         final Binary64Field field = Binary64Field.getInstance();
         final FieldCartesianOrbit<Binary64> fieldCartesianOrbit = new FieldCartesianOrbit<>(field, cartesianOrbit);
         final FieldEquinoctialOrbit<Binary64> fieldEquinoctialOrbit = new FieldEquinoctialOrbit<>(field, equinoctialOrbit);
@@ -270,6 +276,80 @@ class FieldEquinoctialOrbitTest {
         doTestNormalize(Binary64Field.getInstance());
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Predefined.class, names = {"GCRF", "EME2000", "TEME", "ICRF", "ECLIPTIC_CONVENTIONS_2010"})
+    void testGetPosition(final Predefined predefined) {
+        // GIVEN
+        final GradientField field = GradientField.getField(1);
+        final EquinoctialOrbit expectedOrbit = createOrbitTestFromEquinoctialOrbit(true);
+        final FieldEquinoctialOrbit<Gradient> fieldOrbit = new FieldEquinoctialOrbit<>(field, expectedOrbit);
+        final Frame frame = FramesFactory.getFrame(predefined);
+        final FieldAbsoluteDate<Gradient> date = new FieldAbsoluteDate<>(field, expectedOrbit.getDate()).shiftedBy(Gradient.variable(1, 0, 1e2));
+        // WHEN
+        final FieldVector3D<Gradient> position = fieldOrbit.getPosition(date, frame);
+        // THEN
+        final FieldEquinoctialOrbit<Gradient> expected = fieldOrbit.shiftedBy(date.durationFrom(expectedOrbit));
+        Assertions.assertArrayEquals(expected.getPosition(frame).toVector3D().toArray(), position.toVector3D().toArray(), 1e-7);
+        Assertions.assertArrayEquals(expected.getPosition(frame).getX().getGradient(), position.getX().getGradient(), 1e-7);
+        Assertions.assertArrayEquals(expected.getPosition(frame).getY().getGradient(), position.getY().getGradient(), 1e-7);
+        Assertions.assertArrayEquals(expected.getPosition(frame).getZ().getGradient(), position.getZ().getGradient(), 1e-7);
+    }
+
+    @Test
+    void testKeplerianShiftedBy() {
+        // GIVEN
+        final ComplexField field = ComplexField.getInstance();
+        final EquinoctialOrbit expectedOrbit = createOrbitTestFromEquinoctialOrbit(false);
+        final FieldEquinoctialOrbit<Complex> fieldOrbit = new FieldEquinoctialOrbit<>(field, expectedOrbit);
+        // WHEN
+        final FieldEquinoctialOrbit<Complex> actualFieldOrbit = fieldOrbit.keplerianShiftedBy(Complex.ONE);
+        // THEN
+        final FieldEquinoctialOrbit<Complex> expected = fieldOrbit.shiftedBy(new TimeOffset(1.));
+        Assertions.assertEquals(expected.getMu(), actualFieldOrbit.getMu());
+        Assertions.assertEquals(expected.getDate(), actualFieldOrbit.getDate());
+        Assertions.assertEquals(expected.getFrame(), actualFieldOrbit.getFrame());
+        Assertions.assertEquals(expected.getEquinoctialParameters(), actualFieldOrbit.getEquinoctialParameters());
+    }
+
+    @Test
+    void testShiftedBy() {
+        // GIVEN
+        final ComplexField field = ComplexField.getInstance();
+        final EquinoctialOrbit expectedOrbit = createOrbitTestFromEquinoctialOrbit(true);
+        final FieldEquinoctialOrbit<Complex> fieldOrbit = new FieldEquinoctialOrbit<>(field, expectedOrbit);
+        final double dt = 1;
+        // WHEN
+        final FieldEquinoctialOrbit<Complex> actualFieldOrbit = fieldOrbit.shiftedBy(dt);
+        // THEN
+        final FieldEquinoctialOrbit<Complex> expected = fieldOrbit.shiftedBy(new TimeOffset(dt));
+        Assertions.assertEquals(expected.getMu(), actualFieldOrbit.getMu());
+        Assertions.assertEquals(expected.getDate(), actualFieldOrbit.getDate());
+        Assertions.assertEquals(expected.getFrame(), actualFieldOrbit.getFrame());
+        Assertions.assertEquals(expected.getPosition(), actualFieldOrbit.getPosition());
+        Assertions.assertEquals(expected.getVelocity(), actualFieldOrbit.getVelocity());
+    }
+
+    @Test
+    void testShiftedByVersusNonField() {
+        // GIVEN
+        final ComplexField field = ComplexField.getInstance();
+        final EquinoctialOrbit orbit = new EquinoctialOrbit(7e6, 1e-3, 0., 2, 1,1, 1, 0., 0., 0., 0., 0., PositionAngleType.TRUE,
+                FramesFactory.getGCRF(), AbsoluteDate.ARBITRARY_EPOCH, Constants.EGM96_EARTH_MU);
+        final FieldEquinoctialOrbit<Complex> fieldOrbit = new FieldEquinoctialOrbit<>(field, orbit);
+        final double dt = 1;
+        // WHEN
+        final FieldEquinoctialOrbit<Complex> actualFieldOrbit = fieldOrbit.shiftedBy(dt);
+        // THEN
+        final EquinoctialOrbit shiftedOrbit = orbit.shiftedBy(dt);
+        Assertions.assertEquals(shiftedOrbit.getMu(), actualFieldOrbit.getMu().getReal());
+        Assertions.assertEquals(shiftedOrbit.getDate(), actualFieldOrbit.getDate().toAbsoluteDate());
+        Assertions.assertEquals(shiftedOrbit.getFrame(), actualFieldOrbit.getFrame());
+        Assertions.assertArrayEquals(shiftedOrbit.getPosition().toArray(), actualFieldOrbit.getPosition().toVector3D().toArray(), 1e-8);
+        Assertions.assertArrayEquals(shiftedOrbit.getVelocity().toArray(), actualFieldOrbit.getVelocity().toVector3D().toArray(), 1e-9);
+        Assertions.assertArrayEquals(shiftedOrbit.getPVCoordinates().getAcceleration().toArray(),
+                actualFieldOrbit.getPVCoordinates().getAcceleration().toVector3D().toArray(), 1e12);
+    }
+
     @Test
     void testWithKeplerianRates() {
         // GIVEN
@@ -306,7 +386,7 @@ class FieldEquinoctialOrbitTest {
         final Binary64[] actualRates = actualElements.clone();
         final Binary64[] expectedElements = actualElements.clone();
         final Binary64[] expectedRates = expectedElements.clone();
-        final OrbitType orbitType = expected.getType();
+        final OrbitParamsType orbitType = expected.getType();
         orbitType.mapOrbitToArray(expected, expected.getCachedPositionAngleType(), expectedElements, expectedRates);
         orbitType.mapOrbitToArray(actual, actual.getCachedPositionAngleType(), actualElements, actualRates);
         Assertions.assertArrayEquals(expectedElements, actualElements);
@@ -333,7 +413,7 @@ class FieldEquinoctialOrbitTest {
         final double[] actualRates = actualElements.clone();
         final double[] expectedElements = new double[6];
         final double[] expectedRates = expectedElements.clone();
-        final OrbitType orbitType = expected.getType();
+        final OrbitParamsType orbitType = expected.getType();
         orbitType.mapOrbitToArray(expected.toOrbit(), expected.getCachedPositionAngleType(), expectedElements, expectedRates);
         orbitType.mapOrbitToArray(actual.toOrbit(), actual.getCachedPositionAngleType(), actualElements, actualRates);
         Assertions.assertArrayEquals(expectedElements, actualElements, 1e-7);
@@ -587,9 +667,9 @@ class FieldEquinoctialOrbitTest {
                      * FastMath.abs(kep.getE().getReal()));
         Assertions.assertEquals(0.166901168553917e-03, kep.getI().getReal(), Utils.epsilonAngle
                      * FastMath.abs(kep.getI().getReal()));
-        Assertions.assertEquals(MathUtils.normalizeAngle(-3.87224326008837, kep.getPerigeeArgument().getReal()),
-                     kep.getPerigeeArgument().getReal(), Utils.epsilonTest
-                     * FastMath.abs(kep.getPerigeeArgument().getReal()));
+        Assertions.assertEquals(MathUtils.normalizeAngle(-3.87224326008837, kep.getPeriapsisArgument().getReal()),
+                     kep.getPeriapsisArgument().getReal(), Utils.epsilonTest
+                     * FastMath.abs(kep.getPeriapsisArgument().getReal()));
         Assertions.assertEquals(MathUtils.normalizeAngle(5.51473467358854, kep
                                      .getRightAscensionOfAscendingNode().getReal()), kep
                                      .getRightAscensionOfAscendingNode().getReal(), Utils.epsilonTest
@@ -649,7 +729,7 @@ class FieldEquinoctialOrbitTest {
 
         FieldVector3D<T> position = new FieldVector3D<>(zero.add(7.0e6), zero.add(1.0e6), zero.add(4.0e6));
         FieldVector3D<T> velocity = new FieldVector3D<>(zero.add(-500.0), zero.add(8000.0), zero.add(1000.0));
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r = r2.sqrt();
         final FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(zero.add(mu).negate()),
                 position);
@@ -705,7 +785,7 @@ class FieldEquinoctialOrbitTest {
 
         T e = p.getE();
         T eRatio = one.subtract(e).divide(e.add(1)).sqrt();
-        T paPraan = kep.getPerigeeArgument().add(
+        T paPraan = kep.getPeriapsisArgument().add(
                        kep.getRightAscensionOfAscendingNode());
 
         T lv = zero.add(1.1);
@@ -845,8 +925,8 @@ class FieldEquinoctialOrbitTest {
         FieldVector3D<T> velocity = p.getVelocity();
         FieldVector3D<T> momentum = p.getPVCoordinates().getMomentum().normalize();
 
-        T apogeeRadius = p.getA().multiply(p.getE().add(1.0));
-        T perigeeRadius = p.getA().multiply(one.subtract(p.getE()));
+        T apoapsisRadius = p.getA().multiply(p.getE().add(1.0));
+        T periapsisRadius = p.getA().multiply(one.subtract(p.getE()));
 
         for (T lv = zero; lv.getReal() <= 2 * FastMath.PI; lv = lv.add(2 * FastMath.PI / 100.)) {
             p = new FieldEquinoctialOrbit<>(p.getA(), p.getEquinoctialEx(),
@@ -854,11 +934,10 @@ class FieldEquinoctialOrbitTest {
                                             p.getFrame(), p.getDate(), p.getMu());
             position = p.getPosition();
 
-            // test if the norm of the position is in the range [perigee radius,
-            // apogee radius]
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm().getReal() - apogeeRadius.getReal()) <= (apogeeRadius.getReal() * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm().getReal() - perigeeRadius.getReal()) >= (-perigeeRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - apoapsisRadius.getReal()) <= (apoapsisRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - periapsisRadius.getReal()) >= (-periapsisRadius.getReal() * Utils.epsilonTest));
 
             position = position.normalize();
             velocity = p.getVelocity();
@@ -885,11 +964,11 @@ class FieldEquinoctialOrbitTest {
 
         momentum = FieldVector3D.crossProduct(position, velocity).normalize();
 
-        apogeeRadius = pCirEqua.getA().multiply(pCirEqua.getE().add(1));
-        perigeeRadius = pCirEqua.getA().multiply(one.subtract(pCirEqua.getE()));
-        // test if apogee equals perigee
-        Assertions.assertEquals(perigeeRadius.getReal(), apogeeRadius.getReal(), 1.e+4 * Utils.epsilonTest
-                     * apogeeRadius.getReal());
+        apoapsisRadius = pCirEqua.getA().multiply(pCirEqua.getE().add(1));
+        periapsisRadius = pCirEqua.getA().multiply(one.subtract(pCirEqua.getE()));
+        // test if apoapsis equals periapsis
+        Assertions.assertEquals(periapsisRadius.getReal(), apoapsisRadius.getReal(), 1.e+4 * Utils.epsilonTest
+                     * apoapsisRadius.getReal());
 
         for (T lv = zero; lv.getReal() <= 2 * FastMath.PI; lv =lv.add(2 * FastMath.PI / 100.)) {
             pCirEqua = new FieldEquinoctialOrbit<>(pCirEqua.getA(), pCirEqua.getEquinoctialEx(),
@@ -897,10 +976,9 @@ class FieldEquinoctialOrbitTest {
                                                    pCirEqua.getFrame(), p.getDate(), p.getMu());
             position = pCirEqua.getPosition();
 
-            // test if the norm pf the position is in the range [perigee radius,
-            // apogee radius]
-            Assertions.assertTrue((position.getNorm().getReal() - apogeeRadius.getReal()) <= (apogeeRadius.getReal() * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm().getReal() - perigeeRadius.getReal()) >= (-perigeeRadius.getReal() * Utils.epsilonTest));
+            // test if the norm pf the position is in the range [periapsis radius, apoapsis radius]
+            Assertions.assertTrue((position.getNorm().getReal() - apoapsisRadius.getReal()) <= (apoapsisRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - periapsisRadius.getReal()) >= (-periapsisRadius.getReal() * Utils.epsilonTest));
 
             position = position.normalize();
             velocity = pCirEqua.getVelocity();
@@ -1175,7 +1253,7 @@ class FieldEquinoctialOrbitTest {
         // we use this to compute a velocity step size from the position step size
         FieldVector3D<T> p = orbit.getPosition();
         FieldVector3D<T> v = orbit.getVelocity();
-        T hV = hP.multiply(orbit.getMu()).divide(v.getNorm().multiply(p.getNormSq()));
+        T hV = hP.multiply(orbit.getMu()).divide(v.getNorm().multiply(p.getNorm2Sq()));
 
         T h;
         FieldVector3D<T> dP = new FieldVector3D<>(hP.getField().getZero(), hP.getField().getZero(), hP.getField().getZero());
@@ -1363,7 +1441,7 @@ class FieldEquinoctialOrbitTest {
             final T zero = field.getZero();
             FieldVector3D<T> position = new FieldVector3D<>(field.getZero().add(10000000.0), field.getZero(), field.getZero());
             FieldVector3D<T> velocity = new FieldVector3D<>(field.getZero(), field.getZero().add(-6500.0), field.getZero());
-            T r2 = position.getNormSq();
+            T r2 = position.getNorm2Sq();
             T r  = r2.sqrt();
             FieldVector3D<T> acceleration = new FieldVector3D<>(r.multiply(r2.reciprocal().multiply(zero.add(mu).negate())), position,
                                                                 field.getOne(), new FieldVector3D<>(field.getZero().add(-0.1),
@@ -1405,16 +1483,16 @@ class FieldEquinoctialOrbitTest {
         FieldEquinoctialOrbit<T> orbit = new FieldEquinoctialOrbit<>(pvCoordinates, FramesFactory.getEME2000(),
                                                                      date, zero.add(Constants.EIGEN5C_EARTH_MU));
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r  = r2.sqrt();
         FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(orbit.getMu().negate()),
                                                                      position);
         Assertions.assertEquals(0.0101, FieldVector3D.distance(keplerianAcceleration, acceleration).getReal(), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             FieldOrbit<T> converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            FieldEquinoctialOrbit<T> rebuilt = (FieldEquinoctialOrbit<T>) OrbitType.EQUINOCTIAL.convertType(converted);
+            FieldEquinoctialOrbit<T> rebuilt = (FieldEquinoctialOrbit<T>) OrbitParamsType.EQUINOCTIAL.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(orbit.getADot().getReal(),             rebuilt.getADot().getReal(),             3.0e-13);
             Assertions.assertEquals(orbit.getEquinoctialExDot().getReal(), rebuilt.getEquinoctialExDot().getReal(), 1.0e-15);
@@ -1490,7 +1568,7 @@ class FieldEquinoctialOrbitTest {
                                                     FramesFactory.getEME2000(), FieldAbsoluteDate.getJ2000Epoch(field),
                                                     zero.newInstance(mu));
 
-        FieldEquinoctialOrbit<T> normalized1 = (FieldEquinoctialOrbit<T>) OrbitType.EQUINOCTIAL.normalize(withoutDerivatives, ref);
+        FieldEquinoctialOrbit<T> normalized1 = (FieldEquinoctialOrbit<T>) OrbitParamsType.EQUINOCTIAL.normalize(withoutDerivatives, ref);
         Assertions.assertFalse(normalized1.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized1.getA().subtract(withoutDerivatives.getA()).getReal(),          1.0e-6);
         Assertions.assertEquals(0.0, normalized1.getEquinoctialEx().subtract(withoutDerivatives.getEquinoctialEx()).getReal(), 1.0e-10);
@@ -1504,13 +1582,13 @@ class FieldEquinoctialOrbitTest {
         for (int i = 0; i < pDot.length; ++i) {
             pDot[i] = zero.newInstance(i);
         }
-        OrbitType.EQUINOCTIAL.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
-        FieldEquinoctialOrbit<T> withDerivatives = (FieldEquinoctialOrbit<T>) OrbitType.EQUINOCTIAL.mapArrayToOrbit(p, pDot,
+        OrbitParamsType.EQUINOCTIAL.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
+        FieldEquinoctialOrbit<T> withDerivatives = (FieldEquinoctialOrbit<T>) OrbitParamsType.EQUINOCTIAL.mapArrayToOrbit(p, pDot,
                                                                                                                     PositionAngleType.TRUE,
                                                                                                                     withoutDerivatives.getDate(),
                                                                                                                     withoutDerivatives.getMu(),
                                                                                                                     withoutDerivatives.getFrame());
-        FieldEquinoctialOrbit<T> normalized2 = (FieldEquinoctialOrbit<T>) OrbitType.EQUINOCTIAL.normalize(withDerivatives, ref);
+        FieldEquinoctialOrbit<T> normalized2 = (FieldEquinoctialOrbit<T>) OrbitParamsType.EQUINOCTIAL.normalize(withDerivatives, ref);
         Assertions.assertTrue(normalized2.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized2.getA().subtract(withDerivatives.getA()).getReal(),          1.0e-6);
         Assertions.assertEquals(0.0, normalized2.getEquinoctialEx().subtract(withDerivatives.getEquinoctialEx()).getReal(), 1.0e-10);
@@ -1527,4 +1605,38 @@ class FieldEquinoctialOrbitTest {
 
     }
 
+    /** Elliptical orbits with reference apsides radii (m).
+     * @return arguments: a, ex, ey, hx, hy, l, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.0, 0.0, 0.1, 0.2, 0.048363, PositionAngleType.MEAN,
+                         24464560.0, 24464560.0),
+            Arguments.of(7200000.0, 0.001, -0.002, 0.3, -0.2, 2.0, PositionAngleType.TRUE,
+                         7183900.310562002, 7216099.6894379975),
+            Arguments.of(42166712.0, 0.5, 0.6, 0.1, 0.05, 3.0, PositionAngleType.ECCENTRIC,
+                         9233457.126795076, 75099966.87320492));
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsis(final double a, final double p1, final double p2,
+                       final double p3, final double p4, final double p5,
+                       final PositionAngleType type,
+                       final double periapsis, final double apoapsis) {
+        final FieldEquinoctialOrbit<Binary64> orbit = new FieldEquinoctialOrbit<>(Binary64Field.getInstance(),
+                new EquinoctialOrbit(a, p1, p2, p3, p4, p5, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu));
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsis(final double a, final double p1, final double p2,
+                      final double p3, final double p4, final double p5,
+                      final PositionAngleType type,
+                      final double periapsis, final double apoapsis) {
+        final FieldEquinoctialOrbit<Binary64> orbit = new FieldEquinoctialOrbit<>(Binary64Field.getInstance(),
+                new EquinoctialOrbit(a, p1, p2, p3, p4, p5, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu));
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius().getReal(), 1.0e-11 * apoapsis);
+    }
 }

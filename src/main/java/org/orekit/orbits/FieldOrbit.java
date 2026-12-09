@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,7 +17,6 @@
 package org.orekit.orbits;
 
 
-
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
 import org.hipparchus.analysis.differentiation.Derivative;
@@ -27,17 +26,16 @@ import org.hipparchus.linear.FieldLUDecomposition;
 import org.hipparchus.linear.FieldMatrix;
 import org.hipparchus.linear.FieldVector;
 import org.hipparchus.linear.MatrixUtils;
+import org.hipparchus.util.FastMath;
 import org.hipparchus.util.MathArrays;
+import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
-import org.orekit.errors.OrekitInternalError;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.FieldKinematicTransform;
-import org.orekit.frames.FieldStaticTransform;
 import org.orekit.frames.FieldTransform;
 import org.orekit.frames.Frame;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeShiftable;
-import org.orekit.time.FieldTimeStamped;
 import org.orekit.time.TimeOffset;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.FieldPVCoordinatesProvider;
@@ -71,7 +69,7 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * @param <T> type of the field elements
  */
 public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
-    implements FieldPVCoordinatesProvider<T>, FieldTimeStamped<T>, FieldTimeShiftable<FieldOrbit<T>, T> {
+    implements FieldOrbitalState<T>, FieldTimeShiftable<FieldOrbit<T>, T>, FieldPVCoordinatesProvider<T> {
 
     /** Absolute tolerance when checking if the rate of the position angle is Keplerian or not. */
     protected static final double TOLERANCE_POSITION_ANGLE_RATE = 1e-15;
@@ -175,10 +173,10 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
         this.one = this.field.getOne();
         this.date = fieldPVCoordinates.getDate();
         this.mu = mu;
-        if (fieldPVCoordinates.getAcceleration().getNormSq().getReal() == 0.0) {
+        if (fieldPVCoordinates.getAcceleration().getNorm2Sq().getReal() == 0.0) {
             // the acceleration was not provided,
             // compute it from Newtonian attraction
-            final T r2 = fieldPVCoordinates.getPosition().getNormSq();
+            final T r2 = fieldPVCoordinates.getPosition().getNorm2Sq();
             final T r3 = r2.multiply(r2.sqrt());
             this.pvCoordinates = new TimeStampedFieldPVCoordinates<>(fieldPVCoordinates.getDate(),
                                                                      fieldPVCoordinates.getPosition(),
@@ -231,7 +229,7 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
             }
 
             final FieldVector3D<T> p = pva.getPosition();
-            final T r2 = p.getNormSq();
+            final T r2 = p.getNorm2Sq();
 
             // Check if acceleration is relatively close to 0 compared to the Keplerian acceleration
             final double tolerance = mu.getReal() * 1e-9;
@@ -240,7 +238,7 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
                 return false;
             }
 
-            if ((aTimesR2.add(p.normalize().scalarMultiply(mu))).getNorm().getReal() > tolerance) {
+            if (aTimesR2.add(p.normalize().scalarMultiply(mu)).getNorm().getReal() > tolerance) {
                 // we have a relevant acceleration, we can compute derivatives
                 return true;
             } else {
@@ -249,6 +247,29 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
             }
         }
 
+    }
+
+
+    /**
+     * Compute corrected shift from non-Keplerian part.
+     * @param keplerianShifted Keplerian shift
+     * @param dt time shift
+     * @return corrected position-velocity-acceleration vector
+     * @since 14.0
+     */
+    protected FieldPVCoordinates<T> shiftPVNonKeplerian(final FieldPVCoordinates<T> keplerianShifted, final T dt) {
+        // extract non-Keplerian acceleration from first time derivatives
+        final FieldVector3D<T> nonKeplerianAcceleration = nonKeplerianAcceleration();
+
+        // add second order effect of non-Keplerian acceleration to Keplerian-only shift
+        final FieldVector3D<T> fixedV = nonKeplerianAcceleration.scalarMultiply(dt).add(keplerianShifted.getVelocity());
+        final FieldVector3D<T> fixedP   = nonKeplerianAcceleration.scalarMultiply(dt.square().divide(2.))
+                .add(keplerianShifted.getPosition());
+        final T   fixedR2 = fixedP.getNorm2Sq();
+        final T   fixedR  = FastMath.sqrt(fixedR2);
+        final FieldVector3D<T> fixedA  = nonKeplerianAcceleration.add(new FieldVector3D<>(getMu().negate().divide(fixedR.multiply(fixedR2)),
+                keplerianShifted.getPosition()));
+        return new FieldPVCoordinates<>(fixedP, fixedV, fixedA);
     }
 
     /** Returns true if and only if the orbit is elliptical i.e. has a non-negative semi-major axis.
@@ -262,7 +283,7 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
     /** Get the orbit type.
      * @return orbit type
      */
-    public abstract OrbitType getType();
+    public abstract OrbitParamsType getType();
 
     /** Ensure the defining frame is a pseudo-inertial frame.
      * @param frame frame to check
@@ -420,6 +441,30 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
      */
     public abstract T getIDot();
 
+    /**
+     * Get the periapsis radius.
+     * <p>The periapsis is always defined and positive, even for hyperbolic orbits.</p>
+     * @return periapsis radius (m)
+     * @since 14.0
+     */
+    public T getPeriapsisRadius() {
+        return getA().multiply(getE().negate().add(1.));
+    }
+
+    /**
+     * Get the apoapsis radius.
+     * <p>The apoapsis is only defined for elliptic orbits.</p>
+     * <p>Hyperbolic orbits do not have an apoapsis and the method throws an exception.</p>
+     * @return apoapsis radius (m)
+     * @since 14.0
+     */
+    public T getApoapsisRadius() {
+        if (isElliptical()) {
+            return getA().multiply(getE().add(1.));
+        }
+        throw new OrekitException(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS);
+    }
+
     /** Check if orbit includes non-Keplerian rates.
      * @return true if orbit includes non-Keplerian derivatives
      * @see #getADot()
@@ -481,33 +526,65 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
         return date;
     }
 
+    /** Get the {@link TimeStampedPVCoordinates} in definition frame.
+     * @return FieldPVCoordinates in the definition frame
+     * @see #getPVCoordinates(Frame)
+     */
+    public TimeStampedFieldPVCoordinates<T> getPVCoordinates() {
+        if (pvCoordinates == null) {
+            pvCoordinates = initPVCoordinates();
+            position      = pvCoordinates.getPosition();
+        }
+        return pvCoordinates;
+    }
+
     /** Get the {@link TimeStampedPVCoordinates} in a specified frame.
      * @param outputFrame frame in which the position/velocity coordinates shall be computed
      * @return FieldPVCoordinates in the specified output frame
           * @see #getPVCoordinates()
      */
     public TimeStampedFieldPVCoordinates<T> getPVCoordinates(final Frame outputFrame) {
-        if (pvCoordinates == null) {
-            pvCoordinates = initPVCoordinates();
-        }
-
         // If output frame requested is the same as definition frame,
         // PV coordinates are returned directly
         if (outputFrame == frame) {
-            return pvCoordinates;
+            return getPVCoordinates();
         }
 
         // Else, PV coordinates are transformed to output frame
         final FieldTransform<T> t = frame.getTransformTo(outputFrame, date);
-        return t.transformPVCoordinates(pvCoordinates);
+        return t.transformPVCoordinates(getPVCoordinates());
     }
 
     /** {@inheritDoc} */
+    @Override
     public TimeStampedFieldPVCoordinates<T> getPVCoordinates(final FieldAbsoluteDate<T> otherDate,
-                                                             final Frame otherFrame) {
+                                                             final Frame outputFrame) {
         final TimeOffset timeOffset = otherDate.toAbsoluteDate().accurateDurationFrom(getDate().toAbsoluteDate());
         final T          fieldShift = otherDate.durationFrom(getDate()).subtract(timeOffset.toDouble());
-        return shiftedBy(timeOffset).shiftedBy(fieldShift).getPVCoordinates(otherFrame);
+        return shiftedBy(timeOffset).shiftedBy(fieldShift).getPVCoordinates(outputFrame);
+    }
+
+    /** Getter for the velocity vector.
+     * @return velocity
+     */
+    public FieldVector3D<T> getVelocity() {
+        return getPVCoordinates().getVelocity();
+    }
+
+    /** Get the velocity in a specified frame.
+     * @param outputFrame frame in which the velocity coordinates shall be computed
+     * @return velocity
+     */
+    public FieldVector3D<T> getVelocity(final Frame outputFrame) {
+        // If output frame requested is the same as definition frame,
+        // velocity is returned directly
+        if (outputFrame == getFrame()) {
+            return getVelocity();
+        }
+
+        // Else, velocity is transformed to output frame
+        final FieldKinematicTransform<T> t = getFrame().getKinematicTransformTo(outputFrame, getDate());
+        return t.transformOnlyPV(getPVCoordinates()).getVelocity();
     }
 
     /** {@inheritDoc} */
@@ -524,7 +601,26 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
     /** {@inheritDoc} */
     @Override
     public FieldVector3D<T> getPosition(final FieldAbsoluteDate<T> otherDate, final Frame otherFrame) {
-        return shiftedBy(otherDate.durationFrom(getDate())).getPosition(otherFrame);
+        // Get field and express dt as T
+        final T dt = otherDate.durationFrom(date);
+
+        // use Keplerian-only motion
+        final boolean isZeroDt = dt.isZero();
+        final FieldOrbit<T> keplerianShifted = isZeroDt ? this : keplerianShiftedBy(dt);
+        final FieldVector3D<T> positionInFrame;
+
+        // Non-Keplerian acceleration shall be considered
+        if (!isZeroDt && hasNonKeplerianAcceleration()) {
+            // extract non-Keplerian acceleration from first time derivatives
+            final FieldVector3D<T> nonKeplerianAcceleration = nonKeplerianAcceleration();
+            // add second order effect of non-Keplerian acceleration to Keplerian-only shift
+            positionInFrame = nonKeplerianAcceleration.scalarMultiply(dt.square().divide(2.))
+                    .add(keplerianShifted.getPosition());
+        }
+        else {  // Keplerian-only motion is all we can do
+            positionInFrame = keplerianShifted.getPosition();
+        }
+        return getFrame().getStaticTransformTo(otherFrame, otherDate).transformPosition(positionInFrame);
     }
 
     /** Get the position in a specified frame.
@@ -534,20 +630,7 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
      * @since 12.0
      */
     public FieldVector3D<T> getPosition(final Frame outputFrame) {
-        if (position == null) {
-            position = initPosition();
-        }
-
-        // If output frame requested is the same as definition frame,
-        // Position vector is returned directly
-        if (outputFrame == frame) {
-            return position;
-        }
-
-        // Else, position vector is transformed to output frame
-        final FieldStaticTransform<T> t = frame.getStaticTransformTo(outputFrame, date);
-        return t.transformPosition(position);
-
+        return getPosition(getDate(), outputFrame);
     }
 
     /** Get the position in definition frame.
@@ -560,27 +643,6 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
             position = initPosition();
         }
         return position;
-    }
-
-    /** Get the velocity in definition frame.
-     * @return velocity in the definition frame
-     * @see #getPVCoordinates()
-     * @since 13.1
-     */
-    public FieldVector3D<T> getVelocity() {
-        return getPVCoordinates().getVelocity();
-    }
-
-    /** Get the {@link TimeStampedPVCoordinates} in definition frame.
-     * @return FieldPVCoordinates in the definition frame
-     * @see #getPVCoordinates(Frame)
-     */
-    public TimeStampedFieldPVCoordinates<T> getPVCoordinates() {
-        if (pvCoordinates == null) {
-            pvCoordinates = initPVCoordinates();
-            position      = pvCoordinates.getPosition();
-        }
-        return pvCoordinates;
     }
 
     /** Getter for Field-valued one.
@@ -637,6 +699,37 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
      */
     public abstract FieldOrbit<T> shiftedBy(T dt);
 
+    /** Get a time-shifted orbit.
+     * <p>
+     * The orbit can be slightly shifted to close dates. This shift is based on
+     * a simple Keplerian model. It is <em>not</em> intended as a replacement
+     * for proper orbit and attitude propagation but should be sufficient for
+     * small time shifts or coarse accuracy.
+     * </p>
+     * @param dt time shift in seconds
+     * @return a new orbit, shifted with respect to the instance (which is immutable)
+     */
+    public abstract FieldOrbit<T> shiftedBy(double dt);
+
+    /** Get a time-shifted orbit.
+     * <p>
+     * The orbit can be slightly shifted to close dates. This shift is based on
+     * a simple Keplerian model. It is <em>not</em> intended as a replacement
+     * for proper orbit and attitude propagation but should be sufficient for
+     * small time shifts or coarse accuracy.
+     * </p>
+     * @param dt time shift in seconds
+     * @return a new orbit, shifted with respect to the instance (which is immutable)
+     */
+    public abstract FieldOrbit<T> shiftedBy(TimeOffset dt);
+
+    /** Get a time-shifted orbit according to Keplerian motion only.
+     * @param dt time shift in seconds
+     * @return a new orbit, shifted with respect to the instance (which is immutable)
+     * @since 14.0
+     */
+    protected abstract FieldOrbit<T> keplerianShiftedBy(T dt);
+
     /** Compute the Jacobian of the orbital parameters with respect to the Cartesian parameters.
      * <p>
      * Element {@code jacobian[i][j]} is the derivative of parameter i of the orbit with
@@ -651,31 +744,29 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
 
         final T[][] cachedJacobian;
         synchronized (this) {
-            switch (type) {
-                case MEAN :
+            cachedJacobian = switch (type) {
+                case MEAN -> {
                     if (jacobianMeanWrtCartesian == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianMeanWrtCartesian = computeJacobianMeanWrtCartesian();
                     }
-                    cachedJacobian = jacobianMeanWrtCartesian;
-                    break;
-                case ECCENTRIC :
+                    yield jacobianMeanWrtCartesian;
+                }
+                case ECCENTRIC -> {
                     if (jacobianEccentricWrtCartesian == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianEccentricWrtCartesian = computeJacobianEccentricWrtCartesian();
                     }
-                    cachedJacobian = jacobianEccentricWrtCartesian;
-                    break;
-                case TRUE :
+                    yield jacobianEccentricWrtCartesian;
+                }
+                case TRUE -> {
                     if (jacobianTrueWrtCartesian == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianTrueWrtCartesian = computeJacobianTrueWrtCartesian();
                     }
-                    cachedJacobian = jacobianTrueWrtCartesian;
-                    break;
-                default :
-                    throw new OrekitInternalError(null);
-            }
+                    yield jacobianTrueWrtCartesian;
+                }
+            };
         }
 
         // fill the user provided array
@@ -699,31 +790,29 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
 
         final T[][] cachedJacobian;
         synchronized (this) {
-            switch (type) {
-                case MEAN :
+            cachedJacobian = switch (type) {
+                case MEAN -> {
                     if (jacobianWrtParametersMean == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianWrtParametersMean = createInverseJacobian(type);
                     }
-                    cachedJacobian = jacobianWrtParametersMean;
-                    break;
-                case ECCENTRIC :
+                    yield jacobianWrtParametersMean;
+                }
+                case ECCENTRIC -> {
                     if (jacobianWrtParametersEccentric == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianWrtParametersEccentric = createInverseJacobian(type);
                     }
-                    cachedJacobian = jacobianWrtParametersEccentric;
-                    break;
-                case TRUE :
+                    yield jacobianWrtParametersEccentric;
+                }
+                case TRUE -> {
                     if (jacobianWrtParametersTrue == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianWrtParametersTrue = createInverseJacobian(type);
                     }
-                    cachedJacobian = jacobianWrtParametersTrue;
-                    break;
-                default :
-                    throw new OrekitInternalError(null);
-            }
+                    yield jacobianWrtParametersTrue;
+                }
+            };
         }
 
         // fill the user-provided array
@@ -796,7 +885,7 @@ public abstract class FieldOrbit<T extends CalculusFieldElement<T>>
      */
     protected abstract T[][] computeJacobianTrueWrtCartesian();
 
-    /** Add the contribution of the Keplerian motion to parameters derivatives
+    /** Add the contribution of the Keplerian motion to parameters derivatives.
      * <p>
      * This method is used by integration-based propagators to evaluate the part of Keplerian
      * motion to evolution of the orbital state.

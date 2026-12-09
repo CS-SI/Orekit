@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -42,7 +42,7 @@ public abstract class AbstractLegacyForceModelTest extends AbstractForceModelTes
                                                         final double checkTolerance, final boolean print) {
         FieldSpacecraftState<DerivativeStructure> fState = toDS(state, attitudeProvider);
         FieldVector3D<DerivativeStructure> dsNew = forceModel.acceleration(fState,
-                                                                           forceModel.getParameters(fState.getDate().getField(), fState.getDate()));
+                                                                           forceModel.getParameters(fState.getDate().getField()));
         FieldVector3D<DerivativeStructure> dsOld = accelerationDerivatives(forceModel, fState);
         Vector3D dFdPXRef = new Vector3D(dsOld.getX().getPartialDerivative(1, 0, 0, 0, 0, 0),
                                          dsOld.getY().getPartialDerivative(1, 0, 0, 0, 0, 0),
@@ -103,7 +103,7 @@ public abstract class AbstractLegacyForceModelTest extends AbstractForceModelTes
         {
         FieldSpacecraftState<Gradient> fState = toGradient(state, attitudeProvider);
         FieldVector3D<Gradient> gNew = forceModel.acceleration(fState,
-                                                               forceModel.getParameters(fState.getDate().getField(), fState.getDate()));
+                                                               forceModel.getParameters(fState.getDate().getField()));
         FieldVector3D<Gradient> gOld = accelerationDerivativesGradient(forceModel, fState);
         Vector3D dFdPXRef = new Vector3D(gOld.getX().getPartialDerivative(0),
                                          gOld.getY().getPartialDerivative(0),

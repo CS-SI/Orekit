@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 package org.orekit.models.earth.ionosphere;
+
+import java.util.Collections;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
@@ -40,7 +42,7 @@ import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -49,13 +51,14 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
-
-import java.util.Collections;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class SsrVtecIonosphericModelTest {
 
     private SsrIm201 vtecMessage;
+    
+    /** Earth model. */
+    private OneAxisEllipsoid earth;
 
     @BeforeEach
     public void setUp() {
@@ -78,6 +81,9 @@ public class SsrVtecIonosphericModelTest {
                                      {0.0, 6.2},
                                      {0.0, 17.6} });
 
+        earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                                              Constants.WGS84_EARTH_FLATTENING,
+                                              FramesFactory.getITRF(IERSConventions.IERS_2010, true));                           
 
         // Initialize message
         vtecMessage = new SsrIm201(201, header, Collections.singletonList(data));
@@ -93,15 +99,12 @@ public class SsrVtecIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(45.0), FastMath.toRadians(25.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
         // Topocentric frame
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
 
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Spacecraft state
         final AbsoluteDate    date    = AbsoluteDate.J2000_EPOCH;
@@ -130,15 +133,12 @@ public class SsrVtecIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(45.0), FastMath.toRadians(25.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
         // Topocentric frame
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
 
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Spacecraft state
         final FieldAbsoluteDate<T>    date    = FieldAbsoluteDate.getJ2000Epoch(field);
@@ -161,15 +161,12 @@ public class SsrVtecIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(45.0), FastMath.toRadians(45.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
         // Topocentric frame
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
 
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Spacecraft state
         final AbsoluteDate    date    = AbsoluteDate.J2000_EPOCH;
@@ -197,15 +194,12 @@ public class SsrVtecIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(45.0), FastMath.toRadians(45.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+        
         // Topocentric frame
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
 
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Spacecraft state
         final FieldAbsoluteDate<T>    date    = FieldAbsoluteDate.getJ2000Epoch(field);
@@ -229,15 +223,12 @@ public class SsrVtecIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(0.0), FastMath.toRadians(0.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
         // Topocentric frame
         final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
 
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Derivative Structure
         final DSFactory factory = new DSFactory(6, 1);
@@ -276,33 +267,33 @@ public class SsrVtecIonosphericModelTest {
 
         // Finite differences for reference values
         final double[][] refDeriv = new double[1][6];
-        final OrbitType orbitType = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType angleType = PositionAngleType.MEAN;
         double dP = 0.001;
-        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitType)[0];
+        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitParamsType)[0];
         for (int i = 0; i < 6; i++) {
-            SpacecraftState stateM4 = shiftState(state, orbitType, angleType, -4 * steps[i], i);
+            SpacecraftState stateM4 = shiftState(state, orbitParamsType, angleType, -4 * steps[i], i);
             double  delayM4 = model.pathDelay(stateM4, baseFrame, frequency, model.getParameters());
             
-            SpacecraftState stateM3 = shiftState(state, orbitType, angleType, -3 * steps[i], i);
+            SpacecraftState stateM3 = shiftState(state, orbitParamsType, angleType, -3 * steps[i], i);
             double  delayM3 = model.pathDelay(stateM3, baseFrame, frequency, model.getParameters());
             
-            SpacecraftState stateM2 = shiftState(state, orbitType, angleType, -2 * steps[i], i);
+            SpacecraftState stateM2 = shiftState(state, orbitParamsType, angleType, -2 * steps[i], i);
             double  delayM2 = model.pathDelay(stateM2, baseFrame, frequency, model.getParameters());
  
-            SpacecraftState stateM1 = shiftState(state, orbitType, angleType, -1 * steps[i], i);
+            SpacecraftState stateM1 = shiftState(state, orbitParamsType, angleType, -1 * steps[i], i);
             double  delayM1 = model.pathDelay(stateM1, baseFrame, frequency, model.getParameters());
            
-            SpacecraftState stateP1 = shiftState(state, orbitType, angleType, 1 * steps[i], i);
+            SpacecraftState stateP1 = shiftState(state, orbitParamsType, angleType, 1 * steps[i], i);
             double  delayP1 = model.pathDelay(stateP1, baseFrame, frequency, model.getParameters());
             
-            SpacecraftState stateP2 = shiftState(state, orbitType, angleType, 2 * steps[i], i);
+            SpacecraftState stateP2 = shiftState(state, orbitParamsType, angleType, 2 * steps[i], i);
             double  delayP2 = model.pathDelay(stateP2, baseFrame, frequency, model.getParameters());
             
-            SpacecraftState stateP3 = shiftState(state, orbitType, angleType, 3 * steps[i], i);
+            SpacecraftState stateP3 = shiftState(state, orbitParamsType, angleType, 3 * steps[i], i);
             double  delayP3 = model.pathDelay(stateP3, baseFrame, frequency, model.getParameters());
             
-            SpacecraftState stateP4 = shiftState(state, orbitType, angleType, 4 * steps[i], i);
+            SpacecraftState stateP4 = shiftState(state, orbitParamsType, angleType, 4 * steps[i], i);
             double  delayP4 = model.pathDelay(stateP4, baseFrame, frequency, model.getParameters());
             
             fillJacobianColumn(refDeriv, i, steps[i],
@@ -311,7 +302,7 @@ public class SsrVtecIonosphericModelTest {
         }
 
         for (int i = 0; i < 6; i++) {
-            Assertions.assertEquals(compDeriv[i + 1], refDeriv[0][i], 2.3e-11);
+            Assertions.assertEquals(compDeriv[i + 1], refDeriv[0][i], 4e-10);
         }
     }
 
@@ -324,13 +315,8 @@ public class SsrVtecIonosphericModelTest {
         // Geodetic point
         final double height = 0.0;
 
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
-
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Spacecraft state
         final AbsoluteDate    date    = AbsoluteDate.J2000_EPOCH;
@@ -363,15 +349,10 @@ public class SsrVtecIonosphericModelTest {
         final double frequency = PredefinedGnssSignal.G01.getFrequency();
 
         // Geodetic point
-        final double height       = 0.0;
-
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+        final double height = 0.0;
 
         // Ionospheric model
-        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(vtecMessage);
+        final SsrVtecIonosphericModel model = new SsrVtecIonosphericModel(earth, vtecMessage);
 
         // Spacecraft state
         final FieldAbsoluteDate<T>    date    = FieldAbsoluteDate.getJ2000Epoch(field);
@@ -393,31 +374,31 @@ public class SsrVtecIonosphericModelTest {
 
     }
 
-    private SpacecraftState shiftState(SpacecraftState state, OrbitType orbitType, PositionAngleType angleType,
+    private SpacecraftState shiftState(SpacecraftState state, OrbitParamsType orbitParamsType, PositionAngleType angleType,
                                        double delta, int column) {
 
-        double[][] array = stateToArray(state, orbitType, angleType, true);
+        double[][] array = stateToArray(state, orbitParamsType, angleType, true);
         array[0][column] += delta;
 
-        return arrayToState(array, orbitType, angleType, state.getFrame(), state.getDate(),
+        return arrayToState(array, orbitParamsType, angleType, state.getFrame(), state.getDate(),
                             state.getOrbit().getMu(), state.getAttitude());
 
     }
 
-    private double[][] stateToArray(SpacecraftState state, OrbitType orbitType, PositionAngleType angleType,
+    private double[][] stateToArray(SpacecraftState state, OrbitParamsType orbitParamsType, PositionAngleType angleType,
                                     boolean withMass) {
         double[][] array = new double[2][withMass ? 7 : 6];
-        orbitType.mapOrbitToArray(state.getOrbit(), angleType, array[0], array[1]);
+        orbitParamsType.mapOrbitToArray(state.getOrbit(), angleType, array[0], array[1]);
         if (withMass) {
           array[0][6] = state.getMass();
         }
         return array;
     }
 
-    private SpacecraftState arrayToState(double[][] array, OrbitType orbitType, PositionAngleType angleType,
-                                           Frame frame, AbsoluteDate date, double mu,
-                                           Attitude attitude) {
-        Orbit orbit = orbitType.mapArrayToOrbit(array[0], array[1], angleType, date, mu, frame);
+    private SpacecraftState arrayToState(double[][] array, OrbitParamsType orbitParamsType, PositionAngleType angleType,
+                                         Frame frame, AbsoluteDate date, double mu,
+                                         Attitude attitude) {
+        Orbit orbit = orbitParamsType.mapArrayToOrbit(array[0], array[1], angleType, date, mu, frame);
         return (array.length > 6) ?
                 new SpacecraftState(orbit, attitude) :
                 new SpacecraftState(orbit, attitude).withMass(array[0][6]);

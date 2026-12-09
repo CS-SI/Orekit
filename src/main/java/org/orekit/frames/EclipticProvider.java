@@ -44,11 +44,8 @@ import org.orekit.utils.IERSConventions;
  */
 public class EclipticProvider implements FieldBasedTransformProvider {
 
-    /** IERS conventions. */
-    private final IERSConventions conventions;
-
     /** the obliquity of the ecliptic, in radians as a function of time. */
-    private final transient TimeScalarFunction obliquity;
+    private final TimeScalarFunction obliquity;
 
     /**
      * Create a transform provider from MOD to an ecliptically aligned frame.
@@ -71,7 +68,6 @@ public class EclipticProvider implements FieldBasedTransformProvider {
      */
     public EclipticProvider(final IERSConventions conventions,
                             final TimeScales timeScales) {
-        this.conventions = conventions;
         this.obliquity   = conventions.getMeanObliquityFunction(timeScales);
     }
 

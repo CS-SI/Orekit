@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,22 +17,22 @@
 package org.orekit.propagation.events;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
-import org.hipparchus.util.FastMath;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.propagation.FieldSpacecraftState;
+import org.orekit.propagation.events.functions.EventFunction;
+import org.orekit.propagation.events.functions.TimeIntervalEventFunction;
+import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.events.handlers.FieldEventHandler;
 import org.orekit.propagation.events.handlers.FieldStopOnEvent;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.DateDriver;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterObserver;
-import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.time.TimeInterval;
+import org.orekit.utils.drivers.DateDriver;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterObserver;
 
 /** Detector for date intervals that may be offset thanks to parameter drivers.
  * <p>
@@ -65,16 +65,16 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
     public static final String DURATION_SUFFIX = "_DURATION";
 
     /** Reference interval start driver. */
-    private DateDriver start;
+    private final DateDriver start;
 
     /** Reference interval stop driver. */
-    private DateDriver stop;
+    private final DateDriver stop;
 
     /** Median date driver. */
-    private DateDriver median;
+    private final DateDriver median;
 
     /** Duration driver. */
-    private ParameterDriver duration;
+    private final ParameterDriver duration;
 
     /** Build a new instance.
      * @param field field to which the elements belong
@@ -102,7 +102,8 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
              new DateDriver(refStart, prefix + START_SUFFIX, true),
              new DateDriver(refStop, prefix + STOP_SUFFIX, false),
              new DateDriver(refStart.shiftedBy(0.5 * refStop.durationFrom(refStart)), prefix + MEDIAN_SUFFIX, true),
-             new ParameterDriver(prefix + DURATION_SUFFIX, refStop.durationFrom(refStart), 1.0, 0.0, Double.POSITIVE_INFINITY));
+             new ParameterDriver(prefix + DURATION_SUFFIX, refStop.durationFrom(refStart), 1.0,
+                                 0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED));
     }
 
     /** Protected constructor with full parameters.
@@ -148,7 +149,7 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
                                                  getObservers().
                                                  stream().
                                                  filter(observer -> observer instanceof FieldParameterDrivenDateIntervalDetector.BindingObserver).
-                                                 collect(Collectors.toList());
+                toList();
         original.forEach(driver::removeObserver);
 
         driver.addObserver(bindingObserver);
@@ -211,10 +212,9 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
         return duration;
     }
 
-    /** {@inheritDoc} */
     @Override
-    public boolean dependsOnTimeOnly() {
-        return true;
+    public EventFunction getEventFunction() {
+        return new ParameterDrivenDateIntervalEventFunction(start.getDate(), stop.getDate());
     }
 
     /** Compute the value of the switching function.
@@ -229,9 +229,16 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
      * @param s the current state information: date, kinematics, attitude
      * @return value of the switching function
      */
+    @Override
     public T g(final FieldSpacecraftState<T> s) {
-        return FastMath.min(s.getDate().durationFrom(start.getDate()),
-                            s.getDate().durationFrom(stop.getDate()).negate());
+        return getEventFunction().value(s);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ParameterDrivenDateIntervalDetector toEventDetector(final EventHandler eventHandler) {
+        return new ParameterDrivenDateIntervalDetector(getDetectionSettings().toEventDetectionSettings(), eventHandler,
+                getStartDriver(), getStopDriver(), getMedianDriver(), getDurationDriver());
     }
 
     /** Base observer. */
@@ -239,19 +246,9 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
 
         /** {@inheritDoc} */
         @Override
-        public void valueChanged(final double previousValue, final ParameterDriver driver, final AbsoluteDate date) {
+        public void valueChanged(final double previousValue, final ParameterDriver driver) {
             if (driver.isSelected()) {
-                setDelta(driver.getValue(date) - previousValue, date);
-            }
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public void valueSpanMapChanged(final TimeSpanMap<Double> previousValue, final ParameterDriver driver) {
-            if (driver.isSelected()) {
-                for (Span<Double> span = driver.getValueSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                    setDelta(span.getData() - previousValue.get(span.getStart()), span.getStart());
-                }
+                setDelta(driver.getValue() - previousValue);
             }
         }
 
@@ -267,10 +264,9 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
         }
 
         /** Change a value.
-         * @param date date for which the value wants to be change
          * @param delta change of value
          */
-        protected abstract void setDelta(double delta, AbsoluteDate date);
+        protected abstract void setDelta(double delta);
 
     }
 
@@ -278,9 +274,9 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
     private class StartObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            median.setValue(median.getValue(date) + 0.5 * delta, date);
-            duration.setValue(duration.getValue(date) - delta, date);
+        protected void setDelta(final double delta) {
+            median.setValue(median.getValue() + 0.5 * delta);
+            duration.setValue(duration.getValue() - delta);
         }
     }
 
@@ -288,9 +284,9 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
     private class StopObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            median.setValue(median.getValue(date) + 0.5 * delta, date);
-            duration.setValue(duration.getValue(date) + delta, date);
+        protected void setDelta(final double delta) {
+            median.setValue(median.getValue() + 0.5 * delta);
+            duration.setValue(duration.getValue() + delta);
         }
     }
 
@@ -298,9 +294,9 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
     private class MedianObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            start.setValue(start.getValue(date) + delta, date);
-            stop.setValue(stop.getValue(date) + delta, date);
+        protected void setDelta(final double delta) {
+            start.setValue(start.getValue() + delta);
+            stop.setValue(stop.getValue() + delta);
         }
     }
 
@@ -308,10 +304,32 @@ public class FieldParameterDrivenDateIntervalDetector<T extends CalculusFieldEle
     private class DurationObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            start.setValue(start.getValue(date) - 0.5 * delta, date);
-            stop.setValue(stop.getValue(date) + 0.5 * delta, date);
+        protected void setDelta(final double delta) {
+            start.setValue(start.getValue() - 0.5 * delta);
+            stop.setValue(stop.getValue() + 0.5 * delta);
         }
     }
 
+    private static class ParameterDrivenDateIntervalEventFunction extends TimeIntervalEventFunction {
+
+        /**
+         * Constructor.
+         * @param startDate start date
+         * @param endDate end date
+         */
+        ParameterDrivenDateIntervalEventFunction(final AbsoluteDate startDate, final AbsoluteDate endDate) {
+            super(new TimeInterval() {
+                // unsafe implementation without sorting check
+                @Override
+                public AbsoluteDate getStartDate() {
+                    return startDate;
+                }
+
+                @Override
+                public AbsoluteDate getEndDate() {
+                    return endDate;
+                }
+            });
+        }
+    }
 }

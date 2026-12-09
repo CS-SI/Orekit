@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,17 @@
  * limitations under the License.
  */
 package org.orekit.models.earth.atmosphere.data;
+
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.hipparchus.ode.ODEIntegrator;
 import org.hipparchus.ode.nonstiff.ClassicalRungeKuttaIntegrator;
@@ -33,6 +44,7 @@ import org.orekit.data.DataSource;
 import org.orekit.errors.OrekitException;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.models.earth.atmosphere.Atmosphere;
@@ -43,7 +55,7 @@ import org.orekit.models.earth.atmosphere.NRLMSISE00InputParameters;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation.StrengthLevel;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.numerical.NumericalPropagator;
@@ -57,19 +69,6 @@ import org.orekit.time.TimeStampedDouble;
 import org.orekit.utils.Constants;
 import org.orekit.utils.GenericTimeStampedCache;
 import org.orekit.utils.IERSConventions;
-
-import java.net.URISyntaxException;
-import java.net.URL;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
-
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.orekit.OrekitMatchers.closeTo;
 import static org.orekit.OrekitMatchers.pvCloseTo;
@@ -238,11 +237,11 @@ public class MarshallSolarActivityFutureEstimationTest {
         NumericalPropagator propagator = new NumericalPropagator(integrator);
         DTM2000InputParameters flux = getFlux();
         final Atmosphere atmosphere = new DTM2000(flux, sun, earth);
-        final IsotropicDrag satellite = new IsotropicDrag(1, 3.2);
+        final IsotropicDrag satellite = new IsotropicDragBuilder(1).addDragCoeff(3.2).build();
         propagator.addForceModel(new DragForce(atmosphere, satellite));
 
         propagator.setInitialState(ic);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
         return propagator;
     }
@@ -264,11 +263,11 @@ public class MarshallSolarActivityFutureEstimationTest {
         NumericalPropagator propagator = new NumericalPropagator(integrator);
         NRLMSISE00InputParameters flux = getFlux();
         final Atmosphere atmosphere = new NRLMSISE00(flux, sun, earth);
-        final IsotropicDrag satellite = new IsotropicDrag(1, 3.2);
+        final IsotropicDrag satellite = new IsotropicDragBuilder(1).addDragCoeff(3.2).build();
         propagator.addForceModel(new DragForce(atmosphere, satellite));
 
         propagator.setInitialState(ic);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
         return propagator;
     }
@@ -636,8 +635,7 @@ public class MarshallSolarActivityFutureEstimationTest {
         try {
             service.invokeAll(tasks);
             results.get().sort(Comparator.comparing(TimeStampedDouble::getDate));
-            final List<Double> sortedComputedResults = results.get().stream().map(TimeStampedDouble::getValue).collect(
-                    Collectors.toList());
+            final List<Double> sortedComputedResults = results.get().stream().map(TimeStampedDouble::getValue).toList();
 
             // THEN
             // Compare to expected result

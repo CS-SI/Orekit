@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -20,6 +20,7 @@ import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.Gradient;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
+import org.hipparchus.geometry.euclidean.threed.Rotation;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.geometry.euclidean.twod.FieldVector2D;
 import org.hipparchus.geometry.euclidean.twod.Vector2D;
@@ -43,7 +44,7 @@ import org.orekit.propagation.AdditionalDataProvider;
 import org.orekit.propagation.FieldAdditionalDataProvider;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
-import org.orekit.propagation.StateCovariance;
+import org.orekit.propagation.covariance.StateCovariance;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.AbsolutePVCoordinates;
@@ -125,7 +126,7 @@ public class TestUtils {
      * @return additional state provider with custom init() method defined which use the initial state
      */
     public static AdditionalDataProvider<double[]> getAdditionalProviderWithInit() {
-        return new AdditionalDataProvider<double[]>() {
+        return new AdditionalDataProvider<>() {
             /**
              * Custom init method which use the initial state instance.
              *
@@ -233,7 +234,7 @@ public class TestUtils {
      * @return additional state provider with custom init() method defined which use the initial state
      */
     public static <T extends CalculusFieldElement<T>> FieldAdditionalDataProvider<T[], T> getFieldAdditionalProviderWithInit() {
-        return new FieldAdditionalDataProvider<T[], T>() {
+        return new FieldAdditionalDataProvider<>() {
 
             @Override
             public void init(FieldSpacecraftState<T> initialState, FieldAbsoluteDate<T> target) {
@@ -309,6 +310,17 @@ public class TestUtils {
         Assertions.assertEquals(expected.getX(), computed.getX().getReal(), threshold);
         Assertions.assertEquals(expected.getY(), computed.getY().getReal(), threshold);
 
+    }
+
+    /**
+     * Validate rotation.
+     *
+     * @param expected expected rotation
+     * @param computed computed rotation
+     * @param threshold absolute threshold
+     */
+    public static void validateRotation(final Rotation expected, final Rotation computed, final double threshold) {
+        Assertions.assertEquals(0, Rotation.distance(expected, computed), threshold);
     }
 
     /**
@@ -407,36 +419,35 @@ public class TestUtils {
      * @return if the object contains any NaNs.
      */
     public static boolean isAnyNan(Object o) {
-        if (o instanceof Double) {
-            return Double.isNaN((Double) o);
-        } else if (o instanceof double[]) {
-            for (double v : (double[]) o) {
+        if (o instanceof Double double1) {
+            return Double.isNaN(double1);
+        } else if (o instanceof double[] doubles) {
+            for (double v : doubles) {
                 if (Double.isNaN(v)) {
                     return true;
                 }
             }
-        } else if (o instanceof Object[]) {
-            for (Object object : (Object[]) o) {
+        } else if (o instanceof Object[] object1s) {
+            for (Object object : object1s) {
                 if (isAnyNan(object)) {
                     return true;
                 }
             }
-        } else if (o instanceof Collection) {
-            for (Object object : (Collection<?>) o) {
+        } else if (o instanceof Collection<?> collection) {
+            for (Object object : collection) {
                 if (isAnyNan(object)) {
                     return true;
                 }
             }
-        } else if (o instanceof CalculusFieldElement) {
-            CalculusFieldElement<?> cfe = (CalculusFieldElement<?>) o;
+        } else if (o instanceof CalculusFieldElement<?> cfe) {
             if (cfe.isNaN()) {
                 return true;
             }
-            if (cfe instanceof Gradient) {
-                return isAnyNan(((Gradient) cfe).getGradient());
+            if (cfe instanceof Gradient gradient) {
+                return isAnyNan(gradient.getGradient());
             }
-            if (cfe instanceof DerivativeStructure) {
-                return isAnyNan(((DerivativeStructure) cfe).getAllDerivatives());
+            if (cfe instanceof DerivativeStructure structure) {
+                return isAnyNan(structure.getAllDerivatives());
             }
         }
         return false;

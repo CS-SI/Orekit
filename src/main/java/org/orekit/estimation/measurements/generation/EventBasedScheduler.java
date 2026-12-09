@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,18 +16,19 @@
  */
 package org.orekit.estimation.measurements.generation;
 
+import java.util.function.Predicate;
+
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.DetectorModifier;
 import org.orekit.propagation.events.EventDetector;
+import org.orekit.propagation.events.functions.EventFunction;
 import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.DatesSelector;
 import org.orekit.utils.TimeSpanMap;
-
-import java.util.function.Predicate;
 
 /** {@link Scheduler} based on {@link EventDetector} for generating measurements sequences.
  * <p>
@@ -65,6 +66,37 @@ public class EventBasedScheduler<T extends ObservedMeasurement<T>> extends Abstr
     /** Propagation direction. */
     private boolean forward;
 
+    /** Constructor from event function using positive sign semantic.
+     * <p>
+     * The event detector instance should <em>not</em> be already bound to the propagator.
+     * It will be wrapped in an {@link DetectorModifier adapter} in order to manage time
+     * ranges when measurements are feasible. The wrapping adapter will be automatically
+     * {@link Propagator#addEventDetector(EventDetector) added} to the propagator by this
+     * constructor.
+     * </p>
+     * <p>
+     * BEWARE! Dates selectors often store internally the last selected dates, so they are not
+     * reusable across several {@link EventBasedScheduler instances}. A separate selector
+     * should be used for each scheduler.
+     * </p>
+     * <p>
+     * This constructor calls {@link #EventBasedScheduler(MeasurementBuilder, DatesSelector,
+     * Predicate, Propagator, EventDetector, SignSemantic)} with the predicate set to accept
+     * all generated measurements.
+     * </p>
+     * @param builder builder for individual measurements
+     * @param selector selector for dates (beware that selectors are generally not
+     * reusable across several {@link EventBasedScheduler instances}, each selector should
+     * be dedicated to one scheduler
+     * @param propagator propagator associated with this scheduler
+     * @param eventFunction event function for checking measurements feasibility (positive values)
+     * @since 14.0
+     */
+    public EventBasedScheduler(final MeasurementBuilder<T> builder, final DatesSelector selector,
+                               final Propagator propagator, final EventFunction eventFunction) {
+        this(builder, selector, propagator, EventDetector.of(eventFunction), SignSemantic.FEASIBLE_MEASUREMENT_WHEN_POSITIVE);
+    }
+
     /** Simple constructor.
      * <p>
      * The event detector instance should <em>not</em> be already bound to the propagator.
@@ -80,7 +112,7 @@ public class EventBasedScheduler<T extends ObservedMeasurement<T>> extends Abstr
      * </p>
      * <p>
      * This constructor calls {@link #EventBasedScheduler(MeasurementBuilder, DatesSelector,
-     * Predicate, Propagator, EventDetector, SignSemantic)} whith the predicate set to accept
+     * Predicate, Propagator, EventDetector, SignSemantic)} with the predicate set to accept
      * all generated measurements.
      * </p>
      * @param builder builder for individual measurements

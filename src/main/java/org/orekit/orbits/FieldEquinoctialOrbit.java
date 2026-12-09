@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -48,7 +48,7 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  *     hy = tan(i/2) sin(Ω)
  *     lv = v + ω + Ω
  *   </pre>
- * where ω stands for the Perigee Argument and Ω stands for the
+ * where ω stands for the Periapsis Argument and Ω stands for the
  * Right Ascension of the Ascending Node.
  * <p>
  * The conversion equations from and to Keplerian elements given above hold only
@@ -120,6 +120,23 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
     private FieldPVCoordinates<T> partialPV;
 
     /** Creates a new instance.
+     * @param parameters equinoctial parameters
+     * @param frame the frame in which the parameters are defined
+     * (<em>must</em> be a {@link Frame#isPseudoInertial pseudo-inertial frame})
+     * @param date date of the orbital parameters
+     * @param mu central attraction coefficient (m³/s²)
+     * @exception IllegalArgumentException if eccentricity is equal to 1 or larger or
+     * if frame is not a {@link Frame#isPseudoInertial pseudo-inertial frame}
+     * @since 14.0
+     */
+    public FieldEquinoctialOrbit(final FieldEquinoctialParameters<T> parameters,
+                                 final Frame frame, final FieldAbsoluteDate<T> date, final T mu)
+            throws IllegalArgumentException {
+        this(parameters.a(), parameters.ex(), parameters.ey(), parameters.hx(), parameters.hy(), parameters.longitudeArgument(),
+                parameters.positionAngleType(), frame, date, mu);
+    }
+
+    /** Creates a new instance.
      * @param a  semi-major axis (m)
      * @param ex e cos(ω + Ω), first component of eccentricity vector
      * @param ey e sin(ω + Ω), second component of eccentricity vector
@@ -141,9 +158,8 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
                                  final PositionAngleType type, final PositionAngleType cachedPositionAngleType,
                                  final Frame frame, final FieldAbsoluteDate<T> date, final T mu)
         throws IllegalArgumentException {
-        this(a, ex, ey, hx, hy, l,
-             a.getField().getZero(), a.getField().getZero(), a.getField().getZero(), a.getField().getZero(), a.getField().getZero(),
-             computeKeplerianLDot(type, a, ex, ey, mu, l, type), type, cachedPositionAngleType, frame, date, mu);
+        this(new FieldEquinoctialParameters<>(a, ex, ey, hx, hy, l, type).withPositionAngleType(cachedPositionAngleType),
+                frame, date, mu);
     }
 
     /** Creates a new instance.
@@ -278,43 +294,16 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         throws IllegalArgumentException {
         super(pvCoordinates, frame, mu);
 
-        //  compute semi-major axis
-        final FieldVector3D<T> pvP = pvCoordinates.getPosition();
-        final FieldVector3D<T> pvV = pvCoordinates.getVelocity();
-        final FieldVector3D<T> pvA = pvCoordinates.getAcceleration();
-        final T r2 = pvP.getNormSq();
-        final T r  = r2.sqrt();
-        final T V2 = pvV.getNormSq();
-        final T rV2OnMu = r.multiply(V2).divide(mu);
-
-        // compute semi-major axis
-        a = r.divide(rV2OnMu.negate().add(2));
-
-        if (!isElliptical()) {
-            throw new OrekitIllegalArgumentException(OrekitMessages.HYPERBOLIC_ORBIT_NOT_HANDLED_AS,
-                                                     getClass().getName());
-        }
-
-        // compute inclination vector
-        final FieldVector3D<T> w = pvCoordinates.getMomentum().normalize();
-        final T d = getOne().divide(getOne().add(w.getZ()));
-        hx =  d.negate().multiply(w.getY());
-        hy =  d.multiply(w.getX());
-
-        // compute true longitude argument
+        // compute orbital elements
+        final FieldEquinoctialParametersConverter<T> converter = new FieldEquinoctialParametersConverter<>(mu);
         cachedPositionAngleType = PositionAngleType.TRUE;
-        final T cLv = (pvP.getX().subtract(d.multiply(pvP.getZ()).multiply(w.getX()))).divide(r);
-        final T sLv = (pvP.getY().subtract(d.multiply(pvP.getZ()).multiply(w.getY()))).divide(r);
-        cachedL = sLv.atan2(cLv);
-
-        // compute eccentricity vector
-        final T eSE = FieldVector3D.dotProduct(pvP, pvV).divide(a.multiply(mu).sqrt());
-        final T eCE = rV2OnMu.subtract(1);
-        final T e2  = eCE.square().add(eSE.square());
-        final T f   = eCE.subtract(e2);
-        final T g   = e2.negate().add(1).sqrt().multiply(eSE);
-        ex = a.multiply(f.multiply(cLv).add( g.multiply(sLv))).divide(r);
-        ey = a.multiply(f.multiply(sLv).subtract(g.multiply(cLv))).divide(r);
+        final FieldEquinoctialParameters<T> equinoctialParameters = converter.toParameters(pvCoordinates, cachedPositionAngleType);
+        a = equinoctialParameters.a();
+        ex = equinoctialParameters.ex();
+        ey = equinoctialParameters.ey();
+        hx = equinoctialParameters.hx();
+        hy = equinoctialParameters.hy();
+        cachedL = equinoctialParameters.longitudeArgument();
 
         partialPV = pvCoordinates;
 
@@ -324,6 +313,10 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
             final T[][] jacobian = MathArrays.buildArray(a.getField(), 6, 6);
             getJacobianWrtCartesian(PositionAngleType.MEAN, jacobian);
 
+            final FieldVector3D<T> pvP = pvCoordinates.getPosition();
+            final FieldVector3D<T> pvA = pvCoordinates.getAcceleration();
+            final T r2 = pvP.getNorm2Sq();
+            final T r  = r2.sqrt();
             final FieldVector3D<T> keplerianAcceleration    = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(mu.negate()), pvP);
             final FieldVector3D<T> nonKeplerianAcceleration = pvA.subtract(keplerianAcceleration);
             final T   aX                       = nonKeplerianAcceleration.getX();
@@ -434,13 +427,22 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @since 12.0
      */
     public FieldEquinoctialOrbit(final Field<T> field, final Orbit op) {
-        this(field, (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(op));
+        this(field, (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(op));
+    }
+
+    /**
+     * Method providing with the equinoctial elements, using the cached type for the argument of longitude.
+     * @return equinoctial elements
+     * @since 14.0
+     */
+    public FieldEquinoctialParameters<T> getEquinoctialParameters() {
+        return new FieldEquinoctialParameters<>(a, ex, ey, hx, hy, cachedL, cachedPositionAngleType);
     }
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getType() {
-        return OrbitType.EQUINOCTIAL;
+    public OrbitParamsType getType() {
+        return OrbitParamsType.EQUINOCTIAL;
     }
 
     /** {@inheritDoc} */
@@ -506,19 +508,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
     /** {@inheritDoc} */
     @Override
     public T getLv() {
-        switch (cachedPositionAngleType) {
-            case TRUE:
-                return cachedL;
-
-            case ECCENTRIC:
-                return FieldEquinoctialLongitudeArgumentUtility.eccentricToTrue(ex, ey, cachedL);
-
-            case MEAN:
-                return FieldEquinoctialLongitudeArgumentUtility.meanToTrue(ex, ey, cachedL);
-
-            default:
-                throw new OrekitInternalError(null);
-        }
+        return getL(PositionAngleType.TRUE);
     }
 
     /** {@inheritDoc} */
@@ -552,19 +542,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
     /** {@inheritDoc} */
     @Override
     public T getLE() {
-        switch (cachedPositionAngleType) {
-            case TRUE:
-                return FieldEquinoctialLongitudeArgumentUtility.trueToEccentric(ex, ey, cachedL);
-
-            case ECCENTRIC:
-                return cachedL;
-
-            case MEAN:
-                return FieldEquinoctialLongitudeArgumentUtility.meanToEccentric(ex, ey, cachedL);
-
-            default:
-                throw new OrekitInternalError(null);
-        }
+        return getL(PositionAngleType.ECCENTRIC);
     }
 
     /** {@inheritDoc} */
@@ -599,19 +577,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
     /** {@inheritDoc} */
     @Override
     public T getLM() {
-        switch (cachedPositionAngleType) {
-            case TRUE:
-                return FieldEquinoctialLongitudeArgumentUtility.trueToMean(ex, ey, cachedL);
-
-            case MEAN:
-                return cachedL;
-
-            case ECCENTRIC:
-                return FieldEquinoctialLongitudeArgumentUtility.eccentricToMean(ex, ey, cachedL);
-
-            default:
-                throw new OrekitInternalError(null);
-        }
+        return getL(PositionAngleType.MEAN);
     }
 
     /** {@inheritDoc} */
@@ -647,9 +613,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @return longitude argument (rad)
      */
     public T getL(final PositionAngleType type) {
-        return (type == PositionAngleType.MEAN) ? getLM() :
-                                              ((type == PositionAngleType.ECCENTRIC) ? getLE() :
-                                                                                   getLv());
+        return getEquinoctialParameters().withPositionAngleType(type).longitudeArgument();
     }
 
     /** Get the longitude argument derivative.
@@ -657,9 +621,11 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @return longitude argument derivative (rad/s)
      */
     public T getLDot(final PositionAngleType type) {
-        return (type == PositionAngleType.MEAN) ? getLMDot() :
-                                              ((type == PositionAngleType.ECCENTRIC) ? getLEDot() :
-                                                                                   getLvDot());
+        return switch (type) {
+            case TRUE -> getLvDot();
+            case MEAN -> getLMDot();
+            case ECCENTRIC -> getLEDot();
+        };
     }
 
     /** {@inheritDoc} */
@@ -712,53 +678,8 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
             return;
         }
 
-        // get equinoctial parameters
-        final T lE = getLE();
-
-        // inclination-related intermediate parameters
-        final T hx2   = hx.square();
-        final T hy2   = hy.square();
-        final T factH = getOne().divide(hx2.add(1.0).add(hy2));
-
-        // reference axes defining the orbital plane
-        final T ux = hx2.add(1.0).subtract(hy2).multiply(factH);
-        final T uy = hx.multiply(hy).multiply(factH).multiply(2);
-        final T uz = hy.multiply(-2).multiply(factH);
-
-        final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
-        final T vz =  hx.multiply(factH).multiply(2);
-
-        // eccentricity-related intermediate parameters
-        final T ex2  = ex.square();
-        final T exey = ex.multiply(ey);
-        final T ey2  = ey.square();
-        final T e2   = ex2.add(ey2);
-        final T eta  = getOne().subtract(e2).sqrt().add(1);
-        final T beta = getOne().divide(eta);
-
-        // eccentric longitude argument
-        final FieldSinCos<T> scLe = FastMath.sinCos(lE);
-        final T cLe    = scLe.cos();
-        final T sLe    = scLe.sin();
-        final T exCeyS = ex.multiply(cLe).add(ey.multiply(sLe));
-
-        // coordinates of position and velocity in the orbital plane
-        final T x      = a.multiply(getOne().subtract(beta.multiply(ey2)).multiply(cLe).add(beta.multiply(exey).multiply(sLe)).subtract(ex));
-        final T y      = a.multiply(getOne().subtract(beta.multiply(ex2)).multiply(sLe).add(beta .multiply(exey).multiply(cLe)).subtract(ey));
-
-        final T factor = getMu().divide(a).sqrt().divide(getOne().subtract(exCeyS));
-        final T xdot   = factor.multiply(sLe.negate().add(beta.multiply(ey).multiply(exCeyS)));
-        final T ydot   = factor.multiply(cLe.subtract(beta.multiply(ex).multiply(exCeyS)));
-
-        final FieldVector3D<T> position =
-                        new FieldVector3D<>(x.multiply(ux).add(y.multiply(vx)),
-                                            x.multiply(uy).add(y.multiply(vy)),
-                                            x.multiply(uz).add(y.multiply(vz)));
-        final FieldVector3D<T> velocity =
-                        new FieldVector3D<>(xdot.multiply(ux).add(ydot.multiply(vx)), xdot.multiply(uy).add(ydot.multiply(vy)), xdot.multiply(uz).add(ydot.multiply(vz)));
-
-        partialPV = new FieldPVCoordinates<>(position, velocity);
+        final FieldEquinoctialParametersConverter<T> converter = new FieldEquinoctialParametersConverter<>(getMu());
+        partialPV = converter.toCartesian(getEquinoctialParameters());
 
     }
 
@@ -829,7 +750,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final T uz = hy.multiply(-2).multiply(factH);
 
         final T vx = uy;
-        final T vy = (hy2.subtract(hx2).add(1)).multiply(factH);
+        final T vy = hy2.subtract(hx2).add(1).multiply(factH);
         final T vz =  hx.multiply(factH).multiply(2);
 
         // eccentricity-related intermediate parameters
@@ -863,7 +784,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         computePVWithoutA();
 
         // acceleration
-        final T r2 = partialPV.getPosition().getNormSq();
+        final T r2 = partialPV.getPosition().getNorm2Sq();
         final FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r2.multiply(r2.sqrt()).reciprocal().multiply(getMu().negate()),
                                                                            partialPV.getPosition());
         final FieldVector3D<T> acceleration = hasNonKeplerianRates() ?
@@ -914,11 +835,12 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         }
 
         // use Keplerian-only motion
-        final FieldEquinoctialOrbit<T> keplerianShifted = shiftWithKeplerianMotion(dt);
+        final FieldEquinoctialOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
         if (hasNonKeplerianRates()) {
-            return keplerianShifted.applyNonKeplerianAcceleration(nonKeplerianAcceleration(), dt);
+            return new FieldEquinoctialOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dt),
+                    getFrame(), getDate().shiftedBy(dt), getMu());
         }
         // Keplerian-only motion is all we can do
         else {
@@ -940,11 +862,12 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final T        dtValue = field.getOne().newInstance(dt.toDouble());
 
         // use Keplerian-only motion
-        final FieldEquinoctialOrbit<T> keplerianShifted = shiftWithKeplerianMotion(dt);
+        final FieldEquinoctialOrbit<T> keplerianShifted = keplerianShiftedBy(dt);
 
         // Non-Keplerian acceleration shall be considered
         if (hasNonKeplerianRates()) {
-            return keplerianShifted.applyNonKeplerianAcceleration(nonKeplerianAcceleration(), dtValue);
+            return new FieldEquinoctialOrbit<>(shiftPVNonKeplerian(keplerianShifted.getPVCoordinates(), dtValue),
+                    getFrame(), getDate().shiftedBy(dt), getMu());
         }
         // Keplerian-only motion is all we can do
         else {
@@ -959,14 +882,10 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @param dt time delta
      * @return shifted orbit
      */
-    private FieldEquinoctialOrbit<T> shiftWithKeplerianMotion(final T dt) {
-        return new FieldEquinoctialOrbit<>(a, ex, ey, hx, hy,
-                                           getLM().add(getKeplerianMeanMotion().multiply(dt)),
-                                           PositionAngleType.MEAN,
-                                           cachedPositionAngleType,
-                                           getFrame(),
-                                           getDate().shiftedBy(dt),
-                                           getMu());
+    protected FieldEquinoctialOrbit<T> keplerianShiftedBy(final T dt) {
+        final FieldEquinoctialParameters<T> shiftedParameters = new FieldEquinoctialParameters<>(a, ex, ey, hx, hy,
+                getLM().add(getKeplerianMeanMotion().multiply(dt)), PositionAngleType.MEAN);
+        return new FieldEquinoctialOrbit<>(shiftedParameters, getFrame(), getDate().shiftedBy(dt), getMu());
 
     }
 
@@ -977,47 +896,11 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @param dt time offset
      * @return shifted orbit
      */
-    private FieldEquinoctialOrbit<T> shiftWithKeplerianMotion(final TimeOffset dt) {
-        return new FieldEquinoctialOrbit<>(a, ex, ey, hx, hy,
-                                           getLM().add(getKeplerianMeanMotion().multiply(dt.toDouble())),
-                                           PositionAngleType.MEAN,
-                                           cachedPositionAngleType,
-                                           getFrame(),
-                                           getDate().shiftedBy(dt),
-                                           getMu());
+    private FieldEquinoctialOrbit<T> keplerianShiftedBy(final TimeOffset dt) {
+        final FieldEquinoctialParameters<T> shiftedParameters = new FieldEquinoctialParameters<>(a, ex, ey, hx, hy,
+                getLM().add(getKeplerianMeanMotion().multiply(dt.toDouble())), PositionAngleType.MEAN);
+        return new FieldEquinoctialOrbit<>(shiftedParameters, getFrame(), getDate().shiftedBy(dt), getMu());
 
-    }
-
-    /**
-     * Shifts the current orbit with consideration of non-Keplerian acceleration by including the quadratic effects of
-     * the acceleration into the position, velocity, and acceleration calculations.
-     *
-     * @param nonKeplerianAcceleration non-Keplerian acceleration vector to apply
-     * @param dt                       the time shift in seconds for which the orbit is to be shifted.
-     * @return a new {@link FieldEquinoctialOrbit} representing the shifted orbit, factoring in non-Keplerian
-     * acceleration effects.
-     */
-    private FieldEquinoctialOrbit<T> applyNonKeplerianAcceleration(final FieldVector3D<T> nonKeplerianAcceleration,
-                                                                   final T dt) {
-        // extract non-Keplerian acceleration from first time derivatives
-
-        // add quadratic effect of non-Keplerian acceleration to Keplerian-only shift
-        this.computePVWithoutA();
-        final FieldVector3D<T> fixedP = new FieldVector3D<>(getOne(), this.partialPV.getPosition(),
-                                                            dt.square().multiply(0.5), nonKeplerianAcceleration);
-        final T fixedR2 = fixedP.getNormSq();
-        final T fixedR  = fixedR2.sqrt();
-        final FieldVector3D<T> fixedV = new FieldVector3D<>(getOne(), this.partialPV.getVelocity(),
-                                                            dt, nonKeplerianAcceleration);
-        final FieldVector3D<T> fixedA =
-                new FieldVector3D<>(fixedR2.multiply(fixedR).reciprocal().multiply(getMu().negate()),
-                                    this.partialPV.getPosition(),
-                                    getOne(), nonKeplerianAcceleration);
-
-        // build a new orbit, taking non-Keplerian acceleration into account
-        return new FieldEquinoctialOrbit<>(new TimeStampedFieldPVCoordinates<>(this.getDate(),
-                                                                               fixedP, fixedV, fixedA),
-                                           this.getFrame(), this.getMu());
     }
 
     /** {@inheritDoc} */
@@ -1030,7 +913,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         computePVWithoutA();
         final FieldVector3D<T> position = partialPV.getPosition();
         final FieldVector3D<T> velocity = partialPV.getVelocity();
-        final T r2         = position.getNormSq();
+        final T r2         = position.getNorm2Sq();
         final T r          = r2.sqrt();
         final T r3         = r.multiply(r2);
 
@@ -1079,7 +962,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
 
         // dEx
         final T d1 = a.negate().multiply(ratio).divide(r3);
-        final T d2 = (hy.multiply(xDot).subtract(hx.multiply(yDot))).divide(sqrtMuA.multiply(epsilon));
+        final T d2 = hy.multiply(xDot).subtract(hx.multiply(yDot)).divide(sqrtMuA.multiply(epsilon));
         final T d3 = hx.multiply(y).subtract(hy.multiply(x)).divide(sqrtMuA);
         final FieldVector3D<T> vectorExRDot =
             new FieldVector3D<>(x.multiply(2).multiply(yDot).subtract(xDot.multiply(y)).divide(mu), g, y.negate().multiply(yDot).divide(mu), f, ey.negate().multiply(d3).divide(epsilon), w);
@@ -1093,7 +976,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         fillHalfRow(getOne(), vectorEyRDot, jacobian[2], 3);
 
         // dHx
-        final T h = (hx2.add(1).add(hy2)).divide(sqrtMuA.multiply(2).multiply(epsilon));
+        final T h = hx2.add(1).add(hy2).divide(sqrtMuA.multiply(2).multiply(epsilon));
         fillHalfRow( h.negate().multiply(xDot), w, jacobian[3], 0);
         fillHalfRow( h.multiply(x),    w, jacobian[3], 3);
 
@@ -1216,7 +1099,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
         final T ksi;
         if (type == PositionAngleType.ECCENTRIC) {
             sc = FastMath.sinCos(FieldEquinoctialLongitudeArgumentUtility.convertL(cachedType, l, ex, ey, type));
-            ksi = ((ex.multiply(sc.cos())).add(ey.multiply(sc.sin()))).negate().add(1).reciprocal();
+            ksi = ex.multiply(sc.cos()).add(ey.multiply(sc.sin())).negate().add(1).reciprocal();
             return n.multiply(ksi);
         } else {
             sc = FastMath.sinCos(FieldEquinoctialLongitudeArgumentUtility.convertL(cachedType, l, ex, ey, type));
@@ -1230,12 +1113,12 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
      * @return a string representation of this object
      */
     public String toString() {
-        return new StringBuilder().append("equinoctial parameters: ").append('{').
-                                  append("a: ").append(a.getReal()).
-                                  append("; ex: ").append(ex.getReal()).append("; ey: ").append(ey.getReal()).
-                                  append("; hx: ").append(hx.getReal()).append("; hy: ").append(hy.getReal()).
-                                  append("; lv: ").append(FastMath.toDegrees(getLv().getReal())).
-                                  append(";}").toString();
+        return "equinoctial parameters: " + '{' +
+                "a: " + a.getReal() +
+                "; ex: " + ex.getReal() + "; ey: " + ey.getReal() +
+                "; hx: " + hx.getReal() + "; hy: " + hy.getReal() +
+                "; lv: " + FastMath.toDegrees(getLv().getReal()) +
+                ";}";
     }
 
     /** {@inheritDoc} */
@@ -1253,8 +1136,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
     /** {@inheritDoc} */
     @Override
     public FieldEquinoctialOrbit<T> withKeplerianRates() {
-        return new FieldEquinoctialOrbit<>(getA(), getEquinoctialEx(), getEquinoctialEy(), getHx(), getHy(),
-                cachedL, cachedPositionAngleType, getFrame(), getDate(), getMu());
+        return new FieldEquinoctialOrbit<>(getEquinoctialParameters(), getFrame(), getDate(), getMu());
     }
 
     /** {@inheritDoc} */
@@ -1269,9 +1151,7 @@ public class FieldEquinoctialOrbit<T extends CalculusFieldElement<T>> extends Fi
                                         cachedPositionAngleType, getFrame(),
                                         getDate().toAbsoluteDate(), getMu().getReal());
         } else {
-            return new EquinoctialOrbit(a.getReal(), ex.getReal(), ey.getReal(),
-                                        hx.getReal(), hy.getReal(), cachedPositionAngle,
-                                        cachedPositionAngleType, getFrame(),
+            return new EquinoctialOrbit(getEquinoctialParameters().toEquinoctialElements(), getFrame(),
                                         getDate().toAbsoluteDate(), getMu().getReal());
         }
     }

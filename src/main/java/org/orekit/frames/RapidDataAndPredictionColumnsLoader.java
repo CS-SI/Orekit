@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -18,18 +18,15 @@ package org.orekit.frames;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.SortedSet;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.orekit.data.DataProvidersManager;
+import org.orekit.data.DataSource;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.time.AbsoluteDate;
@@ -70,7 +67,7 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
     private static final String  INTEGER2_FIELD               = "((?:\\p{Blank}|\\p{Digit})\\p{Digit})";
 
     /** Field for modified Julian day parsing. */
-    private static final String  MJD_FIELD                    = "\\p{Blank}+(\\p{Digit}+)(?:\\.00*)";
+    private static final String  MJD_FIELD                    = "\\p{Blank}+(\\p{Digit}+)\\.00*";
 
     /** Field for separator parsing. */
     private static final String  SEPARATOR                    = "\\p{Blank}*([IP])";
@@ -79,55 +76,55 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
     private static final String  REAL_FIELD                   = "\\p{Blank}*(-?\\p{Digit}*\\.\\p{Digit}*)";
 
     /** Start index of the date part of the line. */
-    private static int DATE_START = 0;
+    private static final int DATE_START = 0;
 
     /** end index of the date part of the line. */
-    private static int DATE_END   = 15;
+    private static final int DATE_END   = 15;
 
     /** Pattern to match the date part of the line (always present). */
     private static final Pattern DATE_PATTERN = Pattern.compile(INTEGER2_FIELD + INTEGER2_FIELD + INTEGER2_FIELD + MJD_FIELD);
 
     /** Start index of the pole part of the line (from bulletin A). */
-    private static int POLE_START_A = 16;
+    private static final int POLE_START_A = 16;
 
     /** end index of the pole part of the line (from bulletin A). */
-    private static int POLE_END_A   = 55;
+    private static final int POLE_END_A   = 55;
 
     /** Pattern to match the pole part of the line (from bulletin A). */
     private static final Pattern POLE_PATTERN_A = Pattern.compile(SEPARATOR + REAL_FIELD + REAL_FIELD + REAL_FIELD + REAL_FIELD);
 
     /** Start index of the pole part of the line (from bulletin B). */
-    private static int POLE_START_B = 134;
+    private static final int POLE_START_B = 134;
 
     /** end index of the pole part of the line (from bulletin B). */
-    private static int POLE_END_B   = 154;
+    private static final int POLE_END_B   = 154;
 
     /** Pattern to match the pole part of the line (from bulletin B). */
     private static final Pattern POLE_PATTERN_B = Pattern.compile(REAL_FIELD + REAL_FIELD);
 
     /** Start index of the UT1-UTC part of the line (from bulletin A). */
-    private static int UT1_UTC_START_A = 57;
+    private static final int UT1_UTC_START_A = 57;
 
     /** end index of the UT1-UTC part of the line (from bulletin A). */
-    private static int UT1_UTC_END_A   = 78;
+    private static final int UT1_UTC_END_A   = 78;
 
     /** Pattern to match the UT1-UTC part of the line (from bulletin A). */
     private static final Pattern UT1_UTC_PATTERN_A = Pattern.compile(SEPARATOR + REAL_FIELD + REAL_FIELD);
 
     /** Start index of the UT1-UTC part of the line (from bulletin B). */
-    private static int UT1_UTC_START_B = 154;
+    private static final int UT1_UTC_START_B = 154;
 
     /** end index of the UT1-UTC part of the line (from bulletin B). */
-    private static int UT1_UTC_END_B   = 165;
+    private static final int UT1_UTC_END_B   = 165;
 
     /** Pattern to match the UT1-UTC part of the line (from bulletin B). */
     private static final Pattern UT1_UTC_PATTERN_B = Pattern.compile(REAL_FIELD);
 
     /** Start index of the LOD part of the line (from bulletin A). */
-    private static int LOD_START_A = 79;
+    private static final int LOD_START_A = 79;
 
     /** end index of the LOD part of the line (from bulletin A). */
-    private static int LOD_END_A   = 93;
+    private static final int LOD_END_A   = 93;
 
     /** Pattern to match the LOD part of the line (from bulletin A). */
     private static final Pattern LOD_PATTERN_A = Pattern.compile(REAL_FIELD + REAL_FIELD);
@@ -135,19 +132,19 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
     // there are no LOD part from bulletin B
 
     /** Start index of the nutation part of the line (from bulletin A). */
-    private static int NUTATION_START_A = 95;
+    private static final int NUTATION_START_A = 95;
 
     /** end index of the nutation part of the line (from bulletin A). */
-    private static int NUTATION_END_A   = 134;
+    private static final int NUTATION_END_A   = 134;
 
     /** Pattern to match the nutation part of the line (from bulletin A). */
     private static final Pattern NUTATION_PATTERN_A = Pattern.compile(SEPARATOR + REAL_FIELD + REAL_FIELD + REAL_FIELD + REAL_FIELD);
 
     /** Start index of the nutation part of the line (from bulletin B). */
-    private static int NUTATION_START_B = 165;
+    private static final int NUTATION_START_B = 165;
 
     /** end index of the nutation part of the line (from bulletin B). */
-    private static int NUTATION_END_B   = 185;
+    private static final int NUTATION_END_B   = 185;
 
     /** Pattern to match the nutation part of the line (from bulletin B). */
     private static final Pattern NUTATION_PATTERN_B = Pattern.compile(REAL_FIELD + REAL_FIELD);
@@ -174,7 +171,7 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
 
     /** {@inheritDoc} */
     public void fillHistory(final IERSConventions.NutationCorrectionConverter converter,
-                            final SortedSet<EOPEntry> history) {
+                            final Collection<EOPEntry> history) {
         final ItrfVersionProvider itrfVersionProvider = new ITRFVersionLoader(
                 ITRFVersionLoader.SUPPORTED_NAMES,
                 getDataProvidersManager());
@@ -207,7 +204,7 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
 
         /** {@inheritDoc} */
         @Override
-        public Collection<EOPEntry> parse(final InputStream input, final String name)
+        public List<EOPEntry> parse(final DataSource source)
             throws IOException {
 
             final List<EOPEntry> history = new ArrayList<>();
@@ -217,7 +214,7 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
             int lineNumber = 0;
 
             // set up a reader for line-oriented bulletin B files
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            try (BufferedReader reader = new BufferedReader(source.getOpener().openReaderOnce())) {
 
                 for (String line = reader.readLine(); line != null; line = reader.readLine()) {
 
@@ -235,22 +232,22 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
 
                     // parse the date part
                     final Matcher dateMatcher = DATE_PATTERN.matcher(datePart);
-                    final int mjd;
+                    final DateComponents dc;
                     if (dateMatcher.matches()) {
                         final int yy = Integer.parseInt(dateMatcher.group(1).trim());
                         final int mm = Integer.parseInt(dateMatcher.group(2).trim());
                         final int dd = Integer.parseInt(dateMatcher.group(3).trim());
-                        mjd = Integer.parseInt(dateMatcher.group(4).trim());
-                        final DateComponents reconstructedDate = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, mjd);
-                        if ((reconstructedDate.getYear() % 100) != yy ||
-                             reconstructedDate.getMonth()       != mm ||
-                             reconstructedDate.getDay()         != dd) {
+                        dc = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH,
+                                                Integer.parseInt(dateMatcher.group(4).trim()));
+                        if ((dc.getYear() % 100) != yy ||
+                             dc.getMonth()       != mm ||
+                             dc.getDay()         != dd) {
                             throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                      lineNumber, name, line);
+                                                      lineNumber, source.getName(), line);
                         }
                     } else {
                         throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                  lineNumber, name, line);
+                                                  lineNumber, source.getName(), line);
                     }
 
                     // EOP data type is unknown until data is parsed
@@ -259,9 +256,9 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                     // parse the pole part
                     final double x;
                     final double y;
-                    if (polePartB.trim().length() == 0) {
+                    if (polePartB.trim().isEmpty()) {
                         // pole part from bulletin B is blank
-                        if (polePartA.trim().length() == 0) {
+                        if (polePartA.trim().isEmpty()) {
                             // pole part from bulletin A is blank
                             x = 0;
                             y = 0;
@@ -273,7 +270,7 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                                 eopDataType = getEopDataType(poleAMatcher);
                             } else {
                                 throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                          lineNumber, name, line);
+                                                          lineNumber, source.getName(), line);
                             }
                         }
                     } else {
@@ -284,15 +281,15 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                             eopDataType = EopDataType.FINAL;
                         } else {
                             throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                      lineNumber, name, line);
+                                                      lineNumber, source.getName(), line);
                         }
                     }
 
                     // parse the UT1-UTC part
                     final double dtu1;
-                    if (ut1utcPartB.trim().length() == 0) {
+                    if (ut1utcPartB.trim().isEmpty()) {
                         // UT1-UTC part from bulletin B is blank
-                        if (ut1utcPartA.trim().length() == 0) {
+                        if (ut1utcPartA.trim().isEmpty()) {
                             // UT1-UTC part from bulletin A is blank
                             dtu1 = 0;
                         } else {
@@ -302,7 +299,7 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                                 eopDataType = updateEopDataTypeIfUnknown(eopDataType, () -> getEopDataType(ut1utcAMatcher));
                             } else {
                                 throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                          lineNumber, name, line);
+                                                          lineNumber, source.getName(), line);
                             }
                         }
                     } else {
@@ -312,13 +309,13 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                             eopDataType = updateEopDataTypeIfUnknown(eopDataType, () -> EopDataType.FINAL);
                         } else {
                             throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                      lineNumber, name, line);
+                                                      lineNumber, source.getName(), line);
                         }
                     }
 
                     // parse the lod part
                     final double lod;
-                    if (lodPartA.trim().length() == 0) {
+                    if (lodPartA.trim().isEmpty()) {
                         // lod part from bulletin A is blank
                         lod = Double.NaN;
                     } else {
@@ -327,19 +324,17 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                             lod = UnitsConverter.MILLI_SECONDS_TO_SECONDS.convert(Double.parseDouble(lodAMatcher.group(1)));
                         } else {
                             throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                      lineNumber, name, line);
+                                                      lineNumber, source.getName(), line);
                         }
                     }
 
                     // parse the nutation part
                     final double[] nro;
                     final double[] equinox;
-                    final AbsoluteDate mjdDate =
-                            new AbsoluteDate(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, mjd),
-                                    getUtc());
-                    if (nutationPartB.trim().length() == 0) {
+                    final AbsoluteDate date = new AbsoluteDate(dc, getUtc());
+                    if (nutationPartB.trim().isEmpty()) {
                         // nutation part from bulletin B is blank
-                        if (nutationPartA.trim().length() == 0) {
+                        if (nutationPartA.trim().isEmpty()) {
                             // nutation part from bulletin A is blank
                             nro     = new double[2];
                             equinox = new double[2];
@@ -351,18 +346,18 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                                         UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationAMatcher.group(2))),
                                         UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationAMatcher.group(4)))
                                     };
-                                    equinox = getConverter().toEquinox(mjdDate, nro[0], nro[1]);
+                                    equinox = getConverter().toEquinox(date, nro[0], nro[1]);
                                 } else {
                                     equinox = new double[] {
                                         UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationAMatcher.group(2))),
                                         UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationAMatcher.group(4)))
                                     };
-                                    nro = getConverter().toNonRotating(mjdDate, equinox[0], equinox[1]);
+                                    nro = getConverter().toNonRotating(date, equinox[0], equinox[1]);
                                 }
                                 eopDataType = updateEopDataTypeIfUnknown(eopDataType, () -> getEopDataType(nutationAMatcher));
                             } else {
                                 throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                          lineNumber, name, line);
+                                                          lineNumber, source.getName(), line);
                             }
                         }
                     } else {
@@ -373,28 +368,29 @@ class RapidDataAndPredictionColumnsLoader extends AbstractEopLoader
                                     UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationBMatcher.group(1))),
                                     UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationBMatcher.group(2)))
                                 };
-                                equinox = getConverter().toEquinox(mjdDate, nro[0], nro[1]);
+                                equinox = getConverter().toEquinox(date, nro[0], nro[1]);
                             } else {
                                 equinox = new double[] {
                                     UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationBMatcher.group(1))),
                                     UnitsConverter.MILLI_ARC_SECONDS_TO_RADIANS.convert(Double.parseDouble(nutationBMatcher.group(2)))
                                 };
-                                nro = getConverter().toNonRotating(mjdDate, equinox[0], equinox[1]);
+                                nro = getConverter().toNonRotating(date, equinox[0], equinox[1]);
                             }
                             eopDataType = updateEopDataTypeIfUnknown(eopDataType, () -> EopDataType.FINAL);
                         } else {
                             throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                                      lineNumber, name, line);
+                                                      lineNumber, source.getName(), line);
                         }
                     }
 
-                    if (configuration == null || !configuration.isValid(mjd)) {
+                    if (configuration == null || !configuration.isValid(dc.getMJD())) {
                         // get a configuration for current name and date range
-                        configuration = getItrfVersionProvider().getConfiguration(name, mjd);
+                        configuration = getItrfVersionProvider().getConfiguration(source.getName(), dc.getMJD());
                     }
-                    history.add(new EOPEntry(mjd, dtu1, lod, x, y, Double.NaN, Double.NaN,
+                    history.add(new EOPEntry(dc.getMJD(), dtu1, lod, x, y, Double.NaN, Double.NaN,
                                              equinox[0], equinox[1], nro[0], nro[1],
-                                             configuration.getVersion(), mjdDate, eopDataType));
+                                             configuration.getVersion(), date, eopDataType,
+                                             new EOPOrigin(dc, source.getName()), null, null));
 
                 }
 

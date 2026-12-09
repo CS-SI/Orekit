@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -31,6 +31,7 @@ import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.models.earth.atmosphere.Atmosphere;
@@ -38,7 +39,7 @@ import org.orekit.models.earth.atmosphere.JB2008;
 import org.orekit.models.earth.atmosphere.JB2008InputParameters;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.numerical.NumericalPropagator;
@@ -227,11 +228,11 @@ public class DtcDataLoaderTest {
         NumericalPropagator propagator = new NumericalPropagator(integrator);
         JB2008InputParameters JBData = loadJB();
         final Atmosphere atmosphere = new JB2008(JBData, sun, earth);
-        final IsotropicDrag satellite = new IsotropicDrag(1, 3.2);
+        final IsotropicDrag satellite = new IsotropicDragBuilder(1).addDragCoeff(3.2).build();
         propagator.addForceModel(new DragForce(atmosphere, satellite));
 
         propagator.setInitialState(ic);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
         return propagator;
     }

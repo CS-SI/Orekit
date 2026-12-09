@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,10 @@
  * limitations under the License.
  */
 package org.orekit.forces.empirical;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
@@ -42,14 +46,24 @@ import org.orekit.errors.OrekitException;
 import org.orekit.estimation.leastsquares.BatchLSEstimator;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.PV;
+import org.orekit.estimation.measurements.PVMeasurement;
 import org.orekit.forces.AbstractForceModelTest;
 import org.orekit.forces.maneuvers.ConstantThrustManeuver;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
-import org.orekit.orbits.*;
-import org.orekit.propagation.*;
+import org.orekit.orbits.CartesianOrbit;
+import org.orekit.orbits.CircularOrbit;
+import org.orekit.orbits.KeplerianOrbit;
+import org.orekit.orbits.Orbit;
+import org.orekit.orbits.OrbitParamsType;
+import org.orekit.orbits.PositionAngleType;
+import org.orekit.propagation.FieldBoundedPropagator;
+import org.orekit.propagation.FieldEphemerisGenerator;
+import org.orekit.propagation.FieldSpacecraftState;
+import org.orekit.propagation.PropagatorsParallelizer;
+import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.ToleranceProvider;
 import org.orekit.propagation.conversion.DormandPrince853IntegratorBuilder;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.propagation.numerical.FieldNumericalPropagator;
@@ -62,11 +76,7 @@ import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
 
@@ -90,7 +100,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                                                                                           Double.POSITIVE_INFINITY, 1);
         final ParametricAcceleration inertialAcceleration = new ParametricAcceleration(direction, true, accelerationModel);
         Assertions.assertTrue(inertialAcceleration.dependsOnPositionOnly());
-        inertialAcceleration.getParametersDrivers().get(0).setValue(f / mass);
+        inertialAcceleration.getParametersDrivers().getFirst().setValue(f / mass);
         inertialAcceleration.getParametersDrivers().get(1).setValue(0.5 * FastMath.PI);
         doTestEquivalentManeuver(mass, maneuverLaw, maneuver, accelerationLaw, inertialAcceleration, 1.0e-15);
     }
@@ -109,7 +119,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                                                                                           Double.POSITIVE_INFINITY, 1);
         final ParametricAcceleration lofAcceleration = new ParametricAcceleration(Vector3D.PLUS_I, false, accelerationModel);
         Assertions.assertFalse(lofAcceleration.dependsOnPositionOnly());
-        lofAcceleration.getParametersDrivers().get(0).setValue(f / mass);
+        lofAcceleration.getParametersDrivers().getFirst().setValue(f / mass);
         lofAcceleration.getParametersDrivers().get(1).setValue(0.5 * FastMath.PI);
         doTestEquivalentManeuver(mass, commonLaw, maneuver, commonLaw, lofAcceleration, 1.0e-15);
     }
@@ -130,7 +140,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         final AccelerationModel accelerationModel = new HarmonicAccelerationModel("prefix", null,
                                                                                           Double.POSITIVE_INFINITY, 1);
         final ParametricAcceleration lofAcceleration = new ParametricAcceleration(Vector3D.PLUS_I, maneuverLaw, accelerationModel);
-        lofAcceleration.getParametersDrivers().get(0).setValue(f / mass);
+        lofAcceleration.getParametersDrivers().getFirst().setValue(f / mass);
         lofAcceleration.getParametersDrivers().get(1).setValue(0.5 * FastMath.PI);
         doTestEquivalentManeuver(mass, maneuverLaw, maneuver, accelerationLaw, lofAcceleration, 1.0e-15);
     }
@@ -155,7 +165,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
             new DormandPrince853Integrator(0.001, 100, tolerance[0], tolerance[1]);
         integrator0.setInitialStepSize(60);
         final NumericalPropagator propagator0 = new NumericalPropagator(integrator0);
-        propagator0.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator0.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator0.setPositionAngleType(PositionAngleType.TRUE);
         propagator0.setInitialState(initialState);
         propagator0.setAttitudeProvider(maneuverLaw);
@@ -166,14 +176,14 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                         new DormandPrince853Integrator(0.001, 100, tolerance[0], tolerance[1]);
         integrator1.setInitialStepSize(60);
         final NumericalPropagator propagator1 = new NumericalPropagator(integrator1);
-        propagator1.setOrbitType(propagator0.getOrbitType());
+        propagator1.setOrbitParamsType(propagator0.getOrbitParamsType());
         propagator1.setPositionAngleType(propagator0.getPositionAngleType());
         propagator1.setInitialState(initialState);
         propagator1.setAttitudeProvider(accelerationLaw);
         propagator1.addForceModel(parametricAcceleration);
 
         MultiSatStepHandler handler = interpolators -> {
-            Vector3D p0 = interpolators.get(0).getCurrentState().getPosition();
+            Vector3D p0 = interpolators.getFirst().getCurrentState().getPosition();
             Vector3D p1 = interpolators.get(1).getCurrentState().getPosition();
             Assertions.assertEquals(0.0, Vector3D.distance(p0, p1), positionTolerance);
         };
@@ -201,7 +211,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         final AccelerationModel accelerationModel = new HarmonicAccelerationModel("", AbsoluteDate.J2000_EPOCH,
                                                                                           Double.POSITIVE_INFINITY, 1);
         final ParametricAcceleration inertialAcceleration = new ParametricAcceleration(direction, true, accelerationModel);
-        inertialAcceleration.getParametersDrivers().get(0).setValue(f / mass);
+        inertialAcceleration.getParametersDrivers().getFirst().setValue(f / mass);
         inertialAcceleration.getParametersDrivers().get(1).setValue(0.5 * FastMath.PI);
         doTestEquivalentManeuver(Binary64Field.getInstance(),
                                  mass, maneuverLaw, maneuver, accelerationLaw, inertialAcceleration, 3.0e-9);
@@ -220,7 +230,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         final HarmonicAccelerationModel accelerationModel = new HarmonicAccelerationModel("", null,
                                                                                           Double.POSITIVE_INFINITY, 1);
         final ParametricAcceleration lofAcceleration = new ParametricAcceleration(Vector3D.PLUS_I, false, accelerationModel);
-        lofAcceleration.getParametersDrivers().get(0).setValue(f / mass);
+        lofAcceleration.getParametersDrivers().getFirst().setValue(f / mass);
         lofAcceleration.getParametersDrivers().get(1).setValue(0.5 * FastMath.PI);
         doTestEquivalentManeuver(Binary64Field.getInstance(),
                                  mass, commonLaw, maneuver, commonLaw, lofAcceleration, 1.0e-15);
@@ -242,7 +252,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         final HarmonicAccelerationModel accelerationModel = new HarmonicAccelerationModel( "prefix", null,
                                                                                            Double.POSITIVE_INFINITY, 1);
         final ParametricAcceleration lofAcceleration = new ParametricAcceleration(Vector3D.PLUS_I, maneuverLaw, accelerationModel);
-        lofAcceleration.getParametersDrivers().get(0).setValue(f / mass);
+        lofAcceleration.getParametersDrivers().getFirst().setValue(f / mass);
         lofAcceleration.getParametersDrivers().get(1).setValue(0.5 * FastMath.PI);
         doTestEquivalentManeuver(Binary64Field.getInstance(),
                                  mass, maneuverLaw, maneuver, accelerationLaw, lofAcceleration, 1.0e-15);
@@ -272,8 +282,8 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         AdaptiveStepsizeFieldIntegrator<T> integrator0 =
             new DormandPrince853FieldIntegrator<>(field, 0.001, 100, tolerance[0], tolerance[1]);
         integrator0.setInitialStepSize(60);
-        final FieldNumericalPropagator<T> propagator0 = new FieldNumericalPropagator<>(field, integrator0);
-        propagator0.setOrbitType(OrbitType.EQUINOCTIAL);
+        final FieldNumericalPropagator<T> propagator0 = new FieldNumericalPropagator<>(integrator0);
+        propagator0.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator0.setPositionAngleType(PositionAngleType.TRUE);
         propagator0.setInitialState(initialState);
         propagator0.setAttitudeProvider(maneuverLaw);
@@ -286,8 +296,8 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         AdaptiveStepsizeFieldIntegrator<T> integrator1 =
                         new DormandPrince853FieldIntegrator<>(field, 0.001, 100, tolerance[0], tolerance[1]);
         integrator1.setInitialStepSize(60);
-        final FieldNumericalPropagator<T> propagator1 = new FieldNumericalPropagator<>(field, integrator1);
-        propagator1.setOrbitType(propagator0.getOrbitType());
+        final FieldNumericalPropagator<T> propagator1 = new FieldNumericalPropagator<>(integrator1);
+        propagator1.setOrbitParamsType(propagator0.getOrbitParamsType());
         propagator1.setPositionAngleType(propagator0.getPositionAngleType());
         propagator1.setInitialState(initialState);
         propagator1.setAttitudeProvider(accelerationLaw);
@@ -341,7 +351,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                                                                                           state.getOrbit().getKeplerianPeriod(), harmonicMultiplier);
         final ParametricAcceleration hpa = new ParametricAcceleration(Vector3D.PLUS_K, false, accelerationModel);
         hpa.init(state, state.getDate().shiftedBy(3600.0));
-        hpa.getParametersDrivers().get(0).setValue(0.00001);
+        hpa.getParametersDrivers().getFirst().setValue(0.00001);
         hpa.getParametersDrivers().get(1).setValue(0.00002);
         checkParameterDerivative(state, hpa, "kT γ", 1.0e-3, amplitudeDerivativeTolerance);
         checkParameterDerivative(state, hpa, "kT φ",     1.0e-3, phaseDerivativeTolerance);
@@ -374,7 +384,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
             new DormandPrince853Integrator(minStep, maxStep, tolerance[0], tolerance[1]);
         integrator0.setInitialStepSize(60);
         final NumericalPropagator propagator0 = new NumericalPropagator(integrator0);
-        propagator0.setOrbitType(OrbitType.EQUINOCTIAL);
+        propagator0.setOrbitParamsType(OrbitParamsType.EQUINOCTIAL);
         propagator0.setPositionAngleType(PositionAngleType.TRUE);
         propagator0.setInitialState(initialState);
         propagator0.setAttitudeProvider(maneuverLaw);
@@ -384,11 +394,11 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
                                                                            new HarmonicAccelerationModel("refY1", null, period, 1));
         final ParametricAcceleration hpaRefZ2 = new ParametricAcceleration(Vector3D.PLUS_K, true,
                                                                            new HarmonicAccelerationModel("refZ2", null, period, 2));
-        hpaRefX1.getParametersDrivers().get(0).setValue(2.4e-2);
+        hpaRefX1.getParametersDrivers().getFirst().setValue(2.4e-2);
         hpaRefX1.getParametersDrivers().get(1).setValue(3.1);
-        hpaRefY1.getParametersDrivers().get(0).setValue(4.0e-2);
+        hpaRefY1.getParametersDrivers().getFirst().setValue(4.0e-2);
         hpaRefY1.getParametersDrivers().get(1).setValue(0.3);
-        hpaRefZ2.getParametersDrivers().get(0).setValue(1.0e-2);
+        hpaRefZ2.getParametersDrivers().getFirst().setValue(1.0e-2);
         hpaRefZ2.getParametersDrivers().get(1).setValue(1.8);
         propagator0.addForceModel(hpaRefX1);
         propagator0.addForceModel(hpaRefY1);
@@ -397,16 +407,15 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         final List<ObservedMeasurement<?>> measurements = new ArrayList<>();
         propagator0.setStepHandler(10.0,
                                    state ->
-                                   measurements.add(new PV(state.getDate(),
+                                   measurements.add(new PVMeasurement(state.getDate(),
                                                            state.getPosition(), state.getVelocity(),
                                                            1.0e-3, 1.0e-6, 1.0, sat0)));
         propagator0.propagate(orbit.getDate().shiftedBy(900));
 
         // set up an estimator to retrieve the maneuver as several harmonic accelerations in inertial frame
         final NumericalPropagatorBuilder propagatorBuilder =
-                        new NumericalPropagatorBuilder(orbit,
-                                                       new DormandPrince853IntegratorBuilder(minStep, maxStep, dP),
-                                                       PositionAngleType.TRUE, dP);
+                        new NumericalPropagatorBuilder(orbit.factory(PositionAngleType.TRUE, dP),
+                                                       new DormandPrince853IntegratorBuilder(minStep, maxStep, dP));
         propagatorBuilder.addForceModel(new ParametricAcceleration(Vector3D.PLUS_I, true,
                                                                    new HarmonicAccelerationModel("X1", null, period, 1)));
         propagatorBuilder.addForceModel(new ParametricAcceleration(Vector3D.PLUS_J, true,
@@ -437,18 +446,18 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
         Assertions.assertTrue(estimator.getEvaluationsCount() < 15);
         Assertions.assertEquals(0.0, estimator.getOptimum().getRMS(), 1.6e-5);
 
-        Assertions.assertEquals(hpaRefX1.getParametersDrivers().get(0).getValue(), getParameter(estimator, "X1 γ"), 1.e-12);
+        Assertions.assertEquals(hpaRefX1.getParametersDrivers().getFirst().getValue(), getParameter(estimator, "X1 γ"), 1.e-12);
         Assertions.assertEquals(hpaRefX1.getParametersDrivers().get(1).getValue(), getParameter(estimator, "X1 φ"), 1.e-12);
-        Assertions.assertEquals(hpaRefY1.getParametersDrivers().get(0).getValue(), getParameter(estimator, "Y1 γ"), 1.e-12);
+        Assertions.assertEquals(hpaRefY1.getParametersDrivers().getFirst().getValue(), getParameter(estimator, "Y1 γ"), 1.e-12);
         Assertions.assertEquals(hpaRefY1.getParametersDrivers().get(1).getValue(), getParameter(estimator, "Y1 φ"), 1.e-12);
-        Assertions.assertEquals(hpaRefZ2.getParametersDrivers().get(0).getValue(), getParameter(estimator, "Z2 γ"), 1.e-12);
+        Assertions.assertEquals(hpaRefZ2.getParametersDrivers().getFirst().getValue(), getParameter(estimator, "Z2 γ"), 1.e-12);
         Assertions.assertEquals(hpaRefZ2.getParametersDrivers().get(1).getValue(), getParameter(estimator, "Z2 φ"), 1.e-12);
 
     }
 
     private void setParameter(BatchLSEstimator estimator, String name, double value)
         {
-        for (final ParameterDriver driver : estimator.getPropagatorParametersDrivers(false).getDrivers()) {
+        for (final ParameterDriver driver : estimator.getPropagationParametersDrivers(false).getDrivers()) {
             if (driver.getName().equals(name)) {
                 driver.setSelected(true);
                 driver.setValue(value);
@@ -461,7 +470,7 @@ public class HarmonicAccelerationModelTest extends AbstractForceModelTest {
     // if Pdriver has only 1 value driven
     private double getParameter(BatchLSEstimator estimator, String name)
     {
-    for (final ParameterDriver driver : estimator.getPropagatorParametersDrivers(false).getDrivers()) {
+    for (final ParameterDriver driver : estimator.getPropagationParametersDrivers(false).getDrivers()) {
         if (driver.getName().equals(name)) {
             return driver.getValue();
         }

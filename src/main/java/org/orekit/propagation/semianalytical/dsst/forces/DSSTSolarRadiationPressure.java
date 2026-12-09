@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -35,7 +35,7 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.semianalytical.dsst.utilities.AuxiliaryElements;
 import org.orekit.propagation.semianalytical.dsst.utilities.FieldAuxiliaryElements;
 import org.orekit.utils.ExtendedPositionProvider;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Solar radiation pressure contribution to the
  *  {@link org.orekit.propagation.semianalytical.dsst.DSSTPropagator DSSTPropagator}.
@@ -194,11 +194,13 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
     }
 
     /** {@inheritDoc} */
+    @Override
     protected List<ParameterDriver> getParametersDriversWithoutMu() {
         return spacecraft.getRadiationParametersDrivers();
     }
 
     /** {@inheritDoc} */
+    @Override
     protected double[] getLLimits(final SpacecraftState state, final AuxiliaryElements auxiliaryElements) {
 
         // Default bounds without shadow [-PI, PI]
@@ -211,7 +213,7 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
         final double beta  = sunDir.dotProduct(auxiliaryElements.getVectorG());
         final double gamma = sunDir.dotProduct(auxiliaryElements.getVectorW());
 
-        // Compute limits only if the perigee is close enough from the central body to be in the shadow
+        // Compute limits only if the periapsis is close enough from the central body to be in the shadow
         if (FastMath.abs(gamma * auxiliaryElements.getSma() * (1. - auxiliaryElements.getEcc())) < ae) {
 
             // Compute the coefficients of the quartic equation in cos(L) 3.5-(2)
@@ -288,8 +290,9 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
     }
 
     /** {@inheritDoc} */
+    @Override
     protected <T extends CalculusFieldElement<T>> T[] getLLimits(final FieldSpacecraftState<T> state,
-                                                             final FieldAuxiliaryElements<T> auxiliaryElements) {
+                                                                 final FieldAuxiliaryElements<T> auxiliaryElements) {
 
         final Field<T> field = state.getDate().getField();
         final T zero = field.getZero();
@@ -307,14 +310,14 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
         final T beta  = sunDir.dotProduct(auxiliaryElements.getVectorG());
         final T gamma = sunDir.dotProduct(auxiliaryElements.getVectorW());
 
-        // Compute limits only if the perigee is close enough from the central body to be in the shadow
+        // Compute limits only if the periapsis is close enough from the central body to be in the shadow
         if (FastMath.abs(gamma.multiply(auxiliaryElements.getSma()).multiply(auxiliaryElements.getEcc().negate().add(one))).getReal() < ae) {
 
             // Compute the coefficients of the quartic equation in cos(L) 3.5-(2)
             final T bet2 = beta.multiply(beta);
             final T h2 = auxiliaryElements.getH().multiply(auxiliaryElements.getH());
             final T k2 = auxiliaryElements.getK().multiply(auxiliaryElements.getK());
-            final T m  = (auxiliaryElements.getSma().multiply(auxiliaryElements.getB())).divide(ae).reciprocal();
+            final T m  = auxiliaryElements.getSma().multiply(auxiliaryElements.getB()).divide(ae).reciprocal();
             final T m2 = m.square();
             final T m4 = m2.square();
             final T bb = alpha.multiply(beta).add(m2.multiply(auxiliaryElements.getH()).multiply(auxiliaryElements.getK()));
@@ -337,7 +340,7 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
                 // Eliminate spurious roots
                 for (int i = 0; i < nbRoots; i++) {
                     final T cosL = roots[i];
-                    final T sL = FastMath.sqrt((cosL.negate().add(one)).multiply(cosL.add(one)));
+                    final T sL = FastMath.sqrt(cosL.negate().add(one).multiply(cosL.add(one)));
                     // Check both angles: L and -L
                     for (int j = -1; j <= 1; j += 2) {
                         final T sinL = sL.multiply(j);
@@ -345,7 +348,7 @@ public class DSSTSolarRadiationPressure extends AbstractGaussianContribution {
                         // Is the angle on the shadow side of the central body (eq. 3.5-3) ?
                         if (cPhi.getReal() < 0.) {
                             final T range = cosL.multiply(auxiliaryElements.getK()).add(sinL.multiply(auxiliaryElements.getH())).add(one);
-                            final T S  = (range.multiply(range).multiply(m2).add(cPhi.multiply(cPhi))).negate().add(1.);
+                            final T S  = range.multiply(range).multiply(m2).add(cPhi.multiply(cPhi)).negate().add(1.);
                             // Is the shadow equation 3.5-1 satisfied ?
                             if (FastMath.abs(S).getReal() < S_ZERO) {
                                 // Is this the entry or exit angle ?

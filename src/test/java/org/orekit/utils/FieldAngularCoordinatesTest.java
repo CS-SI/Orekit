@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -162,7 +162,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures0() {
-        RandomGenerator random = new Well1024a(0x18a0a08fd63f047al);
+        RandomGenerator random = new Well1024a( 0x18a0a08fd63f047aL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -176,7 +176,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures1() {
-        RandomGenerator random = new Well1024a(0x8f8fc6d27bbdc46dl);
+        RandomGenerator random = new Well1024a( 0x8f8fc6d27bbdc46dL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -190,7 +190,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures2() {
-        RandomGenerator random = new Well1024a(0x1633878dddac047dl);
+        RandomGenerator random = new Well1024a( 0x1633878dddac047dL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -205,7 +205,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testUnivariateDerivative1() {
-        RandomGenerator random = new Well1024a(0x6de8cce747539904l);
+        RandomGenerator random = new Well1024a( 0x6de8cce747539904L);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -230,7 +230,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testUnivariateDerivative2() {
-        RandomGenerator random = new Well1024a(0x255710c8fa2247ecl);
+        RandomGenerator random = new Well1024a( 0x255710c8fa2247ecL);
 
         FieldRotation<Binary64> r    = randomRotation64(random);
         FieldVector3D<Binary64> o    = randomVector64(random, 1.0e-2);
@@ -297,7 +297,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testToAC() {
-        RandomGenerator random = new Well1024a(0xc9b4cf6c371108e0l);
+        RandomGenerator random = new Well1024a( 0xc9b4cf6c371108e0L);
         for (int i = 0; i < 100; ++i) {
             FieldRotation<DerivativeStructure> r = randomRotation(random);
             FieldVector3D<DerivativeStructure> o = randomVector(random, 1.0e-3);
@@ -348,7 +348,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testReverseOffset() {
-        RandomGenerator random = new Well1024a(0x4ecca9d57a8f1611l);
+        RandomGenerator random = new Well1024a( 0x4ecca9d57a8f1611L);
         for (int i = 0; i < 100; ++i) {
             FieldRotation<DerivativeStructure> r = randomRotation(random);
             FieldVector3D<DerivativeStructure> o = randomVector(random, 1.0e-3);
@@ -381,7 +381,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testRoundTripNoOp() {
-        RandomGenerator random = new Well1024a(0x1e610cfe89306669l);
+        RandomGenerator random = new Well1024a( 0x1e610cfe89306669L);
         for (int i = 0; i < 100; ++i) {
 
             FieldRotation<DerivativeStructure> r1 = randomRotation(random);
@@ -420,7 +420,7 @@ public class FieldAngularCoordinatesTest {
                                                              zero.add( -2.7451871050415643E-12),
                                                              zero.add( -2.781723303703499E-10 ));
 
-        FieldPVCoordinates<Binary64> B = new FieldPVCoordinates<Binary64>(pos_B, vel_B, acc_B);
+        FieldPVCoordinates<Binary64> B = new FieldPVCoordinates<>(pos_B, vel_B, acc_B);
 
 
         FieldVector3D<Binary64> pos_A = new FieldVector3D<>(zero.add(-0.44665912825286425 ),
@@ -486,7 +486,7 @@ public class FieldAngularCoordinatesTest {
     @Test
     public void testApplyTo() {
 
-        RandomGenerator random = new Well1024a(0xbad5894f4c475905l);
+        RandomGenerator random = new Well1024a( 0xbad5894f4c475905L);
         for (int i = 0; i < 1000; ++i) {
             FieldRotation<DerivativeStructure> rotation             = randomRotation(random);
             FieldVector3D<DerivativeStructure> rotationRate         = randomVector(random, 0.01);
@@ -534,7 +534,7 @@ public class FieldAngularCoordinatesTest {
     @Test
     public void testRodriguesVsDouble() {
 
-        RandomGenerator random = new Well1024a(0x4beeee3d8d2abacal);
+        RandomGenerator random = new Well1024a( 0x4beeee3d8d2abacaL);
         for (int i = 0; i < 1000; ++i) {
             FieldRotation<DerivativeStructure> rotation             = randomRotation(random);
             FieldVector3D<DerivativeStructure> rotationRate         = randomVector(random, 0.01);
@@ -565,7 +565,7 @@ public class FieldAngularCoordinatesTest {
     public void testRodriguesSymmetry() {
 
         // check the two-way conversion result in identity
-        RandomGenerator random = new Well1024a(0xb1e615aaa8236b52l);
+        RandomGenerator random = new Well1024a( 0xb1e615aaa8236b52L);
         for (int i = 0; i < 1000; ++i) {
             FieldRotation<DerivativeStructure> rotation             = randomRotation(random);
             FieldVector3D<DerivativeStructure> rotationRate         = randomVector(random, 0.01);
@@ -594,7 +594,7 @@ public class FieldAngularCoordinatesTest {
         Assertions.assertEquals(0.0, acId.getRotationRate().getNorm().getReal(), Precision.SAFE_MIN);
 
         // PI angle rotation (which is singular for non-modified Rodrigues vector)
-        RandomGenerator random = new Well1024a(0x4923ec495bca9fb4l);
+        RandomGenerator random = new Well1024a( 0x4923ec495bca9fb4L);
         for (int i = 0; i < 100; ++i) {
             FieldVector3D<DerivativeStructure> axis = randomVector(random, 1.0);
             final Field<DerivativeStructure> field = axis.getX().getField();
@@ -621,7 +621,7 @@ public class FieldAngularCoordinatesTest {
         checkInverse(FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
         checkInverse(FieldVector3D.getPlusK(field), FieldVector3D.getPlusI(field), FieldVector3D.getPlusK(field));
         checkInverse(FieldVector3D.getPlusK(field), FieldVector3D.getPlusI(field), FieldVector3D.getPlusI(field));
-        checkInverse(FieldVector3D.getPlusK(field), FieldVector3D.getPlusI(field), new FieldVector3D<Binary64>(field, new Vector3D(1, 0, -1)).normalize());
+        checkInverse(FieldVector3D.getPlusK(field), FieldVector3D.getPlusI(field), new FieldVector3D<>(field, new Vector3D(1, 0, -1)).normalize());
         checkInverse(FieldVector3D.getZero(field),  FieldVector3D.getPlusI(field), FieldVector3D.getZero(field), FieldVector3D.getPlusJ(field),  FieldVector3D.getZero(field));
     }
 
@@ -638,7 +638,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testRandomInverseCrossProducts() {
-        RandomGenerator generator = new Well1024a(0xda0ee5b245efd438l);
+        RandomGenerator generator = new Well1024a( 0xda0ee5b245efd438L);
         for (int i = 0; i < 10000; ++i) {
             FieldVector3D<DerivativeStructure> omega = randomVector(generator, 10 * generator.nextDouble() + 1.0);
             FieldVector3D<DerivativeStructure> v1    = randomVector(generator, 10 * generator.nextDouble() + 1.0);
@@ -649,7 +649,7 @@ public class FieldAngularCoordinatesTest {
 
     @Test
     public void testRandomPVCoordinates() {
-        RandomGenerator generator = new Well1024a(0xf978035a328a565bl);
+        RandomGenerator generator = new Well1024a( 0xf978035a328a565bL);
         for (int i = 0; i < 100; ++i) {
             FieldRotation<DerivativeStructure> r           = randomRotation(generator);
             FieldVector3D<DerivativeStructure> omega       = randomVector(generator, 10    * generator.nextDouble() + 1.0);
@@ -683,8 +683,8 @@ public class FieldAngularCoordinatesTest {
         PVCoordinates u2 = new PVCoordinates(new Vector3D( 0.23723907259910096,   0.9628700806685033,    -0.1288364474275361),
                                              new Vector3D(-7.98741002062555E-24,  2.4979687659429984E-24, 3.9607863426704016E-24),
                                              new Vector3D(-3.150541868418562E-23, 9.856329862034835E-24,  1.5648124883326986E-23));
-        PVCoordinates v1 = new PVCoordinates(Vector3D.PLUS_K, Vector3D.ZERO, Vector3D.ZERO);
-        PVCoordinates v2 = new PVCoordinates(Vector3D.MINUS_J, Vector3D.ZERO, Vector3D.ZERO);
+        PVCoordinates v1 = new PVCoordinates(Vector3D.PLUS_K, Vector3D.ZERO);
+        PVCoordinates v2 = new PVCoordinates(Vector3D.MINUS_J, Vector3D.ZERO);
         AngularCoordinates ac = new AngularCoordinates(u1, u2, v1, v2, 1.0e-9);
         PVCoordinates v1Computed = ac.applyTo(u1);
         PVCoordinates v2Computed = ac.applyTo(u2);

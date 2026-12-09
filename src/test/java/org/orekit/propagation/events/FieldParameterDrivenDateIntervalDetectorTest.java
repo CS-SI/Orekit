@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -25,10 +25,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.FieldCartesianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.propagation.analytical.FieldEcksteinHechlerPropagator;
+import org.orekit.propagation.events.handlers.ContinueOnEvent;
+import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.events.handlers.FieldContinueOnEvent;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
@@ -36,8 +40,75 @@ import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
 
 class FieldParameterDrivenDateIntervalDetectorTest {
+
+    @Test
+    void testToEventDetector() {
+        // GIVEN
+        final FieldAbsoluteDate<Binary64> fieldDate = FieldAbsoluteDate.getArbitraryEpoch(Binary64Field.getInstance());
+        final FieldParameterDrivenDateIntervalDetector<Binary64> fieldDetector = new FieldParameterDrivenDateIntervalDetector<>(fieldDate.getField(),
+                "e", fieldDate.toAbsoluteDate(), fieldDate.toAbsoluteDate());
+        final EventHandler handler = new ContinueOnEvent();
+        // WHEN
+        final ParameterDrivenDateIntervalDetector detector = fieldDetector.toEventDetector(handler);
+        // THEN
+        Assertions.assertEquals(handler, detector.getHandler());
+        Assertions.assertEquals(fieldDetector.getStartDriver(), detector.getStartDriver());
+        Assertions.assertEquals(fieldDetector.getStopDriver(), detector.getStopDriver());
+        Assertions.assertEquals(fieldDetector.getDurationDriver(), detector.getDurationDriver());
+        Assertions.assertEquals(fieldDetector.getMedianDriver(), detector.getMedianDriver());
+
+    }
+
+    @Test
+    void testBindingStartStop() {
+        final FieldAbsoluteDate<Binary64> fieldDate = FieldAbsoluteDate.getArbitraryEpoch(Binary64Field.getInstance());
+        final FieldParameterDrivenDateIntervalDetector<Binary64> fieldDetector =
+            new FieldParameterDrivenDateIntervalDetector<>(fieldDate.getField(),
+                "e", fieldDate.toAbsoluteDate(), fieldDate.toAbsoluteDate().shiftedBy(10.0));
+
+        ParameterDriver start = fieldDetector.getStartDriver();
+        ParameterDriver stop  = fieldDetector.getStopDriver();
+        start.setSelected(true);
+        stop.setSelected(true);
+        double initialDuration = fieldDetector.getDurationDriver().getValue();
+        start.setValue(-1.0);
+        stop.setValue(1.0);
+        Assertions.assertEquals(initialDuration + 2, fieldDetector.getDurationDriver().getValue(), 1.0e-10);
+     }
+
+    @Test
+    void testBindingMedianDuration() {
+        final FieldAbsoluteDate<Binary64> fieldDate = FieldAbsoluteDate.getArbitraryEpoch(Binary64Field.getInstance());
+        final FieldParameterDrivenDateIntervalDetector<Binary64> fieldDetector =
+            new FieldParameterDrivenDateIntervalDetector<>(fieldDate.getField(),
+                "e", fieldDate.toAbsoluteDate(), fieldDate.toAbsoluteDate().shiftedBy(10.0));
+
+        ParameterDriver median   = fieldDetector.getMedianDriver();
+        ParameterDriver duration = fieldDetector.getDurationDriver();
+        median.setSelected(true);
+        duration.setSelected(true);
+        double stop = fieldDetector.getStopDriver().getValue();
+        median.setValue(0.5);
+        duration.setValue(duration.getValue() + 2.0);
+        Assertions.assertEquals(stop + 1.5, fieldDetector.getStopDriver().getValue(), 1.0e-10);
+     }
+
+    @Test
+    void testInconsistentSelection() {
+        final FieldAbsoluteDate<Binary64> fieldDate = FieldAbsoluteDate.getArbitraryEpoch(Binary64Field.getInstance());
+        final FieldParameterDrivenDateIntervalDetector<Binary64> fieldDetector =
+            new FieldParameterDrivenDateIntervalDetector<>(fieldDate.getField(),
+                "e", fieldDate.toAbsoluteDate(), fieldDate.toAbsoluteDate().shiftedBy(10.0));
+        try {
+            fieldDetector.getStartDriver().setSelected(true);
+            fieldDetector.getDurationDriver().setSelected(true);
+        } catch (OrekitException oe) {
+            Assertions.assertEquals(OrekitMessages.INCONSISTENT_SELECTION, oe.getSpecifier());
+        }
+    }
 
     @Test
     void testDependsOnlyOnTime() {
@@ -46,7 +117,7 @@ class FieldParameterDrivenDateIntervalDetectorTest {
         final FieldParameterDrivenDateIntervalDetector<Binary64> detector = new FieldParameterDrivenDateIntervalDetector<>(fieldDate.getField(),
                 "e", fieldDate.toAbsoluteDate(), fieldDate.toAbsoluteDate());
         // WHEN
-        final boolean value = detector.dependsOnTimeOnly();
+        final boolean value = detector.getEventFunction().dependsOnTimeOnly();
         // THEN
         Assertions.assertTrue(value);
     }
@@ -107,7 +178,7 @@ class FieldParameterDrivenDateIntervalDetectorTest {
         propagator.propagate(propagator.getInitialState().getOrbit().getDate().shiftedBy(Constants.JULIAN_DAY));
 
         Assertions.assertEquals(2, logger.getLoggedEvents().size());
-        Assertions.assertEquals(0.0, logger.getLoggedEvents().get(0).getState().getDate().durationFrom(start).getReal(), 1.0e-10);
+        Assertions.assertEquals(0.0, logger.getLoggedEvents().getFirst().getState().getDate().durationFrom(start).getReal(), 1.0e-10);
         Assertions.assertEquals(0.0, logger.getLoggedEvents().get(1).getState().getDate().durationFrom(stop).getReal(), 1.0e-10);
 
     }
@@ -153,11 +224,11 @@ class FieldParameterDrivenDateIntervalDetectorTest {
         final double startShift = 5.5;
         detector.getStartDriver().setValue(startShift);
         final double stopShift  = -0.5;
-        detector.getStopDriver().setValue(stopShift, null);
+        detector.getStopDriver().setValue(stopShift);
         propagator.propagate(propagator.getInitialState().getOrbit().getDate().shiftedBy(Constants.JULIAN_DAY));
 
         Assertions.assertEquals(2, logger.getLoggedEvents().size());
-        Assertions.assertEquals(startShift, logger.getLoggedEvents().get(0).getState().getDate().durationFrom(start).getReal(), 1.0e-10);
+        Assertions.assertEquals(startShift, logger.getLoggedEvents().getFirst().getState().getDate().durationFrom(start).getReal(), 1.0e-10);
         Assertions.assertEquals(stopShift,  logger.getLoggedEvents().get(1).getState().getDate().durationFrom(stop).getReal(),  1.0e-10);
 
     }
@@ -211,7 +282,7 @@ class FieldParameterDrivenDateIntervalDetectorTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         Utils.setDataRoot("regular-data");
     }
 

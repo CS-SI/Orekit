@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.List;
 
 import org.hipparchus.CalculusFieldElement;
-import org.hipparchus.Field;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.ode.FieldODEIntegrator;
 import org.hipparchus.util.MathArrays;
@@ -32,28 +31,21 @@ import org.orekit.attitudes.FieldAttitude;
 import org.orekit.data.DataContext;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
-import org.orekit.errors.OrekitInternalError;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.gravity.NewtonianAttraction;
 import org.orekit.frames.Frame;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
-import org.orekit.propagation.CartesianToleranceProvider;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.Propagator;
-import org.orekit.propagation.ToleranceProvider;
 import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.integration.FieldAbstractIntegratedPropagator;
 import org.orekit.propagation.integration.FieldStateMapper;
-import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.FieldAbsolutePVCoordinates;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterObserver;
-import org.orekit.utils.TimeSpanMap;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
 /** This class propagates {@link org.orekit.orbits.FieldOrbit orbits} using
@@ -72,8 +64,8 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  *   <li>the central attraction coefficient ({@link #setMu(CalculusFieldElement)})</li>
  *   <li>the various force models ({@link #addForceModel(ForceModel)},
  *   {@link #removeForceModels()})</li>
- *   <li>the {@link OrbitType type} of orbital parameters to be used for propagation
- *   ({@link #setOrbitType(OrbitType)}),
+ *   <li>the {@link OrbitParamsType type} of orbital parameters to be used for propagation
+ *   ({@link #setOrbitParamsType(OrbitParamsType)}),
  *   <li>the {@link PositionAngleType type} of position angle to be used in orbital parameters
  *   to be used for propagation where it is relevant ({@link
  *   #setPositionAngleType(PositionAngleType)}),
@@ -86,7 +78,7 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  *   <li>the binding logic with the rest of the application ({@link #getMultiplexer()})</li>
  * </ul>
  * <p>From these configuration parameters, only the initial state is mandatory. The default
- * propagation settings are in {@link OrbitType#EQUINOCTIAL equinoctial} parameters with
+ * propagation settings are in {@link OrbitParamsType#EQUINOCTIAL equinoctial} parameters with
  * {@link PositionAngleType#ECCENTRIC} longitude argument. If the central attraction coefficient
  * is not explicitly specified, the one used to define the initial orbit will be used.
  * However, specifying only the initial state and perhaps the central attraction coefficient
@@ -148,11 +140,8 @@ import org.orekit.utils.TimeStampedFieldPVCoordinates;
  */
 public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends FieldAbstractIntegratedPropagator<T> {
 
-    /** Force models used during the extrapolation of the FieldOrbit<T>, without Jacobians. */
+    /** Force models used during the extrapolation of the orbit, without Jacobians. */
     private final List<ForceModel> forceModels;
-
-    /** Field used by this class.*/
-    private final Field<T> field;
 
     /** boolean to ignore or not the creation of a NewtonianAttraction. */
     private boolean ignoreCentralAttraction = false;
@@ -162,52 +151,51 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
      */
     private boolean needFullAttitudeForDerivatives = true;
 
-    /** Create a new instance of NumericalPropagator, based on orbit definition mu.
+    /**
+     * Create a new instance of NumericalPropagator, based on orbit definition mu.
      * After creation, the instance is empty, i.e. the attitude provider is set to an
      * unspecified default law and there are no perturbing forces at all.
      * This means that if {@link #addForceModel addForceModel} is not
      * called after creation, the integrated orbit will follow a Keplerian
-     * evolution only. The defaults are {@link OrbitType#EQUINOCTIAL}
-     * for {@link #setOrbitType(OrbitType) propagation
+     * evolution only. The defaults are {@link OrbitParamsType#EQUINOCTIAL}
+     * for {@link #setOrbitParamsType(OrbitParamsType) propagation
      * orbit type} and {@link PositionAngleType#ECCENTRIC} for {@link
      * #setPositionAngleType(PositionAngleType) position angle type}.
      *
      * <p>This constructor uses the {@link DataContext#getDefault() default data context}.
      *
      * @param integrator numerical integrator to use for propagation.
-     * @param field Field used by default
-     * @see #FieldNumericalPropagator(Field, FieldODEIntegrator, AttitudeProvider)
+     * @see #FieldNumericalPropagator(FieldODEIntegrator, AttitudeProvider)
      */
     @DefaultDataContext
-    public FieldNumericalPropagator(final Field<T> field, final FieldODEIntegrator<T> integrator) {
-        this(field, integrator, Propagator.getDefaultLaw(DataContext.getDefault().getFrames()));
+    public FieldNumericalPropagator(final FieldODEIntegrator<T> integrator) {
+        this(integrator, Propagator.getDefaultLaw(DataContext.getDefault().getFrames()));
     }
 
-    /** Create a new instance of NumericalPropagator, based on orbit definition mu.
+    /**
+     * Create a new instance of NumericalPropagator, based on orbit definition mu.
      * After creation, the instance is empty, i.e. the attitude provider is set to an
      * unspecified default law and there are no perturbing forces at all.
      * This means that if {@link #addForceModel addForceModel} is not
      * called after creation, the integrated orbit will follow a Keplerian
-     * evolution only. The defaults are {@link OrbitType#EQUINOCTIAL}
-     * for {@link #setOrbitType(OrbitType) propagation
+     * evolution only. The defaults are {@link OrbitParamsType#EQUINOCTIAL}
+     * for {@link #setOrbitParamsType(OrbitParamsType) propagation
      * orbit type} and {@link PositionAngleType#ECCENTRIC} for {@link
      * #setPositionAngleType(PositionAngleType) position angle type}.
-     * @param field Field used by default
-     * @param integrator numerical integrator to use for propagation.
+     *
+     * @param integrator       numerical integrator to use for propagation.
      * @param attitudeProvider attitude law to use.
      * @since 10.1
      */
-    public FieldNumericalPropagator(final Field<T> field,
-                                    final FieldODEIntegrator<T> integrator,
+    public FieldNumericalPropagator(final FieldODEIntegrator<T> integrator,
                                     final AttitudeProvider attitudeProvider) {
-        super(field, integrator, PropagationType.OSCULATING);
-        this.field = field;
+        super(integrator.getCurrentSignedStepsize().getField(), integrator, PropagationType.OSCULATING);
         forceModels = new ArrayList<>();
-        initMapper(field);
+        initMapper(getField());
         setAttitudeProvider(attitudeProvider);
-        setMu(field.getZero().add(Double.NaN));
+        setMu(getField().getZero().add(Double.NaN));
         clearStepHandlers();
-        setOrbitType(NumericalPropagator.DEFAULT_ORBIT_TYPE);
+        setOrbitParamsType(NumericalPropagator.DEFAULT_ORBIT_TYPE);
         setPositionAngleType(NumericalPropagator.DEFAULT_POSITION_ANGLE_TYPE);
     }
 
@@ -265,29 +253,18 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
      */
     public void addForceModel(final ForceModel model) {
 
-        if (model instanceof NewtonianAttraction) {
+        if (model instanceof final NewtonianAttraction na) {
             // we want to add the central attraction force model
 
-            try {
-                // ensure we are notified of any mu change
-                model.getParametersDrivers().get(0).addObserver(new ParameterObserver() {
-                    /** {@inheritDoc} */
-                    @Override
-                    public void valueChanged(final double previousValue, final ParameterDriver driver, final AbsoluteDate date) {
-                        // mu PDriver should have only 1 span
-                        superSetMu(field.getZero().newInstance(driver.getValue(date)));
-                    }
-                    /** {@inheritDoc} */
-                    @Override
-                    public void valueSpanMapChanged(final TimeSpanMap<Double> previousValue, final ParameterDriver driver) {
-                        // mu PDriver should have only 1 span
-                        superSetMu(field.getZero().newInstance(driver.getValue()));
-                    }
-                });
-            } catch (OrekitException oe) {
-                // this should never happen
-                throw new OrekitInternalError(oe);
-            }
+            // ensure the state mapper knows about the new mu
+            final T zero = getField().getZero();
+            superSetMu(zero.newInstance(na.getMu()));
+
+            // ensure we are notified of any mu change
+            model.
+                getParametersDrivers().
+                getFirst().
+                addObserver((previousValue, driver) -> superSetMu(zero.newInstance(driver.getValue())));
 
             if (hasNewtonianAttraction()) {
                 // there is already a central attraction model, replace it
@@ -332,34 +309,34 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
     }
 
     /** Set propagation orbit type.
-     * @param orbitType orbit type to use for propagation
+     * @param orbitParamsType orbit type to use for propagation
      */
     @Override
-    public void setOrbitType(final OrbitType orbitType) {
-        super.setOrbitType(orbitType);
+    public void setOrbitParamsType(final OrbitParamsType orbitParamsType) {
+        super.setOrbitParamsType(orbitParamsType);
     }
 
     /** Get propagation parameter type.
      * @return orbit type used for propagation
      */
     @Override
-    public OrbitType getOrbitType() {
+    public OrbitParamsType getOrbitParamsType() {
         return superGetOrbitType();
     }
 
     /** Get propagation parameter type.
      * @return orbit type used for propagation
      */
-    private OrbitType superGetOrbitType() {
-        return super.getOrbitType();
+    private OrbitParamsType superGetOrbitType() {
+        return super.getOrbitParamsType();
     }
 
     /** Set position angle type.
      * <p>
      * The position parameter type is meaningful only if {@link
-     * #getOrbitType() propagation orbit type}
+     * #getOrbitParamsType() propagation orbit type}
      * support it. As an example, it is not meaningful for propagation
-     * in {@link OrbitType#CARTESIAN Cartesian} parameters.
+     * in {@link OrbitParamsType#CARTESIAN Cartesian} parameters.
      * </p>
      * @param positionAngleType angle type to use for propagation
      */
@@ -400,10 +377,11 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
     }
 
     /** {@inheritDoc} */
+    @Override
     protected FieldStateMapper<T> createMapper(final FieldAbsoluteDate<T> referenceDate, final T mu,
-                                       final OrbitType orbitType, final PositionAngleType positionAngleType,
-                                       final AttitudeProvider attitudeProvider, final Frame frame) {
-        return new FieldOsculatingMapper(referenceDate, mu, orbitType, positionAngleType, attitudeProvider, frame);
+                                               final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
+                                               final AttitudeProvider attitudeProvider, final Frame frame) {
+        return new FieldOsculatingMapper(referenceDate, mu, orbitParamsType, positionAngleType, attitudeProvider, frame);
     }
 
     /** Internal mapper using directly osculating parameters. */
@@ -412,29 +390,31 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
         /** Simple constructor.
          * <p>
          * The position parameter type is meaningful only if {@link
-         * #getOrbitType() propagation orbit type}
+         * #getOrbitParamsType() propagation orbit type}
          * support it. As an example, it is not meaningful for propagation
-         * in {@link OrbitType#CARTESIAN Cartesian} parameters.
+         * in {@link OrbitParamsType#CARTESIAN Cartesian} parameters.
          * </p>
          * @param referenceDate reference date
          * @param mu central attraction coefficient (m³/s²)
-         * @param orbitType orbit type to use for mapping
+         * @param orbitParamsType orbit type to use for mapping
          * @param positionAngleType angle type to use for propagation
          * @param attitudeProvider attitude provider
          * @param frame inertial frame
          */
         FieldOsculatingMapper(final FieldAbsoluteDate<T> referenceDate, final T mu,
-                              final OrbitType orbitType, final PositionAngleType positionAngleType,
+                              final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
                               final AttitudeProvider attitudeProvider, final Frame frame) {
-            super(referenceDate, mu, orbitType, positionAngleType, attitudeProvider, frame);
+            super(referenceDate, mu, orbitParamsType, positionAngleType, attitudeProvider, frame);
         }
 
         /** {@inheritDoc} */
+        @Override
         public FieldSpacecraftState<T> mapArrayToState(final FieldAbsoluteDate<T> date, final T[] y, final T[] yDot,
                                                        final PropagationType type) {
             // the parameter type is ignored for the Numerical Propagator
 
             final T mass = y[6];
+            final T massRate = yDot == null ? mass.getField().getZero() : yDot[6];
             if (mass.getReal() <= 0.0) {
                 throw new OrekitException(OrekitMessages.NOT_POSITIVE_SPACECRAFT_MASS, mass.getReal());
             }
@@ -453,16 +433,17 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
                 }
 
                 final FieldAttitude<T> attitude = getAttitudeProvider().getAttitude(absPva, date, getFrame());
-                return new FieldSpacecraftState<>(absPva, attitude).withMass(mass);
+                return new FieldSpacecraftState<>(absPva, attitude).withMassRate(massRate).withMass(mass);
             } else {
                 // propagation uses regular orbits
                 final FieldOrbit<T> orbit       = superGetOrbitType().mapArrayToOrbit(y, yDot, super.getPositionAngleType(), date, getMu(), getFrame());
                 final FieldAttitude<T> attitude = getAttitudeProvider().getAttitude(orbit, date, getFrame());
-                return new FieldSpacecraftState<>(orbit, attitude).withMass(mass);
+                return new FieldSpacecraftState<>(orbit, attitude).withMassRate(massRate).withMass(mass);
             }
         }
 
         /** {@inheritDoc} */
+        @Override
         public void mapStateToArray(final FieldSpacecraftState<T> state, final T[] y, final T[] yDot) {
             if (superGetOrbitType() == null) {
                 // propagation uses absolute position-velocity-acceleration
@@ -474,17 +455,17 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
                 y[3] = v.getX();
                 y[4] = v.getY();
                 y[5] = v.getZ();
-                y[6] = state.getMass();
             }
             else {
                 superGetOrbitType().mapOrbitToArray(state.getOrbit(), super.getPositionAngleType(), y, yDot);
-                y[6] = state.getMass();
             }
+            y[6] = state.getMass();
         }
 
     }
 
     /** {@inheritDoc} */
+    @Override
     protected MainStateEquations<T> getMainStateEquations(final FieldODEIntegrator<T> integrator) {
         return new Main(integrator);
     }
@@ -535,12 +516,12 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
             forceModels.forEach(fm -> fm.init(initialState, target));
 
             final int numberOfForces = forceModels.size();
-            final OrbitType orbitType = superGetOrbitType();
-            if (orbitType != null && orbitType != OrbitType.CARTESIAN && numberOfForces > 0) {
+            final OrbitParamsType orbitParamsType = superGetOrbitType();
+            if (orbitParamsType != null && orbitParamsType != OrbitParamsType.CARTESIAN && numberOfForces > 0) {
                 if (numberOfForces > 1) {
                     recomputingJacobian = true;
                 } else {
-                    recomputingJacobian = !(forceModels.get(0) instanceof NewtonianAttraction);
+                    recomputingJacobian = !(forceModels.getFirst() instanceof NewtonianAttraction);
                 }
             } else {
                 recomputingJacobian = false;
@@ -587,7 +568,7 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
                 if (mu.getReal() > 0) {
                     // velocity derivative is Newtonian acceleration
                     final FieldVector3D<T> position = currentState.getPosition();
-                    final T r2         = position.getNormSq();
+                    final T r2         = position.getNorm2Sq();
                     final T coeff      = r2.multiply(r2.sqrt()).reciprocal().negate().multiply(mu);
                     yDot[3] = yDot[3].add(coeff.multiply(position.getX()));
                     yDot[4] = yDot[4].add(coeff.multiply(position.getY()));
@@ -620,70 +601,6 @@ public class FieldNumericalPropagator<T extends CalculusFieldElement<T>> extends
             yDot[6] = yDot[6].add(q);
         }
 
-    }
-
-    /** Estimate tolerance vectors for integrators.
-     * <p>
-     * The errors are estimated from partial derivatives properties of orbits,
-     * starting from a scalar position error specified by the user.
-     * Considering the energy conservation equation V = sqrt(mu (2/r - 1/a)),
-     * we get at constant energy (i.e. on a Keplerian trajectory):
-     * <pre>
-     * V r² |dV| = mu |dr|
-     * </pre>
-     * So we deduce a scalar velocity error consistent with the position error.
-     * From here, we apply orbits Jacobians matrices to get consistent errors
-     * on orbital parameters.
-     * <p>
-     * The tolerances are only <em>orders of magnitude</em>, and integrator tolerances
-     * are only local estimates, not global ones. So some care must be taken when using
-     * these tolerances. Setting 1mm as a position error does NOT mean the tolerances
-     * will guarantee a 1mm error position after several orbits integration.
-     * </p>
-     * @param dP user specified position error
-     * @param orbit reference orbit
-     * @param type propagation type for the meaning of the tolerance vectors elements
-     * (it may be different from {@code orbit.getType()})
-     * @return a two rows array, row 0 being the absolute tolerance error and row 1
-     * being the relative tolerance error
-     * @param <T> elements type
-     * @deprecated since 13.0. Use {@link ToleranceProvider} for default and custom tolerances.
-     */
-    @Deprecated
-    public static <T extends CalculusFieldElement<T>> double[][] tolerances(final T dP, final FieldOrbit<T> orbit,
-                                                                            final OrbitType type) {
-
-        return ToleranceProvider.getDefaultToleranceProvider(dP.getReal()).getTolerances(orbit, type, PositionAngleType.TRUE);
-    }
-
-    /** Estimate tolerance vectors for integrators when propagating in orbits.
-     * <p>
-     * The errors are estimated from partial derivatives properties of orbits,
-     * starting from scalar position and velocity errors specified by the user.
-     * <p>
-     * The tolerances are only <em>orders of magnitude</em>, and integrator tolerances
-     * are only local estimates, not global ones. So some care must be taken when using
-     * these tolerances. Setting 1mm as a position error does NOT mean the tolerances
-     * will guarantee a 1mm error position after several orbits integration.
-     * </p>
-     * @param <T> elements type
-     * @param dP user specified position error
-     * @param dV user specified velocity error
-     * @param orbit reference orbit
-     * @param type propagation type for the meaning of the tolerance vectors elements
-     * (it may be different from {@code orbit.getType()})
-     * @return a two rows array, row 0 being the absolute tolerance error and row 1
-     * being the relative tolerance error
-     * @since 10.3
-     * @deprecated since 13.0. Use {@link ToleranceProvider} for default and custom tolerances.
-     */
-    @Deprecated
-    public static <T extends CalculusFieldElement<T>> double[][] tolerances(final T dP, final T dV,
-                                                                            final FieldOrbit<T> orbit,
-                                                                            final OrbitType type) {
-
-        return ToleranceProvider.of(CartesianToleranceProvider.of(dP.getReal(), dV.getReal(),
-                CartesianToleranceProvider.DEFAULT_ABSOLUTE_MASS_TOLERANCE)).getTolerances(orbit, type, PositionAngleType.TRUE);
     }
 
 }

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -24,16 +24,17 @@ import org.hipparchus.linear.RealMatrix;
 import org.hipparchus.linear.RealVector;
 import org.hipparchus.util.FastMath;
 import org.hipparchus.util.MathArrays;
+import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
-import org.orekit.errors.OrekitInternalError;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
-import org.orekit.frames.StaticTransform;
+import org.orekit.frames.KinematicTransform;
 import org.orekit.frames.Transform;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeOffset;
+import org.orekit.time.TimeShiftable;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ShiftablePVCoordinatesHolder;
+import org.orekit.utils.PVCoordinatesProvider;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 /**
@@ -60,7 +61,7 @@ import org.orekit.utils.TimeStampedPVCoordinates;
  * @author V&eacute;ronique Pommier-Maurussane
  */
 public abstract class Orbit
-    implements ShiftablePVCoordinatesHolder<Orbit> {
+    implements TimeShiftable<Orbit>, OrbitalState, PVCoordinatesProvider {
 
     /** Absolute tolerance when checking if the rate of the position angle is Keplerian or not. */
     protected static final double TOLERANCE_POSITION_ANGLE_RATE = 1e-15;
@@ -143,10 +144,10 @@ public abstract class Orbit
         ensurePseudoInertialFrame(frame);
         this.date = pvCoordinates.getDate();
         this.mu = mu;
-        if (pvCoordinates.getAcceleration().getNormSq() == 0) {
+        if (pvCoordinates.getAcceleration().getNorm2Sq() == 0) {
             // the acceleration was not provided,
             // compute it from Newtonian attraction
-            final double r2 = pvCoordinates.getPosition().getNormSq();
+            final double r2 = pvCoordinates.getPosition().getNorm2Sq();
             final double r3 = r2 * FastMath.sqrt(r2);
             this.pvCoordinates = new TimeStampedPVCoordinates(pvCoordinates.getDate(),
                                                               pvCoordinates.getPosition(),
@@ -193,7 +194,7 @@ public abstract class Orbit
         }
 
         final Vector3D p = pva.getPosition();
-        final double r2 = p.getNormSq();
+        final double r2 = p.getNorm2Sq();
 
         // Check if acceleration is relatively close to 0 compared to the Keplerian acceleration
         final double tolerance = mu * 1e-9;
@@ -202,13 +203,34 @@ public abstract class Orbit
             return false;
         }
 
-        if ((aTimesR2.add(p.normalize().scalarMultiply(mu))).getNorm() > tolerance) {
+        if (aTimesR2.add(p.normalize().scalarMultiply(mu)).getNorm() > tolerance) {
             // we have a relevant acceleration, we can compute derivatives
             return true;
         } else {
             // the provided acceleration is either too small to be reliable (probably even 0), or NaN
             return false;
         }
+    }
+
+    /**
+     * Compute corrected shift from non-Keplerian part.
+     * @param keplerianShifted Keplerian shift
+     * @param dt time shift
+     * @return corrected position-velocity-acceleration vector
+     * @since 14.0
+     */
+    protected PVCoordinates shiftPVNonKeplerian(final PVCoordinates keplerianShifted, final double dt) {
+        // extract non-Keplerian acceleration from first time derivatives
+        final Vector3D nonKeplerianAcceleration = nonKeplerianAcceleration();
+
+        // add second order effect of non-Keplerian acceleration to Keplerian-only shift
+        final Vector3D fixedV = nonKeplerianAcceleration.scalarMultiply(dt).add(keplerianShifted.getVelocity());
+        final Vector3D fixedP   = nonKeplerianAcceleration.scalarMultiply(dt * dt / 2.).add(keplerianShifted.getPosition());
+        final double   fixedR2 = fixedP.getNorm2Sq();
+        final double   fixedR  = FastMath.sqrt(fixedR2);
+        final Vector3D fixedA  = nonKeplerianAcceleration.add(new Vector3D(-getMu() / (fixedR2 * fixedR),
+                keplerianShifted.getPosition()));
+        return new PVCoordinates(fixedP, fixedV, fixedA);
     }
 
     /** Returns true if and only if the orbit is elliptical i.e. has a non-negative semi-major axis.
@@ -222,7 +244,18 @@ public abstract class Orbit
     /** Get the orbit type.
      * @return orbit type
      */
-    public abstract OrbitType getType();
+    public abstract OrbitParamsType getType();
+
+    /**
+     * Get a factory for the current orbit type.
+     *
+     * @param positionAngleType position angle type to use
+     * @param positionScale     position scale used to scale the orbital drivers
+     * @return factory building orbit instance of the correct type
+     * @since 14.0
+     */
+    public abstract AbstractOrbitFactory<? extends Orbit> factory(PositionAngleType positionAngleType,
+                                                                  double positionScale);
 
     /** Ensure the defining frame is a pseudo-inertial frame.
      * @param frame frame to check
@@ -389,6 +422,30 @@ public abstract class Orbit
      */
     public abstract double getIDot();
 
+    /**
+     * Get the periapsis radius.
+     * <p>The periapsis is always defined and positive, even for hyperbolic orbits.</p>
+     * @return periapsis radius (m)
+     * @since 14.0
+     */
+    public double getPeriapsisRadius() {
+        return getA() * (1 - getE());
+    }
+
+    /**
+     * Get the apoapsis radius.
+     * <p>The apoapsis is only defined for elliptic orbits.</p>
+     * <p>Hyperbolic orbits do not have an apoapsis and the method throws an exception.</p>
+     * @return apoapsis radius (m)
+     * @since 14.0
+     */
+    public double getApoapsisRadius() {
+        if (isElliptical()) {
+            return getA() * (1 + getE());
+        }
+        throw new OrekitException(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS);
+    }
+
     /** Check if orbit includes non-Keplerian rates.
      * @return true if orbit includes non-Keplerian derivatives
      * @see #getADot()
@@ -448,48 +505,28 @@ public abstract class Orbit
         return date;
     }
 
-    /** Get the {@link TimeStampedPVCoordinates} in a specified frame.
-     * @param outputFrame frame in which the position/velocity coordinates shall be computed
-     * @return pvCoordinates in the specified output frame
-          * @see #getPVCoordinates()
-     */
-    public TimeStampedPVCoordinates getPVCoordinates(final Frame outputFrame) {
-        if (pvCoordinates == null) {
-            pvCoordinates = initPVCoordinates();
+    /** {@inheritDoc} */
+    @Override
+    public Vector3D getPosition(final AbsoluteDate otherDate, final Frame outputFrame) {
+        // use Keplerian-only motion
+        final double dt = otherDate.durationFrom(date);
+        final Orbit keplerianShifted = dt == 0. ? this : keplerianShiftedBy(dt);
+        final Vector3D positionInFrame;
+        // Non-Keplerian acceleration shall be considered
+        if (dt != 0. && hasNonKeplerianAcceleration()) {
+            // extract non-Keplerian acceleration from first time derivatives
+            final Vector3D nonKeplerianAcceleration = nonKeplerianAcceleration();
+            // add second order effect of non-Keplerian acceleration to Keplerian-only shift
+            positionInFrame = nonKeplerianAcceleration.scalarMultiply(dt * dt / 2.).add(keplerianShifted.getPosition());
         }
-
-        // If output frame requested is the same as definition frame,
-        // PV coordinates are returned directly
-        if (outputFrame == frame) {
-            return pvCoordinates;
+        else {  // Keplerian-only motion is all we can do
+            positionInFrame = keplerianShifted.getPosition();
         }
-
-        // Else, PV coordinates are transformed to output frame
-        final Transform t = frame.getTransformTo(outputFrame, date);
-        return t.transformPVCoordinates(pvCoordinates);
-    }
-
-    /** Get the position in a specified frame.
-     * @param outputFrame frame in which the position coordinates shall be computed
-     * @return position in the specified output frame
-     * @see #getPosition()
-     * @since 12.0
-     */
-    public Vector3D getPosition(final Frame outputFrame) {
-        if (position == null) {
-            position = initPosition();
+        if (outputFrame == getFrame()) {
+            return positionInFrame;
+        } else {
+            return getFrame().getStaticTransformTo(outputFrame, otherDate).transformPosition(positionInFrame);
         }
-
-        // If output frame requested is the same as definition frame,
-        // Position vector is returned directly
-        if (outputFrame == frame) {
-            return position;
-        }
-
-        // Else, position vector is transformed to output frame
-        final StaticTransform t = frame.getStaticTransformTo(outputFrame, date);
-        return t.transformPosition(position);
-
     }
 
     /** Get the position in definition frame.
@@ -504,6 +541,47 @@ public abstract class Orbit
         return position;
     }
 
+    /**
+     * Method returning the position vector in the specified frame.
+     * @param outputFrame target frame
+     * @return position vector
+     */
+    public Vector3D getPosition(final Frame outputFrame) {
+        return getPosition(getDate(), outputFrame);
+    }
+
+    /**
+     * Getter for the velocity vector.
+     * @return velocity
+     */
+    public Vector3D getVelocity() {
+        return getPVCoordinates().getVelocity();
+    }
+
+    /**
+     * Method returning the velocity vector in the specified frame.
+     * @param outputFrame target frame
+     * @return velocity vector
+     */
+    public Vector3D getVelocity(final Frame outputFrame) {
+        if (outputFrame == getFrame()) {
+            return getVelocity();
+        }
+        final KinematicTransform kinematicTransform = getFrame().getKinematicTransformTo(outputFrame, getDate());
+        final PVCoordinates transformedPV = kinematicTransform.transformOnlyPV(getPVCoordinates());
+        return transformedPV.getVelocity();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Vector3D getVelocity(final AbsoluteDate otherDate, final Frame outputFrame) {
+        final TimeStampedPVCoordinates timeStampedPVCoordinates = otherDate.equals(getDate()) ? getPVCoordinates() :
+                getPVCoordinates(otherDate, getFrame());
+        final KinematicTransform kinematicTransform = getFrame().getKinematicTransformTo(outputFrame, getDate());
+        final PVCoordinates transformedPV = kinematicTransform.transformOnlyPV(timeStampedPVCoordinates);
+        return transformedPV.getVelocity();
+    }
+
     /** Get the {@link TimeStampedPVCoordinates} in definition frame.
      * @return pvCoordinates in the definition frame
      * @see #getPVCoordinates(Frame)
@@ -514,6 +592,35 @@ public abstract class Orbit
             position      = pvCoordinates.getPosition();
         }
         return pvCoordinates;
+    }
+
+    /** Get the {@link TimeStampedPVCoordinates} in a specified frame.
+     * @param outputFrame frame for conversion
+     * @return pvCoordinates in the given frame
+     * @see #getPVCoordinates(AbsoluteDate, Frame)
+     */
+    public TimeStampedPVCoordinates getPVCoordinates(final Frame outputFrame) {
+        if (outputFrame == getFrame()) {
+            return getPVCoordinates();
+        } else {
+            final Transform transform = getFrame().getTransformTo(outputFrame, getDate());
+            return transform.transformPVCoordinates(getPVCoordinates());
+        }
+    }
+
+    /** Shift the orbit and provides the {@link TimeStampedPVCoordinates} in a specified frame.
+     * @param otherDate target date
+     * @param outputFrame frame for conversion
+     * @return pvCoordinates in the given frame
+     */
+    public TimeStampedPVCoordinates getPVCoordinates(final AbsoluteDate otherDate, final Frame outputFrame) {
+        final Orbit shifted = shiftedBy(otherDate.accurateDurationFrom(getDate()));
+        final TimeStampedPVCoordinates pv = shifted.getPVCoordinates();
+        if (outputFrame == getFrame()) {
+            return pv;
+        }
+        final Transform transform = getFrame().getTransformTo(outputFrame, otherDate);
+        return transform.transformPVCoordinates(pv);
     }
 
     /** Compute the position coordinates from the canonical parameters.
@@ -567,6 +674,13 @@ public abstract class Orbit
     @Override
     public abstract Orbit shiftedBy(TimeOffset dt);
 
+    /** Get a time-shifted orbit assuming pure Keplerian motion.
+     * @param dt time shift
+     * @return a new orbit, shifted with respect to the instance (which is immutable)
+     * @since 14.0
+     */
+    protected abstract Orbit keplerianShiftedBy(double dt);
+
     /** Compute the Jacobian of the orbital parameters with respect to the Cartesian parameters.
      * <p>
      * Element {@code jacobian[i][j]} is the derivative of parameter i of the orbit with
@@ -581,31 +695,29 @@ public abstract class Orbit
 
         final double[][] cachedJacobian;
         synchronized (this) {
-            switch (type) {
-                case MEAN :
+            cachedJacobian = switch (type) {
+                case MEAN -> {
                     if (jacobianMeanWrtCartesian == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianMeanWrtCartesian = computeJacobianMeanWrtCartesian();
                     }
-                    cachedJacobian = jacobianMeanWrtCartesian;
-                    break;
-                case ECCENTRIC :
+                    yield jacobianMeanWrtCartesian;
+                }
+                case ECCENTRIC -> {
                     if (jacobianEccentricWrtCartesian == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianEccentricWrtCartesian = computeJacobianEccentricWrtCartesian();
                     }
-                    cachedJacobian = jacobianEccentricWrtCartesian;
-                    break;
-                case TRUE :
+                    yield jacobianEccentricWrtCartesian;
+                }
+                case TRUE -> {
                     if (jacobianTrueWrtCartesian == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianTrueWrtCartesian = computeJacobianTrueWrtCartesian();
                     }
-                    cachedJacobian = jacobianTrueWrtCartesian;
-                    break;
-                default :
-                    throw new OrekitInternalError(null);
-            }
+                    yield jacobianTrueWrtCartesian;
+                }
+            };
         }
 
         // fill the user provided array
@@ -629,31 +741,29 @@ public abstract class Orbit
 
         final double[][] cachedJacobian;
         synchronized (this) {
-            switch (type) {
-                case MEAN :
+            cachedJacobian = switch (type) {
+                case MEAN -> {
                     if (jacobianWrtParametersMean == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianWrtParametersMean = createInverseJacobian(type);
                     }
-                    cachedJacobian = jacobianWrtParametersMean;
-                    break;
-                case ECCENTRIC :
+                    yield jacobianWrtParametersMean;
+                }
+                case ECCENTRIC -> {
                     if (jacobianWrtParametersEccentric == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianWrtParametersEccentric = createInverseJacobian(type);
                     }
-                    cachedJacobian = jacobianWrtParametersEccentric;
-                    break;
-                case TRUE :
+                    yield jacobianWrtParametersEccentric;
+                }
+                case TRUE -> {
                     if (jacobianWrtParametersTrue == null) {
                         // first call, we need to compute the Jacobian and cache it
                         jacobianWrtParametersTrue = createInverseJacobian(type);
                     }
-                    cachedJacobian = jacobianWrtParametersTrue;
-                    break;
-                default :
-                    throw new OrekitInternalError(null);
-            }
+                    yield jacobianWrtParametersTrue;
+                }
+            };
         }
 
         // fill the user-provided array
@@ -735,7 +845,7 @@ public abstract class Orbit
      */
     protected abstract double[][] computeJacobianTrueWrtCartesian();
 
-    /** Add the contribution of the Keplerian motion to parameters derivatives
+    /** Add the contribution of the Keplerian motion to parameters derivatives.
      * <p>
      * This method is used by integration-based propagators to evaluate the part of Keplerian
      * motion to evolution of the orbital state.

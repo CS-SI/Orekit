@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,12 +16,17 @@
  */
 package org.orekit.frames;
 
+import java.io.IOException;
 import java.util.SortedSet;
 import java.util.TreeSet;
+
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.data.AbstractFilesLoaderTest;
+import org.orekit.data.DataContext;
+import org.orekit.data.DataSource;
+import org.orekit.data.LazyLoadedDataContext;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.time.AbsoluteDate;
@@ -133,8 +138,8 @@ public class RapidDataAndPredictionColumnsLoaderTest extends AbstractFilesLoader
 
         // check parsing for Bulletin B data
         AbsoluteDate t0 = new AbsoluteDate(2011, 5, 31, TimeScalesFactory.getUTC());
-        Assertions.assertEquals(-0.211, 3600000 * FastMath.toDegrees(history.getNonRotatinOriginNutationCorrection(t0)[0]), 1.0e-10);
-        Assertions.assertEquals(-0.171, 3600000 * FastMath.toDegrees(history.getNonRotatinOriginNutationCorrection(t0)[1]), 1.0e-10);
+        Assertions.assertEquals(-0.211, 3600000 * FastMath.toDegrees(history.getNonRotatingOriginNutationCorrection(t0)[0]), 1.0e-10);
+        Assertions.assertEquals(-0.171, 3600000 * FastMath.toDegrees(history.getNonRotatingOriginNutationCorrection(t0)[1]), 1.0e-10);
         Assertions.assertEquals(-0.016455, 3600 * FastMath.toDegrees(history.getPoleCorrection(t0).getXp()), 1.0e-10);
         Assertions.assertEquals(0.401976, 3600 * FastMath.toDegrees(history.getPoleCorrection(t0).getYp()), 1.0e-10);
         Assertions.assertEquals(-0.2772868, history.getUT1MinusUTC(t0), 1.0e-10);
@@ -143,8 +148,8 @@ public class RapidDataAndPredictionColumnsLoaderTest extends AbstractFilesLoader
         // after 2011-05-31, the example daily file has no columns for Bulletin B data
         // we don't see anything since we fall back to bulletin A
         AbsoluteDate t1Inf = new AbsoluteDate(2011, 6, 1, TimeScalesFactory.getUTC());
-        Assertions.assertEquals(-0.279, 3600000 * FastMath.toDegrees(history.getNonRotatinOriginNutationCorrection(t1Inf)[0]), 1.0e-10);
-        Assertions.assertEquals(-0.125, 3600000 * FastMath.toDegrees(history.getNonRotatinOriginNutationCorrection(t1Inf)[1]), 1.0e-10);
+        Assertions.assertEquals(-0.279, 3600000 * FastMath.toDegrees(history.getNonRotatingOriginNutationCorrection(t1Inf)[0]), 1.0e-10);
+        Assertions.assertEquals(-0.125, 3600000 * FastMath.toDegrees(history.getNonRotatingOriginNutationCorrection(t1Inf)[1]), 1.0e-10);
         Assertions.assertEquals(-0.015313, 3600 * FastMath.toDegrees(history.getPoleCorrection(t1Inf).getXp()), 1.0e-10);
         Assertions.assertEquals(0.403214, 3600 * FastMath.toDegrees(history.getPoleCorrection(t1Inf).getYp()), 1.0e-10);
         Assertions.assertEquals(-0.2778790, history.getUT1MinusUTC(t1Inf), 1.0e-10);
@@ -172,8 +177,8 @@ public class RapidDataAndPredictionColumnsLoaderTest extends AbstractFilesLoader
 
         // after 2011-09-19, the example daily file has no columns for nutation
         AbsoluteDate t3Inf = new AbsoluteDate(2011, 9, 19, TimeScalesFactory.getUTC());
-        Assertions.assertEquals(-0.437, 3600000 * FastMath.toDegrees(history.getNonRotatinOriginNutationCorrection(t3Inf)[0]), 1.0e-10);
-        Assertions.assertEquals(0.010, 3600000 * FastMath.toDegrees(history.getNonRotatinOriginNutationCorrection(t3Inf)[1]), 1.0e-10);
+        Assertions.assertEquals(-0.437, 3600000 * FastMath.toDegrees(history.getNonRotatingOriginNutationCorrection(t3Inf)[0]), 1.0e-10);
+        Assertions.assertEquals(0.010, 3600000 * FastMath.toDegrees(history.getNonRotatingOriginNutationCorrection(t3Inf)[1]), 1.0e-10);
         Assertions.assertEquals(-0.3112849, history.getUT1MinusUTC(t3Inf), 1.0e-10);
         Assertions.assertEquals(0.277666666667, 1000 * history.getLOD(t3Inf), 1.0e-10);
         Assertions.assertEquals(EopDataType.PREDICTED, history.getEopDataType(t3Inf));
@@ -202,8 +207,8 @@ public class RapidDataAndPredictionColumnsLoaderTest extends AbstractFilesLoader
         Assertions.assertEquals(0.0, eopH.getPoleCorrection(testDate).getYp(), 1.0e-15);
         Assertions.assertEquals(0.0, eopH.getUT1MinusUTC(testDate), 1.0e-15);
         Assertions.assertEquals(0.0, eopH.getLOD(testDate), 1.0e-15);
-        Assertions.assertEquals(0.0, eopH.getNonRotatinOriginNutationCorrection(testDate)[0], 1.0e-15);
-        Assertions.assertEquals(0.0, eopH.getNonRotatinOriginNutationCorrection(testDate)[1], 1.0e-15);
+        Assertions.assertEquals(0.0, eopH.getNonRotatingOriginNutationCorrection(testDate)[0], 1.0e-15);
+        Assertions.assertEquals(0.0, eopH.getNonRotatingOriginNutationCorrection(testDate)[1], 1.0e-15);
     }
 
     @Test
@@ -214,6 +219,24 @@ public class RapidDataAndPredictionColumnsLoaderTest extends AbstractFilesLoader
         new RapidDataAndPredictionColumnsLoader(true, "^finals2000A-post-2070\\.daily$", manager, () -> utc).fillHistory(converter, history);
         Assertions.assertEquals(new AbsoluteDate(2075, 4, 16, TimeScalesFactory.getUTC()),
                                 new EOPHistory(IERSConventions.IERS_2010, EOPHistory.DEFAULT_INTERPOLATION_DEGREE, history, true).getEndDate());
+    }
+
+    @Test
+    public void testParser() throws IOException {
+        setRoot("regular-data");
+        final LazyLoadedDataContext context = DataContext.getDefault();
+        EopHistoryLoader.Parser parser =
+            EopHistoryLoader.Parser.newFinalsColumnsParser(IERSConventions.IERS_2010,
+                                                           new ITRFVersionLoader(ITRFVersionLoader.SUPPORTED_NAMES,
+                                                                                 context.getDataProvidersManager()),
+                                                           context.getTimeScales(),
+                                                           true);
+        final String name = "/rapid-data-columns/finals2000A.daily";
+        final DataSource source = new DataSource(name,
+                                                 () -> RapidDataAndPredictionColumnsLoader.
+                                                       class.
+                                                       getResourceAsStream(name));
+        Assertions.assertEquals(181, parser.parse(source).size());
     }
 
     @Test

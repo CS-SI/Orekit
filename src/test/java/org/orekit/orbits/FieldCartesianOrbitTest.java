@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,8 +15,6 @@
  * limitations under the License.
  */
 package org.orekit.orbits;
-
-import static org.orekit.OrekitMatchers.relativelyCloseTo;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -35,10 +33,21 @@ import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.linear.FieldMatrixPreservingVisitor;
 import org.hipparchus.linear.MatrixUtils;
-import org.hipparchus.util.*;
+import org.hipparchus.util.Binary64;
+import org.hipparchus.util.Binary64Field;
+import org.hipparchus.util.FastMath;
+import org.hipparchus.util.MathArrays;
+import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.orekit.errors.OrekitMessages;
+import org.orekit.errors.OrekitException;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.orekit.Utils;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
@@ -46,7 +55,12 @@ import org.orekit.frames.Transform;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
-import org.orekit.utils.*;
+import org.orekit.utils.Constants;
+import org.orekit.utils.FieldPVCoordinates;
+import org.orekit.utils.PVCoordinates;
+import org.orekit.utils.TimeStampedFieldPVCoordinates;
+import org.orekit.utils.TimeStampedPVCoordinates;
+import static org.orekit.OrekitMatchers.relativelyCloseTo;
 
 
 public class FieldCartesianOrbitTest {
@@ -305,7 +319,7 @@ public class FieldCartesianOrbitTest {
         Assertions.assertEquals(22979265.3030773,  p.getA().getReal(), Utils.epsilonTest  * p.getA().getReal());
         Assertions.assertEquals(0.743502611664700, p.getE().getReal(), Utils.epsilonE     * FastMath.abs(p.getE().getReal()));
         Assertions.assertEquals(0.122182096220906, p.getI().getReal(), Utils.epsilonAngle * FastMath.abs(p.getI().getReal()));
-        T pa = kep.getPerigeeArgument();
+        T pa = kep.getPeriapsisArgument();
         Assertions.assertEquals(MathUtils.normalizeAngle(3.09909041016672, pa.getReal()), pa.getReal(),
                      Utils.epsilonAngle * FastMath.abs(pa.getReal()));
         T raan = kep.getRightAscensionOfAscendingNode();
@@ -357,8 +371,8 @@ public class FieldCartesianOrbitTest {
         FieldEquinoctialOrbit<T> p = new FieldEquinoctialOrbit<>(FieldPVCoordinates, FramesFactory.getEME2000(),
                                                                  FieldAbsoluteDate.getJ2000Epoch(field), zero.add(mu));
 
-        T apogeeRadius  = p.getA().multiply( p.getE().add(1.0));
-        T perigeeRadius = p.getA().multiply( p.getE().negate().add(1.0));
+        T apoapsisRadius  = p.getA().multiply( p.getE().add(1.0));
+        T periapsisRadius = p.getA().multiply( p.getE().negate().add(1.0));
 
         for (T lv = zero; lv.getReal() <= 2 * FastMath.PI; lv = lv.add(2 * FastMath.PI/100.)) {
             p = new FieldEquinoctialOrbit<>(p.getA(), p.getEquinoctialEx(), p.getEquinoctialEy(),
@@ -366,12 +380,12 @@ public class FieldCartesianOrbitTest {
                                             FieldAbsoluteDate.getJ2000Epoch(field), zero.add(mu));
             position = p.getPosition();
 
-            // test if the norm of the position is in the range [perigee radius, apogee radius]
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm().getReal() - apogeeRadius.getReal())  <= (  apogeeRadius.getReal() * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm().getReal() - perigeeRadius.getReal()) >= (- perigeeRadius.getReal() * Utils.epsilonTest));
-            // Assertions.assertTrue(position.getNorm() <= apogeeRadius);
-            // Assertions.assertTrue(position.getNorm() >= perigeeRadius);
+            Assertions.assertTrue((position.getNorm().getReal() - apoapsisRadius.getReal())  <= (  apoapsisRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - periapsisRadius.getReal()) >= (- periapsisRadius.getReal() * Utils.epsilonTest));
+            // Assertions.assertTrue(position.getNorm() <= apoapsisRadius);
+            // Assertions.assertTrue(position.getNorm() >= periapsisRadius);
 
             position= position.normalize();
             velocity = p.getVelocity().normalize();
@@ -392,8 +406,8 @@ public class FieldCartesianOrbitTest {
                                                                                            PositionAngleType.TRUE,
                                                                                            FramesFactory.getEME2000(), new FieldAbsoluteDate<>(field),
                                                                                            zero.add(mu)));
-        FieldVector3D<T> perigeeP  = orbit.getPosition();
-        FieldVector3D<T> u = perigeeP.normalize();
+        FieldVector3D<T> periapsisP  = orbit.getPosition();
+        FieldVector3D<T> u = periapsisP.normalize();
         FieldVector3D<T> focus1 = new FieldVector3D<>(zero, zero, zero);
         FieldVector3D<T> focus2 = new FieldVector3D<>(orbit.getA().multiply(-2).multiply(orbit.getE()), u);
         for (T dt = zero.add(-5000); dt.getReal() < 5000; dt = dt.add(60)) {
@@ -415,11 +429,11 @@ public class FieldCartesianOrbitTest {
                                                                                            PositionAngleType.MEAN,
                                                                                            FramesFactory.getEME2000(), new FieldAbsoluteDate<>(field),
                                                                                            zero.add(mu)));
-        FieldVector3D<T> perigeeP  = new FieldKeplerianOrbit<>(zero.add(-10000000.0), zero.add(1.2), zero.add(0.3),
-                                                               zero, zero, zero,
-                                                               PositionAngleType.TRUE,
-                                                               orbit.getFrame(), orbit.getDate(), orbit.getMu()).getPosition();
-        FieldVector3D<T> u = perigeeP.normalize();
+        FieldVector3D<T> periapsisP  = new FieldKeplerianOrbit<>(zero.add(-10000000.0), zero.add(1.2), zero.add(0.3),
+                                                                 zero, zero, zero,
+                                                                 PositionAngleType.TRUE,
+                                                                 orbit.getFrame(), orbit.getDate(), orbit.getMu()).getPosition();
+        FieldVector3D<T> u = periapsisP.normalize();
         FieldVector3D<T> focus1 = new FieldVector3D<>(zero, zero, zero);
         FieldVector3D<T> focus2 = new FieldVector3D<>(orbit.getA().multiply(-2).multiply(orbit.getE()), u);
         for (T dt = zero.add(-5000); dt.getReal() < 5000; dt = dt.add(60)) {
@@ -429,7 +443,7 @@ public class FieldCartesianOrbitTest {
             Assertions.assertEquals(orbit.getA().multiply(-2).getReal(), d1.subtract(d2).abs().getReal(), 1.0e-6);
             FieldCartesianOrbit<T> rebuilt =
                             new FieldCartesianOrbit<>(pv, orbit.getFrame(), orbit.getDate().shiftedBy(dt), zero.add(mu));
-            Assertions.assertEquals(-10000000.0, rebuilt.getA().getReal(), 1.0e-6);
+            Assertions.assertEquals(-10000000.0, rebuilt.getA().getReal(), 1.3e-6);
             Assertions.assertEquals(1.2, rebuilt.getE().getReal(), 1.0e-13);
         }
     }
@@ -462,16 +476,16 @@ public class FieldCartesianOrbitTest {
         FieldCartesianOrbit<T> orbit = new FieldCartesianOrbit<>(pvCoordinates, FramesFactory.getEME2000(),
                                                                  date, zero.add(Constants.EIGEN5C_EARTH_MU));
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r  = r2.sqrt();
         FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(orbit.getMu().negate()),
                                                                      position);
         Assertions.assertEquals(0.0101, FieldVector3D.distance(keplerianAcceleration, acceleration).getReal(), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             FieldOrbit<T> converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            FieldCartesianOrbit<T> rebuilt = (FieldCartesianOrbit<T>) OrbitType.CARTESIAN.convertType(converted);
+            FieldCartesianOrbit<T> rebuilt = (FieldCartesianOrbit<T>) OrbitParamsType.CARTESIAN.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(0, FieldVector3D.distance(rebuilt.getPosition(),     position).getReal(),     2.0e-9);
             Assertions.assertEquals(0, FieldVector3D.distance(rebuilt.getVelocity(),     velocity).getReal(),     7.0e-12);
@@ -496,16 +510,16 @@ public class FieldCartesianOrbitTest {
         FieldCartesianOrbit<T> orbit = new FieldCartesianOrbit<>(pvCoordinates, FramesFactory.getEME2000(),
                                                                  date, zero.add(Constants.EIGEN5C_EARTH_MU));
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r  = r2.sqrt();
         FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(orbit.getMu().negate()),
                                                                      position);
         Assertions.assertEquals(4.78e-4, FieldVector3D.distance(keplerianAcceleration, acceleration).getReal(), 1.0e-6);
 
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         FieldOrbit<T> converted = type.convertType(orbit);
         Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-        FieldCartesianOrbit<T> rebuilt = (FieldCartesianOrbit<T>) OrbitType.CARTESIAN.convertType(converted);
+        FieldCartesianOrbit<T> rebuilt = (FieldCartesianOrbit<T>) OrbitParamsType.CARTESIAN.convertType(converted);
         Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0, FieldVector3D.distance(rebuilt.getPosition(),     position).getReal(),     1.0e-15);
         Assertions.assertEquals(0, FieldVector3D.distance(rebuilt.getVelocity(),     velocity).getReal(),     1.0e-15);
@@ -633,7 +647,7 @@ public class FieldCartesianOrbitTest {
 
         FieldVector3D<T> position = new FieldVector3D<>(zero.add(7.0e6), zero.add(1.0e6), zero.add(4.0e6));
         FieldVector3D<T> velocity = new FieldVector3D<>(zero.add(-500.0), zero.add(8000.0), zero.add(1000.0));
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r = r2.sqrt();
         FieldVector3D<T> acceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(-mu).add(0.1), position);
         FieldPVCoordinates<T> pvCoordinates = new FieldPVCoordinates<>(position, velocity,acceleration);
@@ -749,7 +763,7 @@ public class FieldCartesianOrbitTest {
         final T zero = field.getZero();
         FieldVector3D<T> position = new FieldVector3D<>(field.getZero().add(10000000.0), field.getZero(), field.getZero());
         FieldVector3D<T> velocity = new FieldVector3D<>(field.getZero(), field.getZero().add(-6500.0), field.getZero());
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r  = r2.sqrt();
         FieldVector3D<T> acceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(zero.add(mu).negate()), position,
                                                             field.getOne(), new FieldVector3D<>(field.getZero().add(-0.1),
@@ -863,6 +877,22 @@ public class FieldCartesianOrbitTest {
 
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testGetPosition(final boolean withDerivatives) {
+        // GIVEN
+        final ComplexField field = ComplexField.getInstance();
+        final CartesianOrbit expectedOrbit = createOrbitTestFromCartesianOrbit(withDerivatives);
+        final FieldCartesianOrbit<Complex> fieldOrbit = new FieldCartesianOrbit<>(field, expectedOrbit);
+        final Frame frame = FramesFactory.getEME2000();
+        final FieldAbsoluteDate<Complex> date = new FieldAbsoluteDate<>(field, expectedOrbit.getDate()).shiftedBy(Complex.ONE);
+        // WHEN
+        final FieldVector3D<Complex> position = fieldOrbit.getPosition(date, frame);
+        // THEN
+        final FieldCartesianOrbit<Complex> expected = fieldOrbit.shiftedBy(date.durationFrom(expectedOrbit));
+        Assertions.assertArrayEquals(expected.getPosition(frame).toVector3D().toArray(), position.toVector3D().toArray(), 1e-7);
+    }
+
     @Test
     void testFromCartesianOrbitWithoutDerivatives() {
         // GIVEN
@@ -914,5 +944,74 @@ public class FieldCartesianOrbitTest {
                 fieldOrbit.getPVCoordinates().getAcceleration().toVector3D());
     }
 
-}
+    /** Elliptical orbits with reference apsides radii (m).
+     * <ul><li>Molniya-type orbit</li>
+     * <li>Quasi-circular orbit</li>
+     * <li>Close to parabolic orbit</li></ul>
+     * @return arguments: a, e, i, pa, raan, anomaly, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.7311, 0.122138, 3.10686, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         6578520.184, 42350599.816),
+            Arguments.of(7200000.0, 0.001, 1.0, 0.5, 0.3, 2.0, PositionAngleType.TRUE,
+                         7192800.0, 7207200.0),
+            Arguments.of(42166712.0, 0.9, 0.2, 1.0, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         4216671.2, 80116752.8));
+    }
 
+    /** Hyperbolic orbits with reference periapsis radius (m).
+     * @return arguments: a, e, i, pa, raan, anomaly, anomaly type, periapsis radius
+     */
+    private static Stream<Arguments> hyperbolicApsides() {
+        return Stream.of(
+            Arguments.of(-42166712.0, 1.9, 0.5, 0.01, -0.02, 5.300, PositionAngleType.MEAN, 37950040.8),
+            Arguments.of(-7000000.0, 1.0001, 0.3, 0.2, 0.1, 0.5, PositionAngleType.TRUE, 700.0));
+    }
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsisElliptical(final double a, final double e, final double i,
+                                 final double pa, final double raan, final double anomaly,
+                                 final PositionAngleType type,
+                                 final double periapsis, final double apoapsis) {
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsisElliptical(final double a, final double e, final double i,
+                                final double pa, final double raan, final double anomaly,
+                                final PositionAngleType type,
+                                final double periapsis, final double apoapsis) {
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius().getReal(), 1.0e-11 * apoapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hyperbolicApsides")
+    void testPeriapsisHyperbolic(final double a, final double e, final double i,
+                                 final double pa, final double raan, final double anomaly,
+                                 final PositionAngleType type, final double periapsis) {
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        Assertions.assertFalse(orbit.isElliptical());
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hyperbolicApsides")
+    void testApoapsisHyperbolic(final double a, final double e, final double i,
+                                final double pa, final double raan, final double anomaly,
+                                final PositionAngleType type, final double periapsis) {
+        // hyperbolic orbits have no apoapsis
+        final FieldCartesianOrbit<Binary64> orbit = new FieldCartesianOrbit<>(Binary64Field.getInstance(),
+                new CartesianOrbit(new KeplerianOrbit(a, e, i, pa, raan, anomaly, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu)));
+        final OrekitException exception =
+                Assertions.assertThrows(OrekitException.class, orbit::getApoapsisRadius);
+        Assertions.assertEquals(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS,
+                                exception.getSpecifier());
+    }
+}

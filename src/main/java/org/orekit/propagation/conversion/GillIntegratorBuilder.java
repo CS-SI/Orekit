@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -18,7 +18,7 @@ package org.orekit.propagation.conversion;
 
 import org.hipparchus.ode.nonstiff.GillIntegrator;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 
 /** Builder for GillIntegrator.
@@ -36,7 +36,7 @@ public class GillIntegratorBuilder extends AbstractFixedSingleStepIntegratorBuil
     }
 
     /** {@inheritDoc} */
-    public GillIntegrator buildIntegrator(final Orbit orbit, final OrbitType orbitType,
+    public GillIntegrator buildIntegrator(final Orbit orbit, final OrbitParamsType orbitParamsType,
                                           final PositionAngleType angleType) {
         return new GillIntegrator(getStep());
     }

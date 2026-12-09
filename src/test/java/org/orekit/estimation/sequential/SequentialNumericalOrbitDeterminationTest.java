@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -57,15 +57,15 @@ import org.orekit.forces.radiation.RadiationSensitive;
 import org.orekit.forces.radiation.SolarRadiationPressure;
 import org.orekit.models.earth.atmosphere.Atmosphere;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.propagation.conversion.ODEIntegratorBuilder;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDetermination<NumericalPropagatorBuilder> {
 
@@ -94,8 +94,8 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
     protected NumericalPropagatorBuilder createPropagatorBuilder(final Orbit referenceOrbit,
                                                                  final ODEIntegratorBuilder builder,
                                                                  final double positionScale) {
-        return new NumericalPropagatorBuilder(referenceOrbit, builder, PositionAngleType.MEAN,
-                                              positionScale);
+        return new NumericalPropagatorBuilder(referenceOrbit.factory(PositionAngleType.MEAN, positionScale),
+                                              builder);
     }
 
     /** {@inheritDoc} */
@@ -223,12 +223,12 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         // Batch LS values
         //final double[] stationOffSet = { 1.659203,  0.861250,  -0.885352 };
         //final double rangeBias = -0.286275;
-        final double[] stationOffSet = { 0.043893,  0.044721,  -0.037796 };
+        final double[] stationOffSet = { 0.043893,  0.044721,  -0.037797 };
         final double rangeBias = 0.041171;
 
         // Batch LS values
         //final double[] refStatRange = { -2.431135, 2.218644, 0.038483, 0.982017 };
-        final double[] refStatRange = { -5.910596, 3.306617, -0.037131, 1.454304 };
+        final double[] refStatRange = { -5.910601, 3.306618, -0.037131, 1.454304 };
 
         testLageos2(distanceAccuracy, velocityAccuracy, stationOffSet, rangeBias, refStatRange,
                 smoothDistanceAccuracy, smoothVelocityAccuracy, distanceStd, velocityStd,
@@ -256,7 +256,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
 
         // Batch LS values
         //final double[] refStatRange = { -2.431135, 2.218644, 0.038483, 0.982017 };
-        final double[] refStatRange = { -6.212086, 3.196686, -0.012196, 1.456780 };
+        final double[] refStatRange = { -6.212088, 3.196686, -0.012196, 1.456780 };
 
         testLageos2(distanceAccuracy, velocityAccuracy, stationOffSet, rangeBias, refStatRange,
                 smoothDistanceAccuracy, smoothVelocityAccuracy, distanceStd, velocityStd,
@@ -282,7 +282,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
 
         // Choice of an orbit type to use
         // Default for test is Cartesian
-        final OrbitType orbitType = OrbitType.CARTESIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.CARTESIAN;
 
         // Cartesian covariance matrix initialization
         final double posVar = FastMath.pow(1e3, 2);
@@ -302,7 +302,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         final RealMatrix measurementQ = MatrixUtils.createRealMatrix(4, 4);
 
         // Kalman orbit determination run.
-        ResultKalman kalmanLageos2 = runKalman(input, orbitType, print,
+        ResultKalman kalmanLageos2 = runKalman(input, orbitParamsType, print,
                                                cartesianOrbitalP, cartesianOrbitalQ,
                                                null, null,
                                                measurementP, measurementQ, isUnscented);
@@ -324,7 +324,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         final Vector3D refVel0 = new Vector3D(-3871.275109, -607.880985, 4280.972530);
 
         // Run the reference until Kalman last date
-        final Orbit refOrbit = runReference(input, orbitType, refPos0, refVel0, null,
+        final Orbit refOrbit = runReference(input, orbitParamsType, refPos0, refVel0, null,
                                             kalmanLageos2.getEstimatedPV().getDate());
         final Vector3D refPos = refOrbit.getPosition();
         final Vector3D refVel = refOrbit.getVelocity();
@@ -348,7 +348,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         Assertions.assertEquals(0.0, dV, velocityAccuracy);
 
         // Run the reference to initial date
-        final Orbit initialOrbit = runReference(input, orbitType, refPos0, refVel0, null,
+        final Orbit initialOrbit = runReference(input, orbitParamsType, refPos0, refVel0, null,
                 kalmanLageos2.getSmoothedState().getDate());
         final Vector3D initialPos = initialOrbit.getPosition();
         final Vector3D initialVel = initialOrbit.getVelocity();
@@ -385,13 +385,13 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
 
 
         // Accuracy for tests
-        final double parametersAccuracy = 2e-6;
+        final double parametersAccuracy = 1e-6;
 
         // Test on measurements parameters
         final List<DelegatingDriver> list = new ArrayList<>(kalmanLageos2.getMeasurementsParameters().getDrivers());
         sortParametersChanges(list);
 
-        Assertions.assertEquals(stationOffSet[0], list.get(0).getValue(), parametersAccuracy);
+        Assertions.assertEquals(stationOffSet[0], list.getFirst().getValue(), parametersAccuracy);
         Assertions.assertEquals(stationOffSet[1], list.get(1).getValue(), parametersAccuracy);
         Assertions.assertEquals(stationOffSet[2], list.get(2).getValue(), parametersAccuracy);
         Assertions.assertEquals(rangeBias,        list.get(3).getValue(), parametersAccuracy);
@@ -498,7 +498,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
 
         // Choice of an orbit type to use
         // Default for test is Cartesian
-        final OrbitType orbitType = OrbitType.CARTESIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.CARTESIAN;
 
         // Initial orbital Cartesian covariance matrix
         final double positionP = FastMath.pow(1e4, 2);
@@ -536,7 +536,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         final RealMatrix measurementQ = MatrixUtils.createRealMatrix(15, 15);
 
         // Kalman orbit determination run.
-        ResultKalman kalmanW3B = runKalman(input, orbitType, print,
+        ResultKalman kalmanW3B = runKalman(input, orbitParamsType, print,
                                            cartesianOrbitalP, cartesianOrbitalQ,
                                            propagationP, propagationQ,
                                            measurementP, measurementQ, isUnscented);
@@ -556,7 +556,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         // Test on propagator parameters
         // -----------------------------
         final ParameterDriversList propagatorParameters = kalmanW3B.getPropagatorParameters();
-        Assertions.assertEquals(dragCoef, propagatorParameters.getDrivers().get(0).getValue(), 1e-4);
+        Assertions.assertEquals(dragCoef, propagatorParameters.getDrivers().getFirst().getValue(), 1e-4);
         final Vector3D leakAcceleration0 =
                         new Vector3D(propagatorParameters.getDrivers().get(1).getValue(),
                                      propagatorParameters.getDrivers().get(3).getValue(),
@@ -576,7 +576,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         sortParametersChanges(list);
 
         // Station CastleRock
-        Assertions.assertEquals(castleAzElBias[0], FastMath.toDegrees(list.get(0).getValue()), angleAccuracy);
+        Assertions.assertEquals(castleAzElBias[0], FastMath.toDegrees(list.getFirst().getValue()), angleAccuracy);
         Assertions.assertEquals(castleAzElBias[1], FastMath.toDegrees(list.get(1).getValue()), angleAccuracy);
         Assertions.assertEquals(castleRangeBias,   list.get(2).getValue(),                     distanceAccuracy);
 
@@ -674,7 +674,7 @@ class SequentialNumericalOrbitDeterminationTest extends AbstractOrbitDeterminati
         }
 
         // Run the reference until Kalman last date
-        final Orbit refOrbit = runReference(input, orbitType, refPos0, refVel0, refPropagationParameters,
+        final Orbit refOrbit = runReference(input, orbitParamsType, refPos0, refVel0, refPropagationParameters,
                                             kalmanW3B.getEstimatedPV().getDate());
 
         // Test on last orbit

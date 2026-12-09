@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -97,7 +97,7 @@ public class HansenZonalLinear {
         mpvec      = new PolynomialFunction[size][];
         mpvecDeriv = new PolynomialFunction[size][];
 
-        this.numSlices  = FastMath.max((int) FastMath.ceil(((double) size) / SLICE), 1);
+        this.numSlices  = FastMath.max((int) FastMath.ceil((double) size / SLICE), 1);
         hansenRoot      = new double[numSlices][2];
         hansenDerivRoot = new double[numSlices][2];
 

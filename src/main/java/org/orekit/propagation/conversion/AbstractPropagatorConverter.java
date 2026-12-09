@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -40,7 +40,7 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.integration.AbstractIntegratedPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Common handling of {@link PropagatorConverter} methods for propagators conversions.
  * <p>
@@ -99,7 +99,7 @@ public abstract class AbstractPropagatorConverter implements PropagatorConverter
                                           final double threshold,
                                           final int maxIterations) {
         this.builder       = builder;
-        this.frame         = builder.getFrame();
+        this.frame         = builder.getOrbitalStateFactory().getFrame();
         this.optimizer     = new LevenbergMarquardtOptimizer();
         this.maxIterations = maxIterations;
         this.sample        = new ArrayList<>();
@@ -285,7 +285,7 @@ public abstract class AbstractPropagatorConverter implements PropagatorConverter
                 // build the list of supported parameters
                 final StringBuilder sBuilder = new StringBuilder();
                 for (final ParameterDriver driver : builder.getPropagationParametersDrivers().getDrivers()) {
-                    if (sBuilder.length() > 0) {
+                    if (!sBuilder.isEmpty()) {
                         sBuilder.append(", ");
                     }
                     sBuilder.append(driver.getName());
@@ -391,7 +391,7 @@ public abstract class AbstractPropagatorConverter implements PropagatorConverter
             // velocity
             if (!onlyPosition) {
                 // velocity weight relative to position
-                final double r2 = pv.getPosition().getNormSq();
+                final double r2 = pv.getPosition().getNorm2Sq();
                 final double v = pv.getVelocity().getNorm();
                 final double vWeight = v * r2 / state.getOrbit().getMu();
 

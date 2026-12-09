@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -35,7 +35,7 @@ import org.orekit.orbits.Orbit;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.AbstractAnalyticalPropagator;
 import org.orekit.propagation.analytical.gnss.data.GLONASSAlmanac;
-import org.orekit.propagation.analytical.gnss.data.GLONASSNavigationMessage;
+import org.orekit.propagation.analytical.gnss.data.GLONASSFdmaNavigationMessage;
 import org.orekit.propagation.analytical.gnss.data.GLONASSOrbitalElements;
 import org.orekit.propagation.analytical.gnss.data.GNSSConstants;
 import org.orekit.time.AbsoluteDate;
@@ -47,7 +47,7 @@ import org.orekit.utils.PVCoordinates;
  * This class aims at propagating a GLONASS orbit from {@link GLONASSOrbitalElements}.
  * <p>
  * <b>Caution:</b> The Glonass analytical propagator can only be used with {@link GLONASSAlmanac}.
- * Using this propagator with a {@link GLONASSNavigationMessage} is prone to error.
+ * Using this propagator with a {@link GLONASSFdmaNavigationMessage} is prone to error.
  * </p>
  *
  * @see <a href="http://russianspacesystems.ru/wp-content/uploads/2016/08/ICD-GLONASS-CDMA-General.-Edition-1.0-2016.pdf">
@@ -191,7 +191,7 @@ public class GLONASSAnalyticalPropagator extends AbstractAnalyticalPropagator {
         // Current longitude of the ascending node
         final UnivariateDerivative2 lambda = computeLambda(dTpr, n, aeop2, i);
 
-        // Current argument of perigee
+        // Current argument of periapsis
         final UnivariateDerivative2 pa = computePA(dTpr, n, aeop2, i);
 
         // Mean longitude at the instant the spacecraft passes the current ascending node
@@ -491,12 +491,12 @@ public class GLONASSAnalyticalPropagator extends AbstractAnalyticalPropagator {
     }
 
     /**
-     * Computes the current argument of perigee.
+     * Computes the current argument of periapsis.
      * @param dTpr interval of prediction (s)
      * @param n mean motion (rad/s)
      * @param aeop2 square of the ratio between the radius of the ellipsoid and p, with p = sma * (1 - ecc²)
      * @param i inclination (rad)
-     * @return the current argument of perigee (rad)
+     * @return the current argument of periapsis (rad)
      */
     private UnivariateDerivative2 computePA(final UnivariateDerivative2 dTpr,
                                             final UnivariateDerivative2 n,

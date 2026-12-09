@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,34 +16,32 @@
  */
 package org.orekit.gnss.metric.messages.rtcm;
 
+import java.util.ArrayList;
+
 import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orekit.Utils;
+import org.orekit.annotation.DefaultDataContext;
 import org.orekit.data.DataContext;
-import org.orekit.gnss.SatelliteSystem;
 import org.orekit.gnss.metric.messages.rtcm.ephemeris.Rtcm1045;
 import org.orekit.gnss.metric.messages.rtcm.ephemeris.Rtcm1045Data;
 import org.orekit.gnss.metric.parser.ByteArrayEncodedMessage;
 import org.orekit.gnss.metric.parser.EncodedMessage;
 import org.orekit.gnss.metric.parser.RtcmMessagesParser;
 import org.orekit.propagation.analytical.gnss.GNSSPropagator;
-import org.orekit.propagation.analytical.gnss.GNSSPropagatorBuilder;
 import org.orekit.propagation.analytical.gnss.data.GalileoNavigationMessage;
-import org.orekit.time.GNSSDate;
-
-import java.util.ArrayList;
+import org.orekit.utils.IERSConventions;
 
 public class Rtcm1045Test {
-
-    private final double eps = 8.2e-10;
 
     @BeforeEach
     public void setUp() {
         Utils.setDataRoot("gnss");
     }
 
+    @DefaultDataContext
     @Test
     public void testParseMessage() {
 
@@ -70,7 +68,7 @@ public class Rtcm1045Test {
                         "0000000000000000" +                 // Cis
                         "00101000001111100011110011110000" + // i0
                         "0000000000000000" +                 // Crc
-                        "00001100001111100011110011110000" + // Argument of perigee
+                        "00001100001111100011110011110000" + // Argument of periapsis
                         "111111111011111111110100" +         // OMEGADOT
                         "0001101101" +                       // BGD
                         "00" +                               // E5a SIGNAL Health Status
@@ -84,55 +82,68 @@ public class Rtcm1045Test {
         ArrayList<Integer> messages = new ArrayList<>();
         messages.add(1045);
 
-        final Rtcm1045                 rtcm1045      = (Rtcm1045) new RtcmMessagesParser(messages, DataContext.getDefault().getTimeScales()).
-                                                       parse(message, false);
+        final DataContext context  = DataContext.getDefault();
+        final Rtcm1045    rtcm1045 = (Rtcm1045) new RtcmMessagesParser(messages,
+                                                                       context.getTimeScales(),
+                                                                       context.getFrames().getEME2000(),
+                                                                       context.getFrames().getITRF(IERSConventions.IERS_2010,
+                                                                                                   false)).
+                                     parse(message, false);
         final Rtcm1045Data             ephemerisData = rtcm1045.getEphemerisData();
         final GalileoNavigationMessage galileoMessage   = ephemerisData.getGalileoNavigationMessage();
 
         // Verify propagator initialization
-        final GNSSPropagator propagator = new GNSSPropagatorBuilder(galileoMessage).build();
+        final GNSSPropagator<GalileoNavigationMessage> propagator =
+            new GNSSPropagator<>(galileoMessage.factory(context.getFrames().getEME2000(),
+                                                        context.getFrames().getITRF(IERSConventions.IERS_2010, false)));
         Assertions.assertNotNull(propagator);
-        Assertions.assertEquals(0.0, galileoMessage.getDate().
-                            durationFrom(new GNSSDate(galileoMessage.getWeek(), galileoMessage.getTime(), SatelliteSystem.GALILEO).getDate()), eps);
+        final double eps = 8.2e-10;
+        Assertions.assertEquals(0.0,
+                                galileoMessage.getDate().durationFrom(galileoMessage.getTimeOfEphemeris()),
+                                eps);
 
         // Verify message number
         Assertions.assertEquals(1045,                   rtcm1045.getTypeCode());
         Assertions.assertEquals(1,                      rtcm1045.getData().size());
 
         // Verify navigation message
-        Assertions.assertEquals(12,                     galileoMessage.getPRN());
-        Assertions.assertEquals(4079,                   galileoMessage.getWeek());
-        Assertions.assertEquals(2.1475894557210572E-9,  galileoMessage.getIDot(),               eps);
-        Assertions.assertEquals(528,                    galileoMessage.getIODNav(),             eps);
-        Assertions.assertEquals(3.3776428E-17,          galileoMessage.getAf2(),                eps);
-        Assertions.assertEquals(1.279588E-9,            galileoMessage.getAf1(),                eps);
-        Assertions.assertEquals(0.036617268982809,      galileoMessage.getAf0(),                eps);
-        Assertions.assertEquals(0.0,                    galileoMessage.getCrs(),                eps);
-        Assertions.assertEquals(1.458633710547623E-4,   galileoMessage.getMeanMotion0(),        eps);
-        Assertions.assertEquals(1.4587496546628753E-4,  galileoMessage.getMeanMotion0() + galileoMessage.getDeltaN0(), eps);
-        Assertions.assertEquals(0.1671775426328288,     galileoMessage.getM0(),                 eps);
-        Assertions.assertEquals(0.0,                    galileoMessage.getCuc(),                eps);
-        Assertions.assertEquals(0.0389980711042881,     galileoMessage.getE(),                  eps);
-        Assertions.assertEquals(0.0,                    galileoMessage.getCus(),                eps);
-        Assertions.assertEquals(5153.562498092651,      FastMath.sqrt(galileoMessage.getSma()), eps);
-        Assertions.assertEquals(525780.0,               galileoMessage.getTime(),               eps);
-        Assertions.assertEquals(0.0,                    galileoMessage.getCic(),                eps);
-        Assertions.assertEquals(0.0,                    galileoMessage.getCis(),                eps);
-        Assertions.assertEquals(0.987714701321906,      galileoMessage.getI0(),                 eps);
-        Assertions.assertEquals(0.0,                    galileoMessage.getCrc(),                eps);
-        Assertions.assertEquals(0.30049130834913723,    galileoMessage.getPa(),                 eps);
-        Assertions.assertEquals(-5.855958209879004E-9,  galileoMessage.getOmegaDot(),           eps);
-        Assertions.assertEquals(0.6980085385373721,     galileoMessage.getOmega0(),             eps);
-        Assertions.assertEquals(2.537854E-8,            galileoMessage.getBGDE1E5a(),           eps);
+        Assertions.assertEquals(12,                     galileoMessage.getPrn());
+        Assertions.assertEquals(4079,                   galileoMessage.getTimeOfEphemeris().getWeekNumber());
+        Assertions.assertEquals(2.1475894557210572E-9, galileoMessage.getIDot(), eps);
+        Assertions.assertEquals(528, galileoMessage.getIODNav(), eps);
+        Assertions.assertEquals(3.3776428E-17, galileoMessage.getAf2(), eps);
+        Assertions.assertEquals(1.279588E-9, galileoMessage.getAf1(), eps);
+        Assertions.assertEquals(0.036617268982809, galileoMessage.getAf0(), eps);
+        Assertions.assertEquals(0.0, galileoMessage.getCrs(), eps);
+        Assertions.assertEquals(1.458633710547623E-4, galileoMessage.getOrbit().getKeplerianMeanMotion(), eps);
+        Assertions.assertEquals(1.4587496546628753E-4, galileoMessage.getOrbit().getKeplerianMeanMotion() + galileoMessage.getDeltaN0(),
+                                eps);
+        Assertions.assertEquals(0.1671775426328288, galileoMessage.getOrbit().getMeanAnomaly(), eps);
+        Assertions.assertEquals(0.0, galileoMessage.getCuc(), eps);
+        Assertions.assertEquals(0.0389980711042881, galileoMessage.getOrbit().getE(), eps);
+        Assertions.assertEquals(0.0, galileoMessage.getCus(), eps);
+        Assertions.assertEquals(5153.562498092651, FastMath.sqrt(galileoMessage.getOrbit().getA()), eps);
+        Assertions.assertEquals(525780.0, galileoMessage.getTimeOfEphemeris().getSecondsInWeek(), eps);
+        Assertions.assertEquals(0.0, galileoMessage.getCic(), eps);
+        Assertions.assertEquals(0.0, galileoMessage.getCis(), eps);
+        Assertions.assertEquals(0.987714701321906, galileoMessage.getOrbit().getI(), eps);
+        Assertions.assertEquals(0.0, galileoMessage.getCrc(), eps);
+        Assertions.assertEquals(0.30049130834913723, galileoMessage.getOrbit().getPeriapsisArgument(), eps);
+        Assertions.assertEquals(-5.855958209879004E-9, galileoMessage.getOmegaDot(), eps);
+        Assertions.assertEquals(0.6980085385373721, galileoMessage.getOrbit().getRightAscensionOfAscendingNode(), eps);
+        Assertions.assertEquals(2.537854E-8, galileoMessage.getBGDE1E5a(), eps);
 
         // Verify other data
-        Assertions.assertEquals(12,                     ephemerisData.getSatelliteID());
-        Assertions.assertEquals(59220.0,                ephemerisData.getGalileoToc(), eps);
-        Assertions.assertEquals(0,                      ephemerisData.getGalileoDataValidityStatus());
+        Assertions.assertEquals(12,      ephemerisData.getSatelliteID());
+        Assertions.assertEquals(59220.0,
+                                ephemerisData.getGalileoNavigationMessage().getTimeOfClock().getSecondsInWeek(),
+                                eps);
+        Assertions.assertEquals(0,       ephemerisData.getGalileoNavigationMessage().getSvHealth());
         Assertions.assertEquals(ephemerisData.getAccuracyProvider().getAccuracy(), galileoMessage.getSisa(), eps);
 
     }
 
+    @DefaultDataContext
     @Test
     public void testNullMessage() {
 
@@ -159,7 +170,7 @@ public class Rtcm1045Test {
                         "0000000000000000" +                 // Cis
                         "00101000001111100011110011110000" + // i0
                         "0000000000000000" +                 // Crc
-                        "00001100001111100011110011110000" + // Argument of perigee
+                        "00001100001111100011110011110000" + // Argument of periapsis
                         "111111111011111111110100" +         // OMEGADOT
                         "0001101101" +                       // BGD
                         "00" +                               // E5a SIGNAL Health Status
@@ -172,7 +183,12 @@ public class Rtcm1045Test {
        ArrayList<Integer> messages = new ArrayList<>();
        messages.add(9999999);
 
-       final Rtcm1045 rtcm1045 = (Rtcm1045) new RtcmMessagesParser(messages, DataContext.getDefault().getTimeScales()).
+       final DataContext context  = DataContext.getDefault();
+       final Rtcm1045 rtcm1045 = (Rtcm1045) new RtcmMessagesParser(messages,
+                                                                   context.getTimeScales(),
+                                                                   context.getFrames().getEME2000(),
+                                                                   context.getFrames().getITRF(IERSConventions.IERS_2010,
+                                                                                               false)).
                                  parse(message, false);
 
        Assertions.assertNull(rtcm1045);

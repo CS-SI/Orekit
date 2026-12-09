@@ -61,6 +61,9 @@ UNABLE_TO_FIND_RESOURCE=ressource {0} non trouvée dans le classpath
 # no Earth Orientation Parameters loaded
 NO_EARTH_ORIENTATION_PARAMETERS_LOADED=aucun Paramètre d''Orientation de la Terre n''a été chargé
 
+# cannot combine Earth Orientation Parameters at different dates ({0} and {1})
+INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS=impossible de combiner des paramètres d''orientation de la Terre à des dates différentes ({0} et {1})
+
 # missing Earth Orientation Parameters between {0} and {1}
 MISSING_EARTH_ORIENTATION_PARAMETERS_BETWEEN_DATES=Paramètres d''Orientation de la Terre manquants entre {0} et {1}
 
@@ -154,6 +157,9 @@ WRONG_DEGREE_OR_ORDER=pas de terme ({0}, {1}) dans une décomposition en harmoni
 # wrong orbital elements for averaging theory
 WRONG_ELEMENTS_FOR_AVERAGING_THEORY=type d'éléments orbitaux inattendus pour cette théorie de moyennisation
 
+# not a valid Observer type for this calculation
+WRONG_OBSERVER_TYPE=
+
 # several reference dates ({0} and {1} differ by {3,number,0.0##############E0} s) found in gravity field file {2}
 SEVERAL_REFERENCE_DATES_IN_GRAVITY_FIELD=plusieurs dates de références ({0} et {1} diffèrent de {3,number,0.0##############E0} s) trouvées dans le fichier de champ de gravité {2}
 
@@ -186,6 +192,18 @@ NOT_POSITIVE_SPACECRAFT_MASS=la masse du véhicule spatial n''est pas positive 
 
 # too large eccentricity for propagation model: e = {0}
 TOO_LARGE_ECCENTRICITY_FOR_PROPAGATION_MODEL=excentricité trop grande pour le modèle de propagation : e = {0}
+
+# turn-around distance {0} must be lower than maneuver distance {1} when of the same sign, and is unbounded when of the opposite sign
+INVALID_TEARDROP_TURN_AROUND_DISTANCE=la distance de retournement {0} doit être inférieure à la distance de manœuvre {1} lorsqu''elle est de même signe, et n''est pas bornée lorsqu''elle est de signe opposé
+
+# teardrop maneuver distance cannot be zero
+NULL_TEARDROP_MANEUVER_DISTANCE=la distance de manœuvre d''un mouvement en forme de goutte d''eau ne peut pas être nulle
+
+# relative maneuver trigger {0} is not a date detector
+NON_DATE_RELATIVE_MANEUVER_TRIGGER=le déclencheur de manœuvre relative {0} n''est pas un détecteur de date
+
+# relative maneuver trigger has {0} dates instead of one
+MULTI_DATE_RELATIVE_MANEUVER_TRIGGER=le déclencheur de manœuvre relative comporte {0} dates au lieu d''une seule
 
 # no solar activity available at {0}, data available only in range [{1}, {2}]
 NO_SOLAR_ACTIVITY_AT_DATE=pas de paramètres d''activité du soleil disponibles le {0}, données disponibles uniquement pour l''intervalle [{1}, {2}]
@@ -256,6 +274,9 @@ INCONSISTENT_EARTH_MOON_RATIO_IN_FILES=valeurs incohérentes pour le rapport de 
 # no data loaded for celestial body {0}
 NO_DATA_LOADED_FOR_CELESTIAL_BODY=aucune donnée n''a été chargée pour le corps céleste {0}
 
+# unknown celestial body: {0}
+UNKNOWN_CELESTIAL_BODY=corps céleste inconnu : {0}
+
 # file {0} is not a JPL ephemerides binary file
 NOT_A_JPL_EPHEMERIDES_BINARY_FILE=le fichier {0} n''est pas un fichier d''éphémérides du JPL
 
@@ -282,12 +303,6 @@ UNEXPECTED_TWO_ELEVATION_VALUES_FOR_ONE_AZIMUTH=données inattendues, deux valeu
 
 # unsupported parameter name {0}, supported names: {1}
 UNSUPPORTED_PARAMETER_NAME=paramètre {0} inconnu, paramètres connus : {1}
-
-# {0} parameter contains several span in its value TimeSpanMap, the {1} method must be called
-PARAMETER_WITH_SEVERAL_ESTIMATED_VALUES=le paramètre {0} contient plusieurs intervalles dans sa TimeSpanMap de valeurs, il faut utiliser la méthode {1}
-
-# setPeriod was already called once on {0} parameter, another parameter should be created if the periods have to be changed
-PARAMETER_PERIODS_HAS_ALREADY_BEEN_SET=la fonction setPeriod a déjà été utilisée pour le paramètre {0}, il faut créer un nouveau paramètre pour changer à nouveau les intervalles d''estimation
 
 # scale factor for parameter {0} is too small: {1}
 TOO_SMALL_SCALE_FOR_PARAMETER=le facteur d''échelle pour le paramètre {0} est trop petit : {1}
@@ -324,6 +339,9 @@ ORBIT_ANOMALY_OUT_OF_HYPERBOLIC_RANGE=l''anomalie vraie {0} est hors domaine pou
 
 # hyperbolic orbits cannot be handled as {0} instances
 HYPERBOLIC_ORBIT_NOT_HANDLED_AS=les orbites hyperboliques ne peuvent pas être des instances de {0}
+
+# hyperbolic orbits do not have an apoapsis
+HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS=les orbites hyperboliques n''ont pas d''apoastre
 
 # invalid preamble field in CCSDS date: {0}
 CCSDS_DATE_INVALID_PREAMBLE_FIELD=préambule invalide dans une date CCSDS : {0}
@@ -445,9 +463,6 @@ STK_UNMAPPED_COORDINATE_SYSTEM=le système de coordonnées STK « {0} » n''
 # unexpected end of STK file (after line {0})
 STK_UNEXPECTED_END_OF_FILE=fin inattendue d''un fichier STK (après la ligne {0})
 
-# unsupported clock file version {0}
-CLOCK_FILE_UNSUPPORTED_VERSION=version de fichier d''horloge {0} non prise en charge
-
 # version {0} from file {1} is not supported, supported version: {2}
 UNSUPPORTED_FILE_FORMAT_VERSION=version {0} du fichier {1} non prise en charge, versions prises en charge : {2}
 
@@ -483,6 +498,9 @@ UNABLE_TO_GENERATE_NEW_DATA_BEFORE=impossible de générer des données avant le
 
 # unable to generate new data after {0}, but data is requested for {1} which is {2,number,0.0##############E0} s after
 UNABLE_TO_GENERATE_NEW_DATA_AFTER=impossible de générer des données après le {0}, données requises pour {1} qui est {2,number,0.0##############E0} s après
+
+# unable to compute elliptic eccentric anomaly from the mean anomaly after {0} iterations
+UNABLE_TO_COMPUTE_ELLIPTIC_ECCENTRIC_ANOMALY=impossible de calculer l''anomalie excentrique elliptique à partir de l''anomalie moyenne après {0} itérations
 
 # unable to compute hyperbolic eccentric anomaly from the mean anomaly after {0} iterations
 UNABLE_TO_COMPUTE_HYPERBOLIC_ECCENTRIC_ANOMALY=impossible de calculer l''anomalie excentrique hyperbolique à partir de l''anomalie moyenne après {0} itérations
@@ -570,6 +588,9 @@ CCSDS_SENSOR_INDEX_ALREADY_USED=index de capteur {0} déjà utilisé
 
 # missing sensor index {0}
 CCSDS_MISSING_SENSOR_INDEX=index de capteur {0} manquant
+
+# cannot use optional CCSDS value because not present in file
+CCSDS_MISSING_OPTIONAL_VALUE=la valeur optionnelle ne peut pas être utilisée car non présente dans le fichier
 
 # inconsistent number of elements: expected {0}, got {1}
 INCONSISTENT_NUMBER_OF_ELEMENTS=nombre d''éléments incohérent, {0} attendus pour {1} fournis
@@ -747,8 +768,11 @@ NON_COPLANAR_POINTS=les observations ne sont pas dans le même plan
 # invalid parameter {0}: {1} not in range [{2}, {3}]
 INVALID_PARAMETER_RANGE=paramètre invalide {0} : {1} n''est pas dans l''intervalle [{2}, {3}]
 
-# The parameter {0} should not be null in {1}
-PARAMETER_NOT_SET=Le paramètre {0} de {1} est null
+# no reference values have been set
+NO_REFERENCE_VALUES_SET=le coefficient de frottement n''a pas été initialisé
+
+# missing reference value from {0} to {1}
+MISSING_REFERENCE_VALUE=coefficient de frottement manquant entre {0} et {1}
 
 # {0} is not implemented
 FUNCTION_NOT_IMPLEMENTED={0} n''est pas implémenté
@@ -925,10 +949,13 @@ WRONG_EOP_INTERPOLATION_DEGREE=le degré d''interpolation pour les EOP devrait �
 WALKER_INCONSISTENT_PLANES=le nombre {0} de plans est incohérent avec le nombre {1} total de satellites pour une constellation de Walker
 
 # Infinite value appears during computation of atmospheric density in NRLMSISE00 model
-INFINITE_NRLMSISE00_DENSITY=Valeur infinie lors du calcul de la densité atmosphérique dans le modèle NRLMSISE00
+INFINITE_NRLMSISE00_DENSITY=valeur infinie lors du calcul de la densité atmosphérique dans le modèle NRLMSISE00
 
 # Propagator builder cannot be cloned
-PROPAGATOR_BUILDER_NOT_CLONEABLE=Le constructeur de propagateur ne peut pas être cloné
+PROPAGATOR_BUILDER_NOT_CLONEABLE=le constructeur de propagateur ne peut pas être cloné
+
+# Orbital parameter factory cannot be cloned
+ORBITAL_PARAMETER_FACTORY_NOT_CLONEABLE=le constructeur de paramètres orbitaux ne peut pas être cloné
 
 # field "{0}" is too long, maximum length is {1} characters
 FIELD_TOO_LONG=le champ « {0} » est trop long, la longueur maximale est de {1} caractères
@@ -956,3 +983,165 @@ LINE_NEVER_CROSSES_ALTITUDE=la ligne ne franchit jamais l''altitude {0}
 
 # body shape must be a one-axis ellipsoid
 BODY_SHAPE_MUST_BE_A_ONE_AXIS_ELLIPSOID=le corps devrait être un ellipsoïde à axe de symétrie
+
+# missing time system definition in file {0}
+MISSING_TIME_SYSTEM_DEFINITION=définition de temps système manquante dans le fichier {0}
+
+# wrong stations numbers in file {0}, expected {1}, got {2}
+WRONG_STATIONS_NUMBER=nombre de stations erroné dans le fichier {0}, {1} attendues, {2} définies
+
+# wrong satellites numbers in file {0}, expected {1}, got {2}
+WRONG_SATELLITES_NUMBER=nombre de satellites erroné dans le fichier {0}, {1} attendus, {2} définis
+
+# invalid format: width = {0}, precision = {1}
+INVALID_FORMAT=format invalide : taille = {0}, précision = {1}
+
+# width exceeded: value {0} cannot fit in a field {1} characters wide
+WIDTH_EXCEEDED=dépassement de capacité : la valeur {0} ne peut pas tenir dans un champ limité à {1} caractères
+
+# output {0} has already been closed
+OUTPUT_ALREADY_CLOSED=la sortie {0} a déjà été fermée
+
+# Householder solver failed to converge after {0} iterations
+LAMBERT_HOUSEHOLDER_DID_NOT_CONVERGE=échec de convergence après {0} itérations dans le solveur de Householder
+
+# correction of perturbed Lambert solution failed to converge after {0} iterations
+LAMBERT_CORRECTION_DID_NOT_CONVERGE=échec de convergence après {0} itérations dans la correction de la solution de Lambert perturbée
+
+# invalid number of revolutions {0} for Lambert problem, a maximum of {1} is possible with the given time of flight
+LAMBERT_INVALID_NUMBER_OF_REVOLUTIONS=nombre de révolutions {0} invalide, le nombre maximum est de {1} pour cette durée de transfert
+
+# invalid number of facets: {0}, it must be an odd number
+NUMBER_OF_FACETS_NOT_ODD={0} facettes est un nombre invalide, le nombre de facettes doit être impair
+
+# Invalid DAF FTP string found in DAF file {0}
+INVALID_DAF_FTPSTR =
+
+# Incomplete DAF comment record found
+INCOMPLETE_DAF_COMMENT_RECORD =
+
+# Incomplete DAF summary record found
+INCOMPLETE_DAF_SUMMARY_RECORD =
+
+# DAF endianness string must be BIG-IEEE or LTL-IEEE, got {0}
+INVALID_DAF_ENDIANNESS =
+
+# DAF file type string must be of the format DAF/XXXX, got {0}
+INVALID_DAF_FILETYPE_STRING =
+
+# Incomplete DAF name record found
+INCOMPLETE_DAF_NAME_RECORD =
+
+# DAF object cannot be null
+NULL_DAF =
+
+# Initial position for two-body propagator is zero
+TWOBODY_ZERO_INITIAL_DISTANCE =
+
+# Initial velocity for two-body propagator is zero
+TWOBODY_ZERO_INITIAL_VELOCITY =
+
+# Rectilinear motion detected in two-body propagator
+TWOBODY_RECTILINEAR_MOTION =
+
+# Two-body propagation numerically unstable
+TWOBODY_UNSTABLE_PROPAGATION =
+
+# GM value cannot be negative
+NEGATIVE_GM =
+
+# Stumpff function order cannot be negative
+STUMPFF_NEGATIVE_ORDER =
+
+# Semilatus rectum cannot be negative
+NEGATIVE_SEMILATUS_RECTUM =
+
+# Eccentricity cannot be negative
+NEGATIVE_ECCENTRICITY =
+
+# Central body radius cannot be negative
+NEGATIVE_CENTRAL_BODY_RADIUS =
+
+# Norm of trajectory pole vector is zero
+ZERO_NORM_TRAJECTORY_POLE_VECTOR =
+
+# Norm of periapsis vector is zero
+ZERO_NORM_PERIAPSIS_VECTOR =
+
+# Norm of central body pole vector is zero
+ZERO_NORM_CENTRAL_BODY_POLE_VECTOR =
+
+# Trajectory pole and periapsis vectors are not orthogonal
+NON_ORTHOGONAL_TRAJECTORY_POLE_PERIAPSIS =
+
+# Semimajor axis cannot be negative
+NEGATIVE_SEMIMAJOR_AXIS =
+
+# Unknown SPK type {0}
+UNKNOWN_SPK_TYPE =
+
+# Unknown SPK subtype code found for SPK segment of type {0}
+UNKNOWN_SPK_SUBTYPE =
+
+# Unexpected number of metadata items in type {0} SPK
+SPK_UNEXPECTED_NUMBER_METADATA =
+
+# Unexpected number of constants in type {0} SPK
+SPK_UNEXPECTED_NUMBER_CONSTANTS =
+
+# Unexpected data packet size in type {0} SPK"
+SPK_UNEXPECTED_DATA_PACKET_SIZE =
+
+# Target date {0} is outside the interval covered by the SPK segment
+SPK_TARGET_DATE_OUTSIDE_INTERVAL =
+
+# Segment does not contain enough data records to perform {0} interpolation ({1} available, at least {2} needed)
+SPK_INTERPOLATION_SEGMENT_TOO_SHORT =
+
+# Unknown PCK segment type {0}.
+UNKNOWN_PCK_TYPE =
+
+# Unexpected number of metadata items in type {0} PCK segment
+PCK_UNEXPECTED_NUMBER_METADATA =
+
+# Unexpected number of constants in type {0} PCK segment
+PCK_UNEXPECTED_NUMBER_CONSTANTS =
+
+# Unexpected data packet size in type {0} PCK segment
+PCK_UNEXPECTED_DATA_PACKET_SIZE =
+
+# Target date {0} is outside the interval covered by the PCK segment
+PCK_TARGET_DATE_OUTSIDE_INTERVAL =
+
+# PCK segment does not contain enough data records to perform {0} interpolation ({1} available, at least {2} needed)
+PCK_INTERPOLATION_SEGMENT_TOO_SHORT =
+
+# Comments require {0} records but DAF file record specifies only {1} reserved records
+DAF_INSUFFICIENT_COMMENT_RECORDS =
+
+# File description string is {0} characters long but should be at most 60 characters
+DAF_TOO_LONG_FILEDESCRIPTION_STRING =
+
+# missing unit for {0} record (line {1} of file {2})
+MISSING_ORBEX_UNIT=unité manquante pour l''enregistrement {0} (ligne {1}, fichier {2})
+
+# expected {0} satellites for time tag {1} but got {2} (line {3} of file {4})
+INCOMPLETE_ORBEX_DATA={0} satellites étaient attendus pour la date {1}, mais {2} ont été vus (ligne {3}, fichier {4})
+
+# wrong number of columns at line {0}, file {1}; {2} columns is not allowed for {3} record
+ORBEX_WRONG_COLUMNS=nombre de colonnes erroné à la ligne {0} du fichier {1} ; les enregistrements {3} n''autorisent pas {2} colonnes
+
+# duplicated satellite {0} (line {1}, file {2})
+DUPLICATED_SATELLITE=satellite {0} dupliqué (ligne {1}, fichier {2})
+
+# out of range index: {0} is not in [{1}, {2}]
+INVALID_INDEX=index invalide : {0} n''est pas dans l''intervalle [{1}, {2}]
+
+# Maximum number of iterations {0} exceeded
+IOD_GOODING_ITERATION_LIMIT_EXCEEDED=Nombre d''itérations {0} dépassant la limite autorisée
+
+# Could not converge after restart
+IOD_GOODING_TOO_MANY_RESTARTS=N'a pas pu convergé après le redémarrage
+
+# attitude transition model {0} does not support backward propagation
+BACKWARD_PROPAGATION_NOT_SUPPORTED_BY_TRANSITION_MODEL=le modèle de transition d''attitude {0} ne permet pas la propagation rétrograde

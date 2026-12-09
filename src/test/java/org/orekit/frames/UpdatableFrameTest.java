@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -32,7 +32,7 @@ public class UpdatableFrameTest {
 
     @Test
     public void testUpdateTransform() {
-        Random random     = new Random(0x2f6769c23e53e96el);
+        Random random     = new Random( 0x2f6769c23e53e96eL);
         UpdatableFrame f0 = new UpdatableFrame(FramesFactory.getGCRF(), Transform.IDENTITY, "dummy");
         AbsoluteDate date = new AbsoluteDate();
 

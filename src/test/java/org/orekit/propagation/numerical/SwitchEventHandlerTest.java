@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,12 @@
  * limitations under the License.
  */
 package org.orekit.propagation.numerical;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
@@ -37,17 +43,18 @@ import org.orekit.forces.ForceModel;
 import org.orekit.forces.ForceModelModifier;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.DateDetector;
-import org.orekit.propagation.events.DetectorModifier;
 import org.orekit.propagation.events.EventDetectionSettings;
 import org.orekit.propagation.events.EventDetector;
 import org.orekit.propagation.events.FieldDateDetector;
-import org.orekit.propagation.events.FieldDetectorModifier;
 import org.orekit.propagation.events.FieldEventDetectionSettings;
 import org.orekit.propagation.events.FieldEventDetector;
+import org.orekit.propagation.events.FieldSingleDateDetector;
+import org.orekit.propagation.events.SingleDateDetector;
+import org.orekit.propagation.events.functions.EventFunction;
 import org.orekit.propagation.events.handlers.ContinueOnEvent;
 import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.events.handlers.FieldContinueOnEvent;
@@ -60,15 +67,9 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.FieldAbsolutePVCoordinates;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.util.Collections;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -78,15 +79,21 @@ class SwitchEventHandlerTest {
 
     @ParameterizedTest
     @EnumSource(value = Action.class)
+    @SuppressWarnings("unchecked")
     void testEventOccurred(final Action action) {
         // GIVEN
         final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
         final NumericalPropagationHarvester harvester = mockHarvester();
         final EventHandler handler = (s, e, i) -> action;
-        final SwitchEventHandler switchEventHandler = buildSwitchEventHandler(mock(ForceModel.class), harvester, handler);
+        final ForceModel mockedForce = mock(ForceModel.class);
+        final List<FieldEventDetector<?>> fieldEventDetectors = new ArrayList<>();
+        fieldEventDetectors.add(new FieldDateDetector<>(GradientField.getField(0)));
+        when(mockedForce.getFieldEventDetectors(Mockito.any(Field.class))).thenReturn(fieldEventDetectors.stream());
+        final SwitchEventHandler switchEventHandler = buildSwitchEventHandler(mockedForce, harvester, handler);
         final SpacecraftState stateAtSwitch = buildAbsoluteState(date, new double[0]);
+        final EventDetector detector = new DateDetector(AbsoluteDate.ARBITRARY_EPOCH);
         // WHEN
-        final Action wrappedAction = switchEventHandler.eventOccurred(stateAtSwitch, new DateDetector(), true);
+        final Action wrappedAction = switchEventHandler.eventOccurred(stateAtSwitch, detector, true);
         // THEN
         assertEquals(action, wrappedAction);
     }
@@ -152,7 +159,7 @@ class SwitchEventHandlerTest {
         final SpacecraftState stateAtSwitch = buildAbsoluteState(date, harvester.toArray(stm.getData()))
                 .addAdditionalData(jacobianName, transposedJacobian[0]);
         when(harvester.getParametersJacobian(stateAtSwitch)).thenReturn(MatrixUtils.createRealMatrix(transposedJacobian).transpose());
-        final EventDetector eventDetector = forceWithDetectors.getEventDetectors().collect(Collectors.toList()).get(0);
+        final EventDetector eventDetector = forceWithDetectors.getEventDetectors().toList().getFirst();
         // WHEN
         preprocessSwitchHandler(switchEventHandler, stateAtSwitch, eventDetector);
         final SpacecraftState resetState = switchEventHandler.resetState(eventDetector, stateAtSwitch);
@@ -167,11 +174,11 @@ class SwitchEventHandlerTest {
         final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
         final RealMatrix stm = buildStm();
         final NumericalPropagationHarvester harvester = mockHarvester();
-        final SpacecraftState stateAtSwitch = buildOrbitState(date, OrbitType.CARTESIAN, harvester.toArray(stm.getData()));
+        final SpacecraftState stateAtSwitch = buildOrbitState(date, OrbitParamsType.CARTESIAN, harvester.toArray(stm.getData()));
         final ForceModel forceWithDetectors = getForceModelWithoutSwitch(stateAtSwitch.getPVCoordinates());
         final SwitchEventHandler switchEventHandler = buildSwitchEventHandler(forceWithDetectors, harvester,
                 new ResetDerivativesOnEvent());
-        final EventDetector eventDetector = forceWithDetectors.getEventDetectors().collect(Collectors.toList()).get(0);
+        final EventDetector eventDetector = forceWithDetectors.getEventDetectors().toList().getFirst();
         // WHEN
         preprocessSwitchHandler(switchEventHandler, stateAtSwitch, eventDetector);
         final SpacecraftState resetState = switchEventHandler.resetState(mock(EventDetector.class), stateAtSwitch);
@@ -192,15 +199,15 @@ class SwitchEventHandlerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(OrbitType.class)
-    void testResetState(final OrbitType orbitType) {
+    @EnumSource(OrbitParamsType.class)
+    void testResetState(final OrbitParamsType orbitParamsType) {
         // GIVEN
         final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
         final Vector3D accelerationBefore = Vector3D.MINUS_I;
         final Vector3D accelerationAfter = new Vector3D(1, 2, 3);
         final RealMatrix originalStm = buildStm();
         final NumericalPropagationHarvester harvester = mockHarvester();
-        final SpacecraftState stateAtSwitch = buildOrbitState(date, orbitType, harvester.toArray(originalStm.getData()));
+        final SpacecraftState stateAtSwitch = buildOrbitState(date, orbitParamsType, harvester.toArray(originalStm.getData()));
         final ForceModel forceWithDetectors = getForceModel(accelerationBefore, accelerationAfter, stateAtSwitch.getPVCoordinates());
         final SwitchEventHandler switchEventHandler = buildSwitchEventHandler(forceWithDetectors, harvester,
                 new ResetDerivativesOnEvent());
@@ -210,7 +217,7 @@ class SwitchEventHandlerTest {
         final SpacecraftState resetState = switchEventHandler.resetState(eventDetector, stateAtSwitch);
         // THEN
         compareStatesWithoutAdditionalVariables(stateAtSwitch, resetState);
-        if (orbitType == OrbitType.CARTESIAN) {
+        if (orbitParamsType == OrbitParamsType.CARTESIAN) {
             final GradientField field = GradientField.getField(8);
             final RealMatrix actualStm = harvester.toSquareMatrix(resetState.getAdditionalState(STM_NAME));
             final FieldPTimeStampedVDetector<Gradient> fieldDetector = new FieldPTimeStampedVDetector<>(field, stateAtSwitch.getPVCoordinates());
@@ -304,22 +311,24 @@ class SwitchEventHandlerTest {
         final NumericalTimeDerivativesEquations equations = new NumericalTimeDerivativesEquations(null,
                 null, Collections.singletonList(forceModel));
         final AttitudeProvider attitudeProvider = new FrameAlignedProvider(Rotation.IDENTITY);
-        return new SwitchEventHandler(handler, harvester, equations, attitudeProvider);
+        final GradientField field = GradientField.getField(8);
+        return new SwitchEventHandler(handler, harvester, equations, attitudeProvider,
+                forceModel.getFieldEventDetectors(field).collect(Collectors.toList()));
     }
 
     private static SpacecraftState buildAbsoluteState(final AbsoluteDate date, final double[] stmArray) {
-        final PVCoordinates pvCoordinates = buildOrbitState(date, OrbitType.CARTESIAN, stmArray).getPVCoordinates();
+        final PVCoordinates pvCoordinates = buildOrbitState(date, OrbitParamsType.CARTESIAN, stmArray).getPVCoordinates();
         final AbsolutePVCoordinates absolutePVCoordinates = new AbsolutePVCoordinates(FramesFactory.getEME2000(), date,
                 pvCoordinates);
         return new SpacecraftState(absolutePVCoordinates).addAdditionalData(STM_NAME, stmArray);
     }
 
-    private static SpacecraftState buildOrbitState(final AbsoluteDate date, final OrbitType orbitType,
+    private static SpacecraftState buildOrbitState(final AbsoluteDate date, final OrbitParamsType orbitParamsType,
                                                    final double[] stmArray) {
         final PVCoordinates pvCoordinates = new PVCoordinates(new Vector3D(7e6, 3e3, -1e2), new Vector3D(-1e2, 7e3, 1e1));
         final CartesianOrbit cartesianOrbit = new CartesianOrbit(new TimeStampedPVCoordinates(date, pvCoordinates),
                 FramesFactory.getEME2000(), Constants.EGM96_EARTH_MU);
-        return new SpacecraftState(orbitType.convertType(cartesianOrbit)).addAdditionalData(STM_NAME, stmArray);
+        return new SpacecraftState(orbitParamsType.convertType(cartesianOrbit)).addAdditionalData(STM_NAME, stmArray);
     }
 
     private static NumericalPropagationHarvester mockHarvester() {
@@ -362,6 +371,28 @@ class SwitchEventHandlerTest {
         }
 
         @Override
+        public EventFunction getEventFunction() {
+            return new EventFunction() {
+                @Override
+                public double value(SpacecraftState s) {
+                    final PVCoordinates relativePV = new PVCoordinates(s.getPosition().subtract(pvCoordinates.getPosition()),
+                            s.getPVCoordinates().getVelocity().subtract(pvCoordinates.getVelocity()));
+                    final Vector3D relativePosition = relativePV.getPosition();
+                    final Vector3D relativeVelocity = relativePV.getVelocity();
+                    return s.durationFrom(pvCoordinates.getDate())
+                            + relativePosition.getX() + (relativePosition.getY() + relativePosition.getZ())
+                            + relativeVelocity.getX() + (relativeVelocity.getY()) + (relativeVelocity.getZ());
+                }
+
+                @Override
+                @SuppressWarnings("unchecked")
+                public <S extends CalculusFieldElement<S>> S value(FieldSpacecraftState<S> fieldState) {
+                    return (S) g((FieldSpacecraftState<T>) fieldState);
+                }
+            };
+        }
+
+        @Override
         public T g(FieldSpacecraftState<T> s) {
             final FieldPVCoordinates<T> relativePV = new FieldPVCoordinates<>(s.getPosition().subtract(pvCoordinates.getPosition()),
                     s.getPVCoordinates().getVelocity().subtract(pvCoordinates.getVelocity()));
@@ -392,32 +423,12 @@ class SwitchEventHandlerTest {
 
             @Override
             public Stream<EventDetector> getEventDetectors() {
-                return Stream.of(new DetectorModifier() {
-                    @Override
-                    public boolean dependsOnTimeOnly() {
-                        return false;
-                    }
-
-                    @Override
-                    public EventDetector getDetector() {
-                        return new DateDetector(date);
-                    }
-                });
+                return Stream.of(new SingleDateDetector(date));
             }
 
             @Override
             public <T extends CalculusFieldElement<T>> Stream<FieldEventDetector<T>> getFieldEventDetectors(Field<T> field) {
-                return Stream.of(new FieldDetectorModifier<T>() {
-                    @Override
-                    public boolean dependsOnTimeOnly() {
-                        return false;
-                    }
-
-                    @Override
-                    public FieldEventDetector<T> getDetector() {
-                        return new FieldDateDetector<>(new FieldAbsoluteDate<>(field, date));
-                    }
-                });
+                return Stream.of(new FieldSingleDateDetector<>(field, date));
             }
         };
     }
@@ -436,11 +447,6 @@ class SwitchEventHandlerTest {
         }
 
         @Override
-        public boolean dependsOnPositionOnly() {
-            return false;
-        }
-
-        @Override
         public Vector3D acceleration(SpacecraftState s, double[] parameters) {
             return s.getDate().isBeforeOrEqualTo(switchDate) ? accelerationBefore : accelerationAfter;
         }
@@ -450,9 +456,5 @@ class SwitchEventHandlerTest {
             return null;
         }
 
-        @Override
-        public List<ParameterDriver> getParametersDrivers() {
-            return Collections.emptyList();
-        }
     }
 }

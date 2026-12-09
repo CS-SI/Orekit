@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,19 +16,17 @@
  */
 package org.orekit.propagation.conversion;
 
+import java.util.List;
+
 import org.orekit.attitudes.AttitudeProvider;
 import org.orekit.estimation.leastsquares.AbstractBatchLSModel;
 import org.orekit.estimation.leastsquares.ModelObserver;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.frames.Frame;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
-import org.orekit.orbits.PositionAngleType;
+import org.orekit.orbits.OrbitalState;
+import org.orekit.orbits.OrbitalStateFactory;
 import org.orekit.propagation.Propagator;
-import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.ParameterDriversList;
-
-import java.util.List;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 /** This interface is the top-level abstraction to build propagators for conversion.
  * @author Pascal Parraud
@@ -75,52 +73,17 @@ public interface PropagatorBuilder extends Cloneable {
      */
     AttitudeProvider getAttitudeProvider();
 
-    /** Get the orbit type expected for the 6 first parameters in
-     * {@link #buildPropagator(double[])}.
-     * @return orbit type to use in {@link #buildPropagator(double[])}
-     * @see #buildPropagator(double[])
-     * @see #getPositionAngleType()
-     * @since 7.1
+    /** Get the orbital parameters factory.
+     * @return orbital parameters factory
+     * @since 14.0
      */
-    OrbitType getOrbitType();
-
-    /** Get the position angle type expected for the 6 first parameters in
-     * {@link #buildPropagator(double[])}.
-     * @return position angle type to use in {@link #buildPropagator(double[])}
-     * @see #buildPropagator(double[])
-     * @see #getOrbitType()
-     * @since 7.1
-     */
-    PositionAngleType getPositionAngleType();
-
-    /** Get the date of the initial orbit.
-     * @return date of the initial orbit
-     */
-    AbsoluteDate getInitialOrbitDate();
-
-    /** Get the frame in which the orbit is propagated.
-     * @return frame in which the orbit is propagated
-     */
-    Frame getFrame();
-
-    /** Get the central attraction coefficient (µ - m³/s²) value.
-     * @return the central attraction coefficient (µ - m³/s²) value
-     * @since 12.0
-     */
-    double getMu();
+    OrbitalStateFactory<? extends OrbitalState> getOrbitalStateFactory();
 
     /** Get the initial mass.
      * @return the mass (kg)
      * @since 13.0
      */
     double getMass();
-
-    /** Get the drivers for the configurable orbital parameters.
-     * Orbital drivers should have only 1 value estimated (1 span)
-     * @return drivers for the configurable orbital parameters
-     * @since 8.0
-     */
-    ParameterDriversList getOrbitalParametersDrivers();
 
     /** Get the drivers for the configurable propagation parameters.
      * <p>
@@ -137,4 +100,26 @@ public interface PropagatorBuilder extends Cloneable {
      */
     void resetOrbit(Orbit newOrbit);
 
+    /** Create a copy of this propagator builder.
+     * <p>
+     * The copy is a distinct instance holding its own parameter drivers, hence
+     * resetting the orbit of one of the two builders does not affect the other one.
+     * <p>
+     * Beware however that drivers are permanently bound together by name as soon as
+     * they are added to a common {@link ParameterDriversList}, which happens for
+     * instance when several builders are given to the same orbit determination
+     * engine. As a builder and its copy use the same driver names, in such a case
+     * setting the value of a driver of one builder also sets the value of the
+     * corresponding driver of the other builder. Drivers must therefore be renamed
+     * if both builders are to be estimated independently.
+     * <p>
+     * This method is explicitly declared here, and not inherited from
+     * {@link Object#clone()} which is {@code protected}, so that generic code
+     * handling propagator builders through this interface can copy them without
+     * casting to the implementation type.
+     *
+     * @return a copy of this propagator builder
+     * @since 14.0
+     */
+    PropagatorBuilder clone();
 }

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -50,7 +50,7 @@ import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -67,7 +67,7 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeSpanMap;
 
 import java.util.List;
@@ -200,7 +200,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         }
     }
 
-    /** Test that the getParameterDrivers method is working as expected
+    /** Test that the getParametersDrivers method is working as expected
      * on an IsotropicDrag-based (ie. spherical) TimeSpanDragForce model.
      */
     @Test
@@ -217,12 +217,12 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // -----------------------
         double dragArea = 2.;
         double dragCd0 = 0.;
-        TimeSpanDragForce forceModel = new TimeSpanDragForce(atmosphere, new IsotropicDrag(dragArea, dragCd0));
+        TimeSpanDragForce forceModel = new TimeSpanDragForce(atmosphere, new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd0).build());
         Assertions.assertFalse(forceModel.dependsOnPositionOnly());
         List<ParameterDriver> drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(2,  drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
-        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(0).getName());
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
+        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.getFirst().getName());
         Assertions.assertEquals(dragCd0,  drivers.get(1).getValue(), 0.);
         Assertions.assertEquals(DragSensitive.DRAG_COEFFICIENT,  drivers.get(1).getName());
 
@@ -230,8 +230,8 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         IsotropicDrag isoDrag = (IsotropicDrag) forceModel.getDragSensitive(date);
         drivers = isoDrag.getDragParametersDrivers();
         Assertions.assertEquals(2, drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
-        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(0).getName());
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
+        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.getFirst().getName());
         Assertions.assertEquals(dragCd0,  drivers.get(1).getValue(), 0.);
         Assertions.assertEquals(DragSensitive.DRAG_COEFFICIENT,  drivers.get(1).getName());
 
@@ -241,9 +241,9 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         double dragCd2 = 2.;
         double dt = 120.;
         // Build the force model
-        isoDrag = new IsotropicDrag(dragArea, dragCd0);
-        IsotropicDrag isoDrag1 = new IsotropicDrag(dragArea, dragCd1);
-        IsotropicDrag isoDrag2 = new IsotropicDrag(dragArea, dragCd2);
+        isoDrag = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd0).build();
+        IsotropicDrag isoDrag1 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd1).build();
+        IsotropicDrag isoDrag2 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd2).build();
         forceModel = new TimeSpanDragForce(atmosphere, isoDrag);
         forceModel.addDragSensitiveValidAfter(isoDrag1, date.shiftedBy(dt));
         forceModel.addDragSensitiveValidBefore(isoDrag2, date.shiftedBy(-dt));
@@ -251,9 +251,9 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Extract the drivers and check their values and names
         drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(6,  drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
         Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR + TimeSpanDragForce.DATE_BEFORE + date.shiftedBy(-dt).toString(utc),
-                            drivers.get(0).getName());
+                            drivers.getFirst().getName());
         Assertions.assertEquals(dragCd2,  drivers.get(1).getValue(), 0.);
         Assertions.assertEquals(DragSensitive.DRAG_COEFFICIENT + TimeSpanDragForce.DATE_BEFORE + date.shiftedBy(-dt).toString(utc),
                             drivers.get(1).getName());
@@ -284,8 +284,8 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Add a custom-named driver
         // ------------
         double dragCd3 = 3.;
-        IsotropicDrag isoDrag3 = new IsotropicDrag(dragArea, dragCd3);
-        isoDrag3.getDragParametersDrivers().get(0).setName("custom-fact");
+        IsotropicDrag isoDrag3 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd3).build();
+        isoDrag3.getDragParametersDrivers().getFirst().setName("custom-fact");
         isoDrag3.getDragParametersDrivers().get(1).setName("custom-Cd");
         forceModel.addDragSensitiveValidAfter(isoDrag3, date.shiftedBy(2. * dt));
         drivers = forceModel.getParametersDrivers();
@@ -336,8 +336,8 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
 
         // Initialize force model (first coef is valid at all epochs)
         final double dragCd  = 1.2;
-        final IsotropicDrag isotropicDrag = new IsotropicDrag(dragArea, dragCd);
-        isotropicDrag.getDragParametersDrivers().get(0).setName("Cd");
+        final IsotropicDrag isotropicDrag = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd).build();
+        isotropicDrag.getDragParametersDrivers().getFirst().setName("Cd");
         final TimeSpanDragForce forceModel = new TimeSpanDragForce(atmosphere, isotropicDrag, TimeScalesFactory.getUTC());
 
 
@@ -345,16 +345,16 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         final double dragCd2 = 3.;
         final double dt2 = 4 * 3600.;
         final AbsoluteDate date2 = date.shiftedBy(dt2);
-        final IsotropicDrag isotropicDrag2 = new IsotropicDrag(dragArea, dragCd2);
-        isotropicDrag2.getDragParametersDrivers().get(0).setName("Cd2");
+        final IsotropicDrag isotropicDrag2 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd2).build();
+        isotropicDrag2.getDragParametersDrivers().getFirst().setName("Cd2");
         forceModel.addDragSensitiveValidAfter(isotropicDrag2, date2);
 
         // Before t3 = t - 1day
         final double dragCd3 = 3.;
         final double dt3 = -86400.;
         final AbsoluteDate date3 = date.shiftedBy(dt3);
-        final IsotropicDrag isotropicDrag3 = new IsotropicDrag(dragArea, dragCd3);
-        isotropicDrag3.getDragParametersDrivers().get(0).setName("Cd3");
+        final IsotropicDrag isotropicDrag3 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd3).build();
+        isotropicDrag3.getDragParametersDrivers().getFirst().setName("Cd3");
         forceModel.addDragSensitiveValidBefore(isotropicDrag3, date3);
 
 
@@ -402,8 +402,8 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
 
         // Initialize force model (first coef is valid at all epochs)
         final double dragCd  = 1.2;
-        final IsotropicDrag isotropicDrag = new IsotropicDrag(dragArea, dragCd);
-        isotropicDrag.getDragParametersDrivers().get(0).setName("Cd");
+        final IsotropicDrag isotropicDrag = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd).build();
+        isotropicDrag.getDragParametersDrivers().getFirst().setName("Cd");
         final TimeSpanDragForce forceModel = new TimeSpanDragForce(atmosphere, isotropicDrag, TimeScalesFactory.getUTC());
 
 
@@ -411,16 +411,16 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         final double dragCd2 = 3.;
         final double dt2 = 4 * 3600.;
         final AbsoluteDate date2 = date.shiftedBy(dt2);
-        final IsotropicDrag isotropicDrag2 = new IsotropicDrag(dragArea, dragCd2);
-        isotropicDrag2.getDragParametersDrivers().get(0).setName("Cd2");
+        final IsotropicDrag isotropicDrag2 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd2).build();
+        isotropicDrag2.getDragParametersDrivers().getFirst().setName("Cd2");
         forceModel.addDragSensitiveValidAfter(isotropicDrag2, date2);
 
         // Before t3 = t - 1day
         final double dragCd3 = 3.;
         final double dt3 = -86400.;
         final AbsoluteDate date3 = date.shiftedBy(dt3);
-        final IsotropicDrag isotropicDrag3 = new IsotropicDrag(dragArea, dragCd3);
-        isotropicDrag3.getDragParametersDrivers().get(0).setName("Cd3");
+        final IsotropicDrag isotropicDrag3 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd3).build();
+        isotropicDrag3.getDragParametersDrivers().getFirst().setName("Cd3");
         forceModel.addDragSensitiveValidBefore(isotropicDrag3, date3);
 
 
@@ -448,7 +448,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         {
 
         // Initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -457,7 +457,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, i , omega, OMEGA,
                                          0, PositionAngleType.MEAN, FramesFactory.getEME2000(), date,
                                          Constants.EIGEN5C_EARTH_MU);
-        OrbitType integrationType = OrbitType.CARTESIAN;
+        OrbitParamsType integrationType = OrbitParamsType.CARTESIAN;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(0.01).getTolerances(orbit, integrationType);
 
 
@@ -472,9 +472,9 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         double dragCd2 = 3.;
         double dt = 1. * 3600.;
         // Build the force model
-        IsotropicDrag isoDrag0 = new IsotropicDrag(dragArea, dragCd0);
-        IsotropicDrag isoDrag1 = new IsotropicDrag(dragArea, dragCd1);
-        IsotropicDrag isoDrag2 = new IsotropicDrag(dragArea, dragCd2);
+        IsotropicDrag isoDrag0 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd0).build();
+        IsotropicDrag isoDrag1 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd1).build();
+        IsotropicDrag isoDrag2 = new IsotropicDragBuilder(dragArea).addDragCoeff(dragCd2).build();
         TimeSpanDragForce forceModel = new TimeSpanDragForce(atmosphere, isoDrag0);
         forceModel.addDragSensitiveValidAfter(isoDrag1, date.shiftedBy(dt));
         forceModel.addDragSensitiveValidBefore(isoDrag2, date.shiftedBy(-dt));
@@ -483,7 +483,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         NumericalPropagator propagator =
                         new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                                tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         propagator.addForceModel(forceModel);
         SpacecraftState state0 = new SpacecraftState(orbit);
         // Set target date to 0.5*dt to be inside 1st drag model
@@ -494,7 +494,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Check state derivatives inside 2nd IsotropicDrag model
         propagator = new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                             tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         propagator.addForceModel(forceModel);
         // Set target date to 1.5*dt to be inside 2nd drag model
         // The further away we are from the initial date, the greater the checkTolerance parameter must be set
@@ -504,7 +504,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Check state derivatives inside 3rd IsotropicDrag model
         propagator = new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                             tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         propagator.addForceModel(forceModel);
         // Set target date to *1.5*dt to be inside 3rd drag model
         // The further away we are from the initial date, the greater the checkTolerance parameter must be set
@@ -512,7 +512,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
                            1e3, tolerances[0], 6.0e-9);
     }
 
-    /** Test that the getParameterDrivers method is working as expected
+    /** Test that the getParametersDrivers method is working as expected
      * on an BoxAndSolarArraySpacecraft-based TimeSpanDragForce model.
      * Here only the drag coefficient is modeled.
      */
@@ -538,15 +538,15 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         Assertions.assertFalse(forceModel.dependsOnPositionOnly());
         List<ParameterDriver> drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(1,  drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
-        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(0).getName());
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
+        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.getFirst().getName());
 
         // Extract drag model at an arbitrary epoch and check it is the one added
         BoxAndSolarArraySpacecraft box = (BoxAndSolarArraySpacecraft) forceModel.getDragSensitive(date);
         drivers = box.getDragParametersDrivers();
         Assertions.assertEquals(1, drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
-        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(0).getName());
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
+        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.getFirst().getName());
 
         // 3 BoxAndSolarArraySpacecraft models added, with one "default" in the middle
         // ----------------------------------------------
@@ -569,9 +569,9 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Extract the drivers and check their values and names
         drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(3,  drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
         Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR + TimeSpanDragForce.DATE_BEFORE + date.shiftedBy(-dt).toString(utc),
-                                drivers.get(0).getName());
+                                drivers.getFirst().getName());
 
         Assertions.assertEquals(1.0,  drivers.get(1).getValue(), 0.);
         Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(1).getName());
@@ -600,7 +600,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
                                                                          sun, 20.0, Vector3D.PLUS_J,
                                                                          dragCd3, 0.0,
                                                                          0.7, 0.2);
-        box3.getDragParametersDrivers().get(0).setName("custom-Cd");
+        box3.getDragParametersDrivers().getFirst().setName("custom-Cd");
         forceModel.addDragSensitiveValidAfter(box3, date.shiftedBy(2. * dt));
         drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(4,  drivers.size());
@@ -608,7 +608,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         Assertions.assertEquals("custom-Cd", drivers.get(3).getName());
     }
 
-    /** Test that the getParameterDrivers method is working as expected
+    /** Test that the getParametersDrivers method is working as expected
      * on an BoxAndSolarArraySpacecraft-based TimeSpanDragForce model.
      * Here both drag and lift coefficients are modeled.
      */
@@ -635,15 +635,15 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         Assertions.assertFalse(forceModel.dependsOnPositionOnly());
         List<ParameterDriver> drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(1,  drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
-        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(0).getName());
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
+        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.getFirst().getName());
 
         // Extract drag model at an arbitrary epoch and check it is the one added
         BoxAndSolarArraySpacecraft box = (BoxAndSolarArraySpacecraft) forceModel.getDragSensitive(date);
         drivers = box.getDragParametersDrivers();
         Assertions.assertEquals(1, drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
-        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(0).getName());
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
+        Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.getFirst().getName());
 
         // 3 BoxAndSolarArraySpacecraft models added, with one "default" in the middle
         // ----------------------------------------------
@@ -668,9 +668,9 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Extract the drivers and check their values and names
         drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(3,  drivers.size());
-        Assertions.assertEquals(1.0,  drivers.get(0).getValue(), 0.);
+        Assertions.assertEquals(1.0,  drivers.getFirst().getValue(), 0.);
         Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR + TimeSpanDragForce.DATE_BEFORE + date.shiftedBy(-dt).toString(utc),
-                                drivers.get(0).getName());
+                                drivers.getFirst().getName());
 
         Assertions.assertEquals(1.0,  drivers.get(1).getValue(), 0.);
         Assertions.assertEquals(DragSensitive.GLOBAL_DRAG_FACTOR,  drivers.get(1).getName());
@@ -701,7 +701,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
                                                                          sun, 20.0, Vector3D.PLUS_J,
                                                                          dragCd3, dragCl3,
                                                                          0.7, 0.2);
-        box3.getDragParametersDrivers().get(0).setName("custom-Cd");
+        box3.getDragParametersDrivers().getFirst().setName("custom-Cd");
         forceModel.addDragSensitiveValidAfter(box3, date.shiftedBy(2. * dt));
         drivers = forceModel.getParametersDrivers();
         Assertions.assertEquals(4,  drivers.size());
@@ -748,7 +748,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         final BoxAndSolarArraySpacecraft box2 = new BoxAndSolarArraySpacecraft(1.5, 2.0, 1.8,
                                                                                sun, 20.0, Vector3D.PLUS_J,
                                                                                dragCd2, dragCl2, 0.7, 0.2);
-        box2.getDragParametersDrivers().get(0).setName("factor2");
+        box2.getDragParametersDrivers().getFirst().setName("factor2");
         forceModel.addDragSensitiveValidAfter(box2, date2);
 
         // Before t3 = 1day
@@ -759,7 +759,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         final BoxAndSolarArraySpacecraft box3 = new BoxAndSolarArraySpacecraft(1.5, 2.0, 1.8,
                                                                                sun, 20.0, Vector3D.PLUS_J,
                                                                                dragCd3, dragCl3, 0.7, 0.2);
-        box3.getDragParametersDrivers().get(0).setName("factor3");
+        box3.getDragParametersDrivers().getFirst().setName("factor3");
         forceModel.addDragSensitiveValidBefore(box3, date3);
 
         Assertions.assertFalse(forceModel.dependsOnPositionOnly());
@@ -820,7 +820,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         final BoxAndSolarArraySpacecraft box2 = new BoxAndSolarArraySpacecraft(1.5, 2.0, 1.8,
                                                                                sun, 20.0, Vector3D.PLUS_J,
                                                                                dragCd2, dragCl2, 0.7, 0.2);
-        box2.getDragParametersDrivers().get(0).setName("factor2");
+        box2.getDragParametersDrivers().getFirst().setName("factor2");
         forceModel.addDragSensitiveValidAfter(box2, date2);
 
         // Before t3 = 1day
@@ -831,7 +831,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         final BoxAndSolarArraySpacecraft box3 = new BoxAndSolarArraySpacecraft(1.5, 2.0, 1.8,
                                                                                sun, 20.0, Vector3D.PLUS_J,
                                                                                dragCd3, dragCl3, 0.7, 0.2);
-        box3.getDragParametersDrivers().get(0).setName("factor3");
+        box3.getDragParametersDrivers().getFirst().setName("factor3");
         forceModel.addDragSensitiveValidBefore(box3, date3);
 
         Assertions.assertFalse(forceModel.dependsOnPositionOnly());
@@ -861,7 +861,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         {
 
         // initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -928,7 +928,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         {
 
         // initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -996,7 +996,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         {
 
         // initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -1058,7 +1058,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         {
 
         // initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -1119,7 +1119,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         {
 
         // Initialization
-        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 03, 01),
+        AbsoluteDate date = new AbsoluteDate(new DateComponents(2003, 3, 1),
                                              new TimeComponents(13, 59, 27.816),
                                              TimeScalesFactory.getUTC());
         double i     = FastMath.toRadians(98.7);
@@ -1128,7 +1128,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, i , omega, OMEGA,
                                          0, PositionAngleType.MEAN, FramesFactory.getEME2000(), date,
                                          Constants.EIGEN5C_EARTH_MU);
-        OrbitType integrationType = OrbitType.CARTESIAN;
+        OrbitParamsType integrationType = OrbitParamsType.CARTESIAN;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(0.01).getTolerances(orbit, integrationType);
         CelestialBody sun = CelestialBodyFactory.getSun();
 
@@ -1158,7 +1158,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         NumericalPropagator propagator =
                         new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                                tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         propagator.addForceModel(forceModel);
         SpacecraftState state0 = new SpacecraftState(orbit);
         // Set target date to 0.5*dt to be inside 1st drag model
@@ -1169,7 +1169,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Check state derivatives inside 2nd box model
         propagator = new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                             tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         propagator.addForceModel(forceModel);
         // Set target date to 1.5*dt to be inside 2nd drag model
         // The further away we are from the initial date, the greater the checkTolerance parameter must be set
@@ -1179,7 +1179,7 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
         // Check state derivatives inside 3rd box model
         propagator = new NumericalPropagator(new DormandPrince853Integrator(1.0e-3, 120,
                                                                             tolerances[0], tolerances[1]));
-        propagator.setOrbitType(integrationType);
+        propagator.setOrbitParamsType(integrationType);
         propagator.addForceModel(forceModel);
         // Set target date to *1.5*dt to be inside 3rd drag model
         // The further away we are from the initial date, the greater the checkTolerance parameter must be set
@@ -1228,15 +1228,15 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
                         new ClassicalRungeKuttaFieldIntegrator<>(field, zero.add(6));
         ClassicalRungeKuttaIntegrator RIntegrator =
                         new ClassicalRungeKuttaIntegrator(6);
-        OrbitType type = OrbitType.EQUINOCTIAL;
+        OrbitParamsType type = OrbitParamsType.EQUINOCTIAL;
 
         // Field and classical numerical propagators
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
 
@@ -1331,16 +1331,16 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
                         new ClassicalRungeKuttaFieldIntegrator<>(field, zero.add(6));
         ClassicalRungeKuttaIntegrator RIntegrator =
                         new ClassicalRungeKuttaIntegrator(6);
-        OrbitType type = OrbitType.EQUINOCTIAL;
+        OrbitParamsType type = OrbitParamsType.EQUINOCTIAL;
 
         // Field and classical numerical propagators
-        FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
         FNP.setPositionAngleType(PositionAngleType.TRUE);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(FNP.getOrbitType());
+        NP.setOrbitParamsType(FNP.getOrbitParamsType());
         NP.setPositionAngleType(FNP.getPositionAngleType());
         NP.setInitialState(iSR);
 
@@ -1436,15 +1436,15 @@ class TimeSpanDragForceTest extends AbstractLegacyForceModelTest {
                         new ClassicalRungeKuttaFieldIntegrator<>(field, zero.add(6));
         ClassicalRungeKuttaIntegrator RIntegrator =
                         new ClassicalRungeKuttaIntegrator(6);
-        OrbitType type = OrbitType.EQUINOCTIAL;
+        OrbitParamsType type = OrbitParamsType.EQUINOCTIAL;
 
         // Field and classical numerical propagators
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
 

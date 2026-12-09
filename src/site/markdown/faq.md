@@ -1,4 +1,4 @@
-<!--- Copyright 2002-2025 CS GROUP
+<!--- Copyright 2002-2026 CS GROUP
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
   You may obtain a copy of the License at
@@ -176,6 +176,7 @@ Math to Hipparchus
   Orekit 13.1.8  | Hipparchus          4.0.3
   Orekit 13.1.9  | Hipparchus          4.0.3
   Orekit 13.1.10 | Hipparchus          4.0.3
+  Orekit 14.0   | Hipparchus          5.0
 
 
 ### Maven failed to compile Orekit and complained about a missing artifact.

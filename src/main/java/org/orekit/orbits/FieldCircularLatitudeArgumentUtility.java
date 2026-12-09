@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -33,6 +33,9 @@ public class FieldCircularLatitudeArgumentUtility {
 
     /** Tolerance for stopping criterion in iterative conversion from mean to eccentric angle. */
     private static final double TOLERANCE_CONVERGENCE = 1.0e-11;
+
+    /** Tolerance for stopping criterion in iterative conversion from mean to eccentric angle. */
+    private static final double TOLERANCE_RELATIVE_CONVERGENCE = 1.0e-13;
 
     /** Maximum number of iterations in iterative conversion from mean to eccentric angle. */
     private static final int MAXIMUM_ITERATION = 50;
@@ -89,7 +92,7 @@ public class FieldCircularLatitudeArgumentUtility {
      * @return intermediate variable referred to as epsilon.
      */
     private static <T extends CalculusFieldElement<T>> T eccentricAndTrueEpsilon(final T ex, final T ey) {
-        return (ex.square().negate().subtract(ey.square()).add(1.)).sqrt();
+        return ex.square().negate().subtract(ey.square()).add(1.).sqrt();
     }
 
     /**
@@ -101,7 +104,7 @@ public class FieldCircularLatitudeArgumentUtility {
      * @return arc-tangent of ratio of inputs times two.
      */
     private static <T extends CalculusFieldElement<T>> T eccentricAndTrueAtan(final T num, final T den) {
-        return (num.divide(den)).atan().multiply(2);
+        return num.divide(den).atan().multiply(2);
     }
 
     /**
@@ -135,7 +138,8 @@ public class FieldCircularLatitudeArgumentUtility {
             alphaEMalphaM  = alphaEMalphaM.subtract(shift);
             alphaE         = alphaM.add(alphaEMalphaM);
 
-            hasConverged = FastMath.abs(shift.getReal()) <= TOLERANCE_CONVERGENCE;
+            hasConverged = FastMath.norm(shift) <= TOLERANCE_CONVERGENCE ||
+                           shift.isSmall(alphaEMalphaM, TOLERANCE_RELATIVE_CONVERGENCE);
         } while (++iter < MAXIMUM_ITERATION && !hasConverged);
 
         if (!hasConverged) {

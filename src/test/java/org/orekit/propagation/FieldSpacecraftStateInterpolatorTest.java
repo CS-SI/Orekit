@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -50,7 +50,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.FieldOrbitHermiteInterpolator;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.analytical.FieldEcksteinHechlerPropagator;
 import org.orekit.propagation.numerical.FieldNumericalPropagator;
@@ -60,7 +60,6 @@ import org.orekit.time.AbstractTimeInterpolator;
 import org.orekit.time.DateComponents;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeInterpolator;
-import org.orekit.time.FieldTimeStamped;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.time.TimeStampedField;
@@ -342,10 +341,10 @@ class FieldSpacecraftStateInterpolatorTest {
         // Create propagator
         final FieldODEIntegrator<Binary64> integrator = setUpDefaultIntegrator();
 
-        final FieldNumericalPropagator<Binary64> propagator = new FieldNumericalPropagator<>(field, integrator);
+        final FieldNumericalPropagator<Binary64> propagator = new FieldNumericalPropagator<>(integrator);
 
         // Configure propagator
-        propagator.setOrbitType(null);
+        propagator.setOrbitParamsType(null);
 
         // Add forces
         final Frame                                itrf      = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
@@ -375,7 +374,7 @@ class FieldSpacecraftStateInterpolatorTest {
         final Binary64   dP         = new Binary64(1);
         final double     minStep    = 0.001;
         final double     maxStep    = 100;
-        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(dP.getReal()).getTolerances(orbit, OrbitType.CARTESIAN);
+        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(dP.getReal()).getTolerances(orbit, OrbitParamsType.CARTESIAN);
 
         return new DormandPrince853FieldIntegrator<>(field, minStep, maxStep, tolerances[0], tolerances[1]);
     }
@@ -912,7 +911,7 @@ class FieldSpacecraftStateInterpolatorTest {
         }
 
         @Override
-        public List<FieldTimeInterpolator<? extends FieldTimeStamped<Binary64>, Binary64>> getSubInterpolators() {
+        public List<FieldTimeInterpolator<?, Binary64>> getSubInterpolators() {
             return Collections.emptyList();
         }
 

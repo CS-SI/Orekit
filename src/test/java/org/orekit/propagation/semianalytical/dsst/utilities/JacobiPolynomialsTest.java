@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -78,7 +78,7 @@ public class JacobiPolynomialsTest {
         final int maxEccPowTesseralSP = 4;
 
         // Uniform random generator
-        final UniformRandomGenerator gen = new UniformRandomGenerator(new Well1024a(0x366a26b94e520f41l));
+        final UniformRandomGenerator gen = new UniformRandomGenerator(new Well1024a( 0x366a26b94e520f41L));
 
         // Normalizing value for random numbers
         // Using this will guarantee a uniform random number in [-1, 1]

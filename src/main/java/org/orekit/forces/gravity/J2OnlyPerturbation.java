@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -25,15 +25,12 @@ import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvide
 import org.orekit.frames.FieldStaticTransform;
 import org.orekit.frames.Frame;
 import org.orekit.frames.StaticTransform;
+import org.orekit.models.earth.ReferenceEllipsoid;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeScalarFunction;
-import org.orekit.utils.ParameterDriver;
-
-import java.util.Collections;
-import java.util.List;
 
 /** J2-only force model.
  * This class models the oblateness part alone of the central body's potential (degree 2 and order 0),
@@ -63,6 +60,16 @@ public class J2OnlyPerturbation implements ForceModel {
 
     /** Frame where J2 applies. */
     private final Frame frame;
+
+    /** Constructor with {@link TimeScalarFunction}.
+     * It is the user's responsibility to make sure the Field and double versions are consistent with each other.
+     * @param referenceEllipsoid frame where J2 applies
+     * @since 14.0
+     */
+    public J2OnlyPerturbation(final ReferenceEllipsoid referenceEllipsoid) {
+        this(referenceEllipsoid.getGM(), referenceEllipsoid.getEquatorialRadius(), -referenceEllipsoid.getC2n0(1) * FastMath.sqrt(5),
+                referenceEllipsoid.getBodyFrame());
+    }
 
     /** Constructor with {@link TimeScalarFunction}.
      * It is the user's responsibility to make sure the Field and double versions are consistent with each other.
@@ -189,7 +196,7 @@ public class J2OnlyPerturbation implements ForceModel {
      */
     public static Vector3D computeAccelerationInJ2Frame(final Vector3D positionInJ2Frame, final double mu,
                                                         final double rEq, final double j2) {
-        final double squaredRadius = positionInJ2Frame.getNormSq();
+        final double squaredRadius = positionInJ2Frame.getNorm2Sq();
         final double squaredZ = positionInJ2Frame.getZ() * positionInJ2Frame.getZ();
         final double ratioTimesFive = 5. * squaredZ / squaredRadius;
         final double ratioTimesFiveMinusOne = ratioTimesFive - 1.;
@@ -226,7 +233,7 @@ public class J2OnlyPerturbation implements ForceModel {
      */
     public static <T extends CalculusFieldElement<T>> FieldVector3D<T> computeAccelerationInJ2Frame(final FieldVector3D<T> positionInJ2Frame,
                                                                                                     final double mu, final double rEq, final T j2) {
-        final T squaredRadius = positionInJ2Frame.getNormSq();
+        final T squaredRadius = positionInJ2Frame.getNorm2Sq();
         final T squaredZ = positionInJ2Frame.getZ().square();
         final T ratioTimesFive = squaredZ.multiply(5.).divide(squaredRadius);
         final T ratioTimesFiveMinusOne = ratioTimesFive.subtract(1.);
@@ -239,9 +246,4 @@ public class J2OnlyPerturbation implements ForceModel {
         return new FieldVector3D<>(componentX, componentY, componentZ).scalarMultiply(factor);
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public List<ParameterDriver> getParametersDrivers() {
-        return Collections.emptyList();
-    }
 }

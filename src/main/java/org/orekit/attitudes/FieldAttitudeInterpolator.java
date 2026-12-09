@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -20,7 +20,6 @@ import org.hipparchus.CalculusFieldElement;
 import org.orekit.frames.Frame;
 import org.orekit.time.AbstractFieldTimeInterpolator;
 import org.orekit.time.FieldTimeInterpolator;
-import org.orekit.time.FieldTimeStamped;
 import org.orekit.utils.TimeStampedFieldAngularCoordinates;
 
 import java.util.Collections;
@@ -98,7 +97,7 @@ public class FieldAttitudeInterpolator<KK extends CalculusFieldElement<KK>>
     }
 
     @Override
-    public List<FieldTimeInterpolator<? extends FieldTimeStamped<KK>, KK>> getSubInterpolators() {
+    public List<FieldTimeInterpolator<?, KK>> getSubInterpolators() {
         return Collections.singletonList(interpolator);
     }
 }

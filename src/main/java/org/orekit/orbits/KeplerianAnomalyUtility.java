@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -20,15 +20,37 @@ import org.hipparchus.exception.MathIllegalStateException;
 import org.hipparchus.util.FastMath;
 import org.hipparchus.util.MathUtils;
 import org.hipparchus.util.SinCos;
-import org.orekit.errors.OrekitInternalError;
+import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 
 /**
  * Utility methods for converting between different Keplerian anomalies.
  * @author Luc Maisonobe
  * @author Andrew Goetz
+ * @author Alberto Fossa'
  */
 public final class KeplerianAnomalyUtility {
+
+    /**
+     * Maximum value of the hyperbolic sine in the initialization of the
+     * iterative computation of the hyperbolic eccentric anomaly difference.
+     */
+    static final double MAXIMUM_INITIAL_HYPERBOLIC_SINE = 1e3;
+
+    /**
+     * Convergence threshold in the iterative computation of the
+     * elliptic and hyperbolic eccentric anomalies differences.
+     */
+    static final double CONVERGENCE_THRESHOLD = 1e-10;
+
+    /** Tolerance for stopping criterion in iterative conversion from mean to eccentric angle. */
+    static final double RELATIVE_CONVERGENCE_THRESHOLD = 1.0e-13;
+
+    /**
+     * Maximum number of iterations in the iterative computation of
+     * the elliptic and hyperbolic eccentric anomalies differences.
+     */
+    static final int MAXIMUM_ITERATIONS = 50;
 
     /** First coefficient to compute elliptic Kepler equation solver starter. */
     private static final double A;
@@ -164,7 +186,7 @@ public final class KeplerianAnomalyUtility {
      * Accurate computation of E - e sin(E).
      * <p>
      * This method is used when E is close to 0 and e close to 1, i.e. near the
-     * perigee of almost parabolic orbits
+     * periapsis of almost parabolic orbits
      * </p>
      * @param e eccentricity
      * @param E eccentric anomaly (rad)
@@ -344,65 +366,127 @@ public final class KeplerianAnomalyUtility {
      */
     public static double convertAnomaly(final PositionAngleType oldType, final double anomaly, final double e,
                                         final PositionAngleType newType) {
-        if (newType == oldType) {
-            return anomaly;
+        return switch (newType) {
+            case MEAN -> getMeanAnomaly(e, anomaly, oldType);
+            case TRUE -> getTrueAnomaly(e, anomaly, oldType);
+            case ECCENTRIC -> getEccentricAnomaly(e, anomaly, oldType);
+        };
+    }
 
-        } else {
-            if (e > 1) {
-                switch (newType) {
-                    case MEAN:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return KeplerianAnomalyUtility.hyperbolicEccentricToMean(e, anomaly);
-                        } else {
-                            return KeplerianAnomalyUtility.hyperbolicTrueToMean(e, anomaly);
-                        }
+    /** Get the true anomaly.
+     * @param e eccentricity
+     * @param anomaly anomaly (rad)
+     * @param positionAngleType anomaly type
+     * @return true anomaly (rad)
+     * @since 14.0
+     */
+    private static double getTrueAnomaly(final double e, final double anomaly,
+                                         final PositionAngleType positionAngleType) {
+        return switch (positionAngleType) {
+            case MEAN -> (e > 1.) ? hyperbolicMeanToTrue(e, anomaly) : ellipticMeanToTrue(e, anomaly);
+            case TRUE -> anomaly;
+            case ECCENTRIC -> (e > 1.) ? hyperbolicEccentricToTrue(e, anomaly) : ellipticEccentricToTrue(e, anomaly);
+        };
+    }
 
-                    case ECCENTRIC:
-                        if (oldType == PositionAngleType.MEAN) {
-                            return KeplerianAnomalyUtility.hyperbolicMeanToEccentric(e, anomaly);
-                        } else {
-                            return KeplerianAnomalyUtility.hyperbolicTrueToEccentric(e, anomaly);
-                        }
+    /** Get the eccentric anomaly.
+     * @param e eccentricity
+     * @param anomaly anomaly (rad)
+     * @param positionAngleType anomaly type
+     * @return eccentric anomaly (rad)
+     * @since 14.0
+     */
+    private static double getEccentricAnomaly(final double e, final double anomaly,
+                                              final PositionAngleType positionAngleType) {
+        return switch (positionAngleType) {
+            case MEAN -> (e > 1.) ? hyperbolicMeanToEccentric(e, anomaly) : ellipticMeanToEccentric(e, anomaly);
+            case TRUE -> (e > 1.) ? hyperbolicTrueToEccentric(e, anomaly) : ellipticTrueToEccentric(e, anomaly);
+            case ECCENTRIC -> anomaly;
+        };
+    }
 
-                    case TRUE:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return KeplerianAnomalyUtility.hyperbolicEccentricToTrue(e, anomaly);
-                        } else {
-                            return KeplerianAnomalyUtility.hyperbolicMeanToTrue(e, anomaly);
-                        }
+    /** Get the mean anomaly.
+     * @param e eccentricity
+     * @param anomaly anomaly (rad)
+     * @param positionAngleType anomaly type
+     * @return mean anomaly (rad)
+     * @since 14.0
+     */
+    private static double getMeanAnomaly(final double e, final double anomaly,
+                                         final PositionAngleType positionAngleType) {
+        return switch (positionAngleType) {
+            case MEAN -> anomaly;
+            case TRUE -> (e > 1.) ? hyperbolicTrueToMean(e, anomaly) : ellipticTrueToMean(e, anomaly);
+            case ECCENTRIC -> (e > 1.) ? hyperbolicEccentricToMean(e, anomaly) : ellipticEccentricToMean(e, anomaly);
+        };
+    }
 
-                    default:
-                        break;
-                }
+    /**
+     * Computes the difference in elliptic eccentric anomaly given that in elliptic mean anomaly.
+     * <p>This function solves Eq. 4.43 in Battin (1999).</p>
+     * @param s0 intermediate quantity {@code s0}
+     * @param c0 intermediate quantity {@code c0}
+     * @param deltaM difference in elliptic mean anomaly
+     * @return difference in elliptic eccentric anomaly
+     */
+    public static double ellipticMeanToEccentricDifference(final double s0, final double c0, final double deltaM) {
 
-            } else {
-                switch (newType) {
-                    case MEAN:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return KeplerianAnomalyUtility.ellipticEccentricToMean(e, anomaly);
-                        } else {
-                            return KeplerianAnomalyUtility.ellipticTrueToMean(e, anomaly);
-                        }
+        double deltaE = deltaM;
+        double delta;
+        boolean hasConverged;
+        int iter = 0;
 
-                    case ECCENTRIC:
-                        if (oldType == PositionAngleType.MEAN) {
-                            return KeplerianAnomalyUtility.ellipticMeanToEccentric(e, anomaly);
-                        } else {
-                            return KeplerianAnomalyUtility.ellipticTrueToEccentric(e, anomaly);
-                        }
+        do {
+            final double sE = FastMath.sin(deltaE);
+            final double cE = FastMath.cos(deltaE);
 
-                    case TRUE:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return KeplerianAnomalyUtility.ellipticEccentricToTrue(e, anomaly);
-                        } else {
-                            return KeplerianAnomalyUtility.ellipticMeanToTrue(e, anomaly);
-                        }
+            final double f = deltaE + s0 * (1.0 - cE) - c0 * sE - deltaM;
+            final double df = 1.0 + s0 * sE - c0 * cE;
 
-                    default:
-                        break;
-                }
-            }
-            throw new OrekitInternalError(null);
+            delta = f / df;
+            deltaE -= delta;
+            hasConverged = FastMath.abs(delta) <= CONVERGENCE_THRESHOLD;
+        } while (++iter < MAXIMUM_ITERATIONS && !hasConverged);
+
+        if (!hasConverged) {
+            throw new OrekitException(OrekitMessages.UNABLE_TO_COMPUTE_ELLIPTIC_ECCENTRIC_ANOMALY, iter);
         }
+
+        return deltaE;
+    }
+
+    /**
+     * Computes the difference in hyperbolic eccentric anomaly given that in hyperbolic mean anomaly.
+     * <p>This function solves Eq. 4.64 in Battin (1999).</p>
+     * @param s0 intermediate quantity {@code s0}
+     * @param c0 intermediate quantity {@code c0}
+     * @param deltaN difference in hyperbolic mean anomaly
+     * @return difference in hyperbolic eccentric anomaly
+     * @since 14.0
+     */
+    public static double hyperbolicMeanToEccentricDifference(final double s0, final double c0, final double deltaN) {
+
+        double shH = FastMath.signum(deltaN) * FastMath.min(FastMath.abs(FastMath.sinh(deltaN)), MAXIMUM_INITIAL_HYPERBOLIC_SINE);
+        double delta;
+        boolean hasConverged;
+        int iter = 0;
+
+        do {
+            final double deltaH = FastMath.asinh(shH);
+            final double chH = FastMath.sqrt(1.0 + shH * shH);
+
+            final double f = deltaH + s0 * (1.0 - chH) - c0 * shH + deltaN;
+            final double df = 1.0 / chH - (s0 * shH) / chH - c0;
+
+            delta = f / df;
+            shH -= delta;
+            hasConverged = FastMath.abs(delta) <= CONVERGENCE_THRESHOLD;
+        } while (++iter < MAXIMUM_ITERATIONS && !hasConverged);
+
+        if (!hasConverged) {
+            throw new OrekitException(OrekitMessages.UNABLE_TO_COMPUTE_HYPERBOLIC_ECCENTRIC_ANOMALY, iter);
+        }
+
+        return FastMath.asinh(shH);
     }
 }

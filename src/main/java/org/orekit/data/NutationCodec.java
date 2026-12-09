@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -57,7 +57,7 @@ class NutationCodec {
      * @param key key
      */
     private NutationCodec(final long key) {
-        flag  = 0x1l;
+        flag  =  0x1L;
         shift = 15;
         this.key = key;
     }
@@ -81,7 +81,7 @@ class NutationCodec {
                 // this should never happen, we exceed the encoding capacity
                 throw new OrekitInternalError(null);
             }
-            key    = key | (((multiplier + 64l) & 0x7Fl) << shift);
+            key    = key | (((multiplier + 64L) &  0x7FL) << shift);
             shift += 7;
         }
 
@@ -95,12 +95,12 @@ class NutationCodec {
      */
     private int nextMultiplier() {
         final int multiplier;
-        if ((key & flag) == 0x0l) {
+        if ((key & flag) ==  0x0L) {
             // no values are stored for this coefficient, it is 0
             multiplier = 0;
         } else {
             // there is a stored value for this coefficient
-            multiplier = ((int) ((key >>> shift) & 0x7Fl)) - 64;
+            multiplier = (int) ((key >>> shift) &  0x7FL) - 64;
             shift += 7;
         }
 
@@ -116,7 +116,7 @@ class NutationCodec {
      * @return a key merging all multipliers as one long integer
      */
     public static long encode(final int... multipliers) {
-        final NutationCodec encoder = new NutationCodec(0x0l);
+        final NutationCodec encoder = new NutationCodec( 0x0L);
         for (final int multiplier : multipliers) {
             encoder.addMultiplier(multiplier);
         }

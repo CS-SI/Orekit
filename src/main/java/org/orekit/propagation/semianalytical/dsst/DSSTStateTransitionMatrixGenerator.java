@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -31,8 +31,7 @@ import org.orekit.propagation.semianalytical.dsst.forces.DSSTForceModel;
 import org.orekit.propagation.semianalytical.dsst.utilities.FieldAuxiliaryElements;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.DoubleArrayDictionary;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 
 import java.util.HashMap;
 import java.util.List;
@@ -146,7 +145,7 @@ class DSSTStateTransitionMatrixGenerator implements AdditionalDerivativesProvide
             forceModel.initializeShortPeriodTerms(auxiliaryElements, type, parameters);
         }
 
-        // if required, insert the special short periodics step handler
+        // if required, insert the special short period step handler
         if (type == PropagationType.OSCULATING) {
             // Compute short periodic coefficients for this point
             for (DSSTForceModel forceModel : forceModels) {
@@ -259,23 +258,21 @@ class DSSTStateTransitionMatrixGenerator implements AdditionalDerivativesProvide
             int paramsIndex = converter.getFreeStateParameters();
             for (ParameterDriver driver : forceModel.getParametersDrivers()) {
                 if (driver.isSelected()) {
-                    // for each span (for each estimated value) corresponding name is added
-                    for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
 
-                        // get the partials derivatives for this driver
-                        DoubleArrayDictionary.Entry entry = meanElementsPartials.getEntry(span.getData());
-                        if (entry == null) {
-                            // create an entry filled with zeroes
-                            meanElementsPartials.put(span.getData(), new double[STATE_DIMENSION]);
-                            entry = meanElementsPartials.getEntry(span.getData());
-                        }
-                        // add the contribution of the current force model
-                        entry.increment(new double[] {
-                            derivativesA[paramsIndex], derivativesEx[paramsIndex], derivativesEy[paramsIndex],
-                            derivativesHx[paramsIndex], derivativesHy[paramsIndex], derivativesL[paramsIndex]
-                        });
-                        ++paramsIndex;
+                    // get the partials derivatives for this driver
+                    DoubleArrayDictionary.Entry entry = meanElementsPartials.getEntry(driver.getName());
+                    if (entry == null) {
+                        // create an entry filled with zeroes
+                        meanElementsPartials.put(driver.getName(), new double[STATE_DIMENSION]);
+                        entry = meanElementsPartials.getEntry(driver.getName());
                     }
+
+                    // add the contribution of the current force model
+                    entry.increment(new double[] {
+                        derivativesA[paramsIndex], derivativesEx[paramsIndex], derivativesEy[paramsIndex],
+                        derivativesHx[paramsIndex], derivativesHy[paramsIndex], derivativesL[paramsIndex]
+                    });
+                    ++paramsIndex;
 
                 }
             }

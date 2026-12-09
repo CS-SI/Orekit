@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -62,8 +62,9 @@ import org.orekit.propagation.semianalytical.dsst.utilities.hansen.FieldHansenZo
 import org.orekit.propagation.semianalytical.dsst.utilities.hansen.HansenZonalLinear;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.FieldTimeSpanMap;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeSpanMap;
 
 /** Zonal contribution to the central body gravitational perturbation.
@@ -224,7 +225,7 @@ public class DSSTZonal implements DSSTForceModel {
 
         gmParameterDriver = new ParameterDriver(DSSTNewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT,
                                                 provider.getMu(), MU_SCALE,
-                                                0.0, Double.POSITIVE_INFINITY);
+                                                0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
 
         // Central body rotating frame
         this.bodyFixedFrame = bodyFixedFrame;
@@ -440,7 +441,7 @@ public class DSSTZonal implements DSSTForceModel {
                         // Compute magnitude of current spherical harmonic term.
                         if (m < l) {
                             term =  csnm * xmuran *
-                                    (CombinatoricsUtils.factorialDouble(maxDeg - l) / (CombinatoricsUtils.factorialDouble(maxDeg - m))) *
+                                    (CombinatoricsUtils.factorialDouble(maxDeg - l) / CombinatoricsUtils.factorialDouble(maxDeg - m)) *
                                     (CombinatoricsUtils.factorialDouble(maxDeg + l) / (CombinatoricsUtils.factorialDouble(nsld2) * CombinatoricsUtils.factorialDouble(nsld2 + l))) *
                                     eccPwr[l] * UpperBounds.getDnl(context.getChi2(), chiPwr[l], maxDeg, l) *
                                     (UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, 1, I) + UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, -1, I));
@@ -546,7 +547,7 @@ public class DSSTZonal implements DSSTForceModel {
                         // Compute magnitude of current spherical harmonic term.
                         if (m < l) {
                             term = csnm.multiply(xmuran).
-                                   multiply((CombinatoricsUtils.factorialDouble(maxDeg - l) / (CombinatoricsUtils.factorialDouble(maxDeg - m))) *
+                                   multiply((CombinatoricsUtils.factorialDouble(maxDeg - l) / CombinatoricsUtils.factorialDouble(maxDeg - m)) *
                                    (CombinatoricsUtils.factorialDouble(maxDeg + l) / (CombinatoricsUtils.factorialDouble(nsld2) * CombinatoricsUtils.factorialDouble(nsld2 + l)))).
                                    multiply(eccPwr[l]).multiply(UpperBounds.getDnl(context.getChi2(), chiPwr[l], maxDeg, l)).
                                    multiply(UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, 1, I).add(UpperBounds.getRnml(context.getGamma(), maxDeg, l, m, -1, I)));
@@ -702,15 +703,15 @@ public class DSSTZonal implements DSSTForceModel {
         // U(beta,gamma) = beta * dU/dgamma - gamma * dU/dbeta
         final T UBetaGamma    =  udu.getdUdGa().multiply(context.getBeta()).subtract(udu.getdUdBe().multiply(context.getGamma()));
         // Common factor
-        final T pUAGmIqUBGoAB = (UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(I).multiply(auxiliaryElements.getQ()))).multiply(context.getOoAB());
+        final T pUAGmIqUBGoAB = UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(I).multiply(auxiliaryElements.getQ())).multiply(context.getOoAB());
 
         // Compute mean elements rates [Eq. 3.1-(1)]
         final T da =  field.getZero();
         final T dh =  udu.getdUdk().multiply(context.getBoA()).add(pUAGmIqUBGoAB.multiply(auxiliaryElements.getK()));
-        final T dk =  (udu.getdUdh().multiply(context.getBoA()).negate()).subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
+        final T dk =  udu.getdUdh().multiply(context.getBoA()).negate().subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
         final T dp =  UBetaGamma.multiply(context.getCo2AB().negate());
         final T dq =  UAlphaGamma.multiply(context.getCo2AB().negate()).multiply(I);
-        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getAx2oA().negate())).add((udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK()))).multiply(context.getBoABpo()));
+        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getAx2oA().negate())).add(udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK())).multiply(context.getBoABpo()));
 
         final T[] elements =  MathArrays.buildArray(field, 6);
         elements[0] = da;
@@ -751,9 +752,7 @@ public class DSSTZonal implements DSSTForceModel {
             final AuxiliaryElements auxiliaryElements = new AuxiliaryElements(meanState.getOrbit(), I);
 
             // Container of attributes
-            // Extract the proper parameters valid for the corresponding meanState date from the input array
-            final double[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-            final DSSTZonalContext context = initializeStep(auxiliaryElements, extractedParameters);
+            final DSSTZonalContext context = initializeStep(auxiliaryElements, parameters);
 
             // Access to potential U derivatives
             final UAnddU udu = new UAnddU(meanState.getDate(), context, auxiliaryElements, hansen);
@@ -794,9 +793,7 @@ public class DSSTZonal implements DSSTForceModel {
             final FieldAuxiliaryElements<T> auxiliaryElements = new FieldAuxiliaryElements<>(meanState.getOrbit(), I);
 
             // Container of attributes
-            // Extract the proper parameters valid for the corresponding meanState date from the input array
-            final T[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-            final FieldDSSTZonalContext<T> context = initializeStep(auxiliaryElements, extractedParameters);
+            final FieldDSSTZonalContext<T> context = initializeStep(auxiliaryElements, parameters);
 
             final FieldHansenObjects<T> fho = (FieldHansenObjects<T>) fieldHansen.get(field);
 
@@ -1502,7 +1499,7 @@ public class DSSTZonal implements DSSTForceModel {
         private final int interpolationPoints;
 
         /** All coefficients slots. */
-        private final transient TimeSpanMap<Slot> slots;
+        private final TimeSpanMap<Slot> slots;
 
         /** Constructor.
          * @param maxFrequencyShortPeriodics maximum value for j index
@@ -1651,7 +1648,7 @@ public class DSSTZonal implements DSSTForceModel {
         private final int interpolationPoints;
 
         /** All coefficients slots. */
-        private final transient FieldTimeSpanMap<FieldSlot<T>, T> slots;
+        private final FieldTimeSpanMap<FieldSlot<T>, T> slots;
 
        /** Constructor.
         * @param maxFrequencyShortPeriodics maximum value for j index

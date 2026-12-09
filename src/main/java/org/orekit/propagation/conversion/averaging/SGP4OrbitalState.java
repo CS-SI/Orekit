@@ -1,4 +1,4 @@
-/* Copyright 2020-2025 Exotrail
+/* Copyright 2020-2026 Exotrail
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -21,7 +21,7 @@ import org.orekit.annotation.DefaultDataContext;
 import org.orekit.data.DataContext;
 import org.orekit.frames.Frame;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
@@ -98,8 +98,8 @@ public class SGP4OrbitalState extends AbstractAveragedOrbitalState {
     public static SGP4OrbitalState of(final TLE tle, final Frame teme) {
         final double semiMajorAxis = computeSemiMajorAxis(tle);
         final AveragedKeplerianWithMeanAngle elements = new AveragedKeplerianWithMeanAngle(
-                semiMajorAxis, tle.getE(), tle.getI(), tle.getPerigeeArgument(), tle.getRaan(),
-                tle.getMeanAnomaly());
+            semiMajorAxis, tle.getE(), tle.getI(), tle.getPerigeeArgument(), tle.getRaan(),
+            tle.getMeanAnomaly());
         return new SGP4OrbitalState(tle.getDate(), elements, teme, tle.getUtc());
     }
 
@@ -119,8 +119,8 @@ public class SGP4OrbitalState extends AbstractAveragedOrbitalState {
 
     /** {@inheritDoc} */
     @Override
-    public OrbitType getOrbitType() {
-        return OrbitType.KEPLERIAN;
+    public OrbitParamsType getOrbitParamsType() {
+        return OrbitParamsType.KEPLERIAN;
     }
 
     /** {@inheritDoc} */
@@ -161,11 +161,11 @@ public class SGP4OrbitalState extends AbstractAveragedOrbitalState {
         final double averagedEccentricity = getAveragedElements().getAveragedEccentricity();
         final double averagedInclination = getAveragedElements().getAveragedInclination();
         final double averagedRAAN = getAveragedElements().getAveragedRightAscensionOfTheAscendingNode();
-        final double averagedPerigeeArgument = getAveragedElements().getAveragedPerigeeArgument();
+        final double averagedPeriapsisArgument = getAveragedElements().getAveragedPeriapsisArgument();
         final double averagedMeanAnomaly = getAveragedElements().getAveragedMeanAnomaly();
         return new TLE(0, (char) 0, 2000, 1, "1", 0, 0,
                 getDate(), averagedMeanMotion, 0., 0., averagedEccentricity,
-                averagedInclination, averagedPerigeeArgument, averagedRAAN, averagedMeanAnomaly,
+                averagedInclination, averagedPeriapsisArgument, averagedRAAN, averagedMeanAnomaly,
                 1, B_STAR, utc);
     }
 

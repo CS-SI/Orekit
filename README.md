@@ -341,11 +341,14 @@ libraries, all released under business friendly FOSS licenses.
 
 ### Test-time dependencies
 
-* [JUnit 5](https://junit.org/), a widely used unit test framework released
+* [JUnit 6](https://junit.org/), a widely used unit test framework released
   under the Eclipse Public License, version 1.0.
 
 * [Mockito](https://site.mockito.org/), a mocking framework for unit tests,
   released under MIT license.
+
+* [ArchUnit](https://www.archunit.org/), a framework for unit tests on
+  software architecture, released under Apache License, version 2.0.
 
 More detailed information is available in the
 [Maven site](https://www.orekit.org/site-orekit-development/dependencies.html).

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -25,13 +25,20 @@ import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.EstimationModifier;
 import org.orekit.estimation.measurements.ObservableSatellite;
+import org.orekit.estimation.measurements.ObserverSatellite;
 import org.orekit.estimation.measurements.gnss.OneWayGNSSRange;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
+import org.orekit.time.clocks.PolynomialClockModel;
 import org.orekit.utils.Constants;
+import org.orekit.utils.drivers.ParameterDriver;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Check against prediction in
@@ -58,10 +65,15 @@ public class RelativisticJ2ClockOneWayGNSSRangeModifierTest {
     public void testRelativisticJ2ClockCorrection() {
 
         // Measurement
-        final OneWayGNSSRange range = new OneWayGNSSRange(states[1].getOrbit(), 0.0, date,
+        final OneWayGNSSRange range = new OneWayGNSSRange(new ObserverSatellite("", states[1].getOrbit(), 
+                                                                            new PolynomialClockModel(date, "dummy")),
+                                                          date,
                                                           Vector3D.distance(states[0].getPosition(),
                                                                             states[1].getPosition()),
                                                           1.0, 1.0, new ObservableSatellite(0));
+        for (final ParameterDriver driver : range.getParametersDrivers()) {
+            driver.setReferenceDate(date);
+        }
 
         // Inter-satellites range before applying the modifier
         final EstimatedMeasurementBase<OneWayGNSSRange> estimatedBefore = range.estimateWithoutDerivatives(states);
@@ -80,6 +92,17 @@ public class RelativisticJ2ClockOneWayGNSSRangeModifierTest {
                                 estimatedAfter.getAppliedEffects().entrySet().stream().
                                 filter(e -> e.getKey().getEffectName().equals("J₂ clock relativity")).count());
 
+    }
+
+    @Test
+    void testDepends() {
+        // GIVEN
+        final RelativisticJ2ClockOneWayGNSSRangeModifier modifier = mock();
+        when(modifier.dependsOnParticipantsStates()).thenCallRealMethod();
+        // WHEN
+        final boolean flag = modifier.dependsOnParticipantsStates();
+        // THEN
+        assertTrue(flag);
     }
 
     @BeforeEach

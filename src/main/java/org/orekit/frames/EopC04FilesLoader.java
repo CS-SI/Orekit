@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -18,18 +18,15 @@ package org.orekit.frames;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.SortedSet;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.orekit.data.DataProvidersManager;
+import org.orekit.data.DataSource;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.time.AbsoluteDate;
@@ -86,7 +83,7 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
 
     /** {@inheritDoc} */
     public void fillHistory(final IERSConventions.NutationCorrectionConverter converter,
-                            final SortedSet<EOPEntry> history) {
+                            final Collection<EOPEntry> history) {
         final Parser parser = new Parser(converter, getUtc());
         final EopParserLoader loader = new EopParserLoader(parser);
         this.feed(loader);
@@ -106,19 +103,19 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
         }
 
         /** {@inheritDoc} */
-        public Collection<EOPEntry> parse(final InputStream input, final String name)
+        public List<EOPEntry> parse(final DataSource source)
             throws IOException, OrekitException {
 
             final List<EOPEntry> history = new ArrayList<>();
 
             // set up a reader for line-oriented EOP C04 files
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            try (BufferedReader reader = new BufferedReader(source.getOpener().openReaderOnce())) {
                 // reset parse info to start new file (do not clear history!)
                 int lineNumber   = 0;
                 boolean inHeader = true;
                 final LineParser[] tentativeParsers = new LineParser[] {
-                    new LineWithoutRatesParser(name),
-                    new LineWithRatesParser(name)
+                    new LineWithoutRatesParser(source.getName()),
+                    new LineWithRatesParser(source.getName())
                 };
                 LineParser selectedParser = null;
 
@@ -140,7 +137,7 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
 
                     if (selectedParser != null) {
                         // maybe it's a data line
-                        final EOPEntry entry = selectedParser.parseDataLine(line);
+                        final EOPEntry entry = selectedParser.parseDataLine(line, source.getName());
                         if (entry != null) {
 
                             // this is a data line, build an entry from the extracted fields
@@ -155,13 +152,13 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
 
                     if (!(inHeader || parsed)) {
                         throw new OrekitException(OrekitMessages.UNABLE_TO_PARSE_LINE_IN_FILE,
-                                lineNumber, name, line);
+                                lineNumber, source.getName(), line);
                     }
                 }
 
                 // check if we have read something
                 if (inHeader) {
-                    throw new OrekitException(OrekitMessages.NOT_A_SUPPORTED_IERS_DATA_FILE, name);
+                    throw new OrekitException(OrekitMessages.NOT_A_SUPPORTED_IERS_DATA_FILE, source.getName());
                 }
             }
 
@@ -171,7 +168,7 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
         /** Base parser for EOP C04 lines.
          * @since 12.0
          */
-        private abstract class LineParser {
+        private abstract static class LineParser {
 
             /** Pattern for ITRF version. */
             private final Pattern itrfVersionPattern;
@@ -267,9 +264,10 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
 
             /** Parse a data line.
              * @param line line to parse
+             * @param fileName file name
              * @return EOP entry for the line, or null if line does not match expected regular expression
              */
-            public EOPEntry parseDataLine(final String line) {
+            public EOPEntry parseDataLine(final String line, final String fileName) {
 
                 final Matcher matcher = dataPattern.matcher(line);
                 if (!matcher.matches()) {
@@ -287,7 +285,7 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
                                               name, dc.getYear(), dc.getMonth(), dc.getDay(), mjd);
                 }
 
-                return parseDataLine(matcher, dc);
+                return parseDataLine(matcher, dc, fileName);
 
             }
 
@@ -299,9 +297,10 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
             /** Parse a data line.
              * @param matcher matcher for line
              * @param dc date components already extracted from the line
+             * @param fileName file name
              * @return EOP entry for the line
              */
-            protected abstract EOPEntry parseDataLine(Matcher matcher, DateComponents dc);
+            protected abstract EOPEntry parseDataLine(Matcher matcher, DateComponents dc, String fileName);
 
         }
 
@@ -402,7 +401,7 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
 
             /** {@inheritDoc} */
             @Override
-            protected EOPEntry parseDataLine(final Matcher matcher, final DateComponents dc) {
+            protected EOPEntry parseDataLine(final Matcher matcher, final DateComponents dc, final String fileName) {
 
                 final AbsoluteDate date = new AbsoluteDate(dc, getUtc());
 
@@ -426,9 +425,11 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
                     nro = getConverter().toNonRotating(date, equinox[0], equinox[1]);
                 }
 
+                final EOPOrigin origin = new EOPOrigin(new DateComponents(dc.getYear(), 12, 31), fileName);
                 return new EOPEntry(dc.getMJD(), dtu1, lod, x, y, Double.NaN, Double.NaN,
                                     equinox[0], equinox[1], nro[0], nro[1],
-                                    getItrfVersion(), date);
+                                    getItrfVersion(), date, EopDataType.FINAL,
+                                    origin, null, null);
 
             }
         }
@@ -521,7 +522,7 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
 
             /** {@inheritDoc} */
             @Override
-            protected EOPEntry parseDataLine(final Matcher matcher, final DateComponents dc) {
+            protected EOPEntry parseDataLine(final Matcher matcher, final DateComponents dc, final String fileName) {
 
                 final TimeComponents tc = new TimeComponents(Integer.parseInt(matcher.group(HOUR_GROUP)), 0, 0.0);
                 final AbsoluteDate date = new AbsoluteDate(dc, tc, getUtc());
@@ -540,9 +541,11 @@ class EopC04FilesLoader extends AbstractEopLoader implements EopHistoryLoader {
                 };
                 final double[] equinox = getConverter().toEquinox(date, nro[0], nro[1]);
 
+                final EOPOrigin origin = new EOPOrigin(new DateComponents(dc.getYear(), 12, 31), fileName);
                 return new EOPEntry(dc.getMJD(), dtu1, lod, x, y, xRate, yRate,
                                     equinox[0], equinox[1], nro[0], nro[1],
-                                    getItrfVersion(), date);
+                                    getItrfVersion(), date, EopDataType.FINAL,
+                                    origin, null, null);
 
             }
         }

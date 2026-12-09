@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -75,8 +75,8 @@ public abstract class AbstractMessageWriter<H extends Header, S extends Segment<
      * @param defaultVersion default format version
      * @param context context binding (may be reset for each segment)
      */
-    public AbstractMessageWriter(final String root, final String formatVersionKey,
-                                 final double defaultVersion, final ContextBinding context) {
+    protected AbstractMessageWriter(final String root, final String formatVersionKey,
+                                    final double defaultVersion, final ContextBinding context) {
 
         this.root             = root;
         this.defaultVersion   = defaultVersion;
@@ -158,7 +158,7 @@ public abstract class AbstractMessageWriter<H extends Header, S extends Segment<
             generator.writeComments(header.getComments());
 
             // classification is optional
-            generator.writeEntry(HeaderKey.CLASSIFICATION.name(), header.getClassification(), null, false);
+            generator.writeOptionalStringEntry(HeaderKey.CLASSIFICATION.name(), header.getClassification(), null, false);
 
         }
 
@@ -174,7 +174,7 @@ public abstract class AbstractMessageWriter<H extends Header, S extends Segment<
                              null, true);
 
         if (header != null) {
-            generator.writeEntry(HeaderKey.MESSAGE_ID.name(), header.getMessageId(), null, false);
+            generator.writeOptionalStringEntry(HeaderKey.MESSAGE_ID.name(), header.getMessageId(), null, false);
         }
 
         if (generator.getFormat() == FileFormat.XML) {

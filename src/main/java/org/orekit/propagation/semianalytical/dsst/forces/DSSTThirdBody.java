@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -45,8 +45,9 @@ import org.orekit.propagation.semianalytical.dsst.utilities.hansen.FieldHansenTh
 import org.orekit.propagation.semianalytical.dsst.utilities.hansen.HansenThirdBodyLinear;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.FieldTimeSpanMap;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeSpanMap;
 
 import java.lang.reflect.Array;
@@ -148,10 +149,10 @@ public class DSSTThirdBody implements DSSTForceModel {
         parameterDrivers = new ArrayList<>(2);
         parameterDrivers.add(new ParameterDriver(body.getName() + DSSTThirdBody.ATTRACTION_COEFFICIENT,
                                                  body.getGM(), MU_SCALE,
-                                                 0.0, Double.POSITIVE_INFINITY));
+                                                 0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED));
         parameterDrivers.add(new ParameterDriver(DSSTNewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT,
                                                  mu, MU_SCALE,
-                                                 0.0, Double.POSITIVE_INFINITY));
+                                                 0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED));
 
         this.body = body;
         this.Vns  = CoefficientsFactory.computeVns(MAX_POWER);
@@ -255,10 +256,7 @@ public class DSSTThirdBody implements DSSTForceModel {
      *  This method aims at being called before mean elements rates computation.
      *  </p>
      *  @param auxiliaryElements auxiliary elements related to the current orbit
-     *  @param parameters values of the force model parameters  (only 1 values for each parameters corresponding
-     * to state date) obtained by calling the extract parameter method {@link #extractParameters(double[], AbsoluteDate)}
-     * to selected the right value for state date or by getting the parameters for a specific date
-     * {@link #getParameters(AbsoluteDate)}.
+     *  @param parameters values of the force model parameters
      *  @return new force model context
      */
     private DSSTThirdBodyDynamicContext initializeStep(final AuxiliaryElements auxiliaryElements, final double[] parameters) {
@@ -274,8 +272,8 @@ public class DSSTThirdBody implements DSSTForceModel {
      *  @param parameters values of the force model parameters at state date (1 value per parameter driver)
      *  @return new force model context
      */
-    private <T extends CalculusFieldElement<T>> FieldDSSTThirdBodyDynamicContext<T> initializeStep(final FieldAuxiliaryElements<T> auxiliaryElements,
-                                                                                        final T[] parameters) {
+    private <T extends CalculusFieldElement<T>> FieldDSSTThirdBodyDynamicContext<T>
+        initializeStep(final FieldAuxiliaryElements<T> auxiliaryElements, final T[] parameters) {
         return new FieldDSSTThirdBodyDynamicContext<>(auxiliaryElements, body, parameters);
     }
 
@@ -349,15 +347,15 @@ public class DSSTThirdBody implements DSSTForceModel {
         // U(beta,gamma) = beta * dU/dgamma - gamma * dU/dbeta
         final T UBetaGamma    = udu.getdUdGa().multiply(context.getBeta()).subtract(udu.getdUdBe().multiply(context.getGamma()));
         // Common factor
-        final T pUAGmIqUBGoAB = (UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I))).multiply(context.getOoAB());
+        final T pUAGmIqUBGoAB = UAlphaGamma.multiply(auxiliaryElements.getP()).subtract(UBetaGamma.multiply(auxiliaryElements.getQ()).multiply(I)).multiply(context.getOoAB());
 
         // Compute mean elements rates [Eq. 3.1-(1)]
         final T da =  zero;
         final T dh =  udu.getdUdk().multiply(context.getBoA()).add(pUAGmIqUBGoAB.multiply(auxiliaryElements.getK()));
-        final T dk =  ((udu.getdUdh().multiply(context.getBoA())).negate()).subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
+        final T dk =  udu.getdUdh().multiply(context.getBoA()).negate().subtract(pUAGmIqUBGoAB.multiply(auxiliaryElements.getH()));
         final T dp =  UBetaGamma.multiply(context.getMCo2AB());
         final T dq =  UAlphaGamma.multiply(I).multiply(context.getMCo2AB());
-        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getM2aoA())).add((udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK()))).multiply(context.getBoABpo()));
+        final T dM =  pUAGmIqUBGoAB.add(udu.getdUda().multiply(context.getM2aoA())).add(udu.getdUdh().multiply(auxiliaryElements.getH()).add(udu.getdUdk().multiply(auxiliaryElements.getK())).multiply(context.getBoABpo()));
 
         final T[] elements = MathArrays.buildArray(field, 6);
         elements[0] = da;
@@ -382,20 +380,22 @@ public class DSSTThirdBody implements DSSTForceModel {
             // Auxiliary elements related to the current orbit
             final AuxiliaryElements auxiliaryElements = new AuxiliaryElements(meanState.getOrbit(), I);
 
-            // Extract the proper parameters valid for the corresponding meanState date from the input array
-            final double[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-
             // Container of attributes
-            final DSSTThirdBodyDynamicContext context = initializeStep(auxiliaryElements, extractedParameters);
+            final DSSTThirdBodyDynamicContext context = initializeStep(auxiliaryElements, parameters);
 
             // a / R3 up to power maxAR3Pow
             final double[] aoR3Pow = computeAoR3Pow(context);
 
             // Qns coefficients
-            final double[][] Qns = CoefficientsFactory.computeQns(context.getGamma(), staticContext.getMaxAR3Pow(), FastMath.max(staticContext.getMaxEccPow(), MAX_ECCPOWER_SP));
+            final double[][] Qns = CoefficientsFactory.computeQns(context.getGamma(),
+                                                                  staticContext.getMaxAR3Pow(),
+                                                                  FastMath.max(staticContext.getMaxEccPow(), MAX_ECCPOWER_SP));
 
             final GeneratingFunctionCoefficients gfCoefs =
-                            new GeneratingFunctionCoefficients(staticContext.getMaxAR3Pow(), MAX_ECCPOWER_SP, staticContext.getMaxAR3Pow() + 1, context, hansen, aoR3Pow, Qns);
+                            new GeneratingFunctionCoefficients(staticContext.getMaxAR3Pow(),
+                                                               MAX_ECCPOWER_SP,
+                                                               staticContext.getMaxAR3Pow() + 1,
+                                                               context, hansen, aoR3Pow, Qns);
 
             //Compute additional quantities
             // 2 * a / An
@@ -483,21 +483,24 @@ public class DSSTThirdBody implements DSSTForceModel {
             // Auxiliary elements related to the current orbit
             final FieldAuxiliaryElements<T> auxiliaryElements = new FieldAuxiliaryElements<>(meanState.getOrbit(), I);
 
-            // Extract the proper parameters valid for the corresponding meanState date from the input array
-            final T[] extractedParameters = this.extractParameters(parameters, auxiliaryElements.getDate());
-
             // Container of attributes
-            final FieldDSSTThirdBodyDynamicContext<T> context = initializeStep(auxiliaryElements, extractedParameters);
+            final FieldDSSTThirdBodyDynamicContext<T> context = initializeStep(auxiliaryElements, parameters);
 
             // a / R3 up to power maxAR3Pow
             final T[] aoR3Pow = computeAoR3Pow(context);
 
             // Qns coefficients
-            final T[][] Qns = CoefficientsFactory.computeQns(context.getGamma(), staticContext.getMaxAR3Pow(), FastMath.max(staticContext.getMaxEccPow(), MAX_ECCPOWER_SP));
+            final T[][] Qns = CoefficientsFactory.computeQns(context.getGamma(), staticContext.getMaxAR3Pow(),
+                                                             FastMath.max(staticContext.getMaxEccPow(),
+                                                                          MAX_ECCPOWER_SP));
 
             final FieldGeneratingFunctionCoefficients<T> gfCoefs =
-                            new FieldGeneratingFunctionCoefficients<>(staticContext.getMaxAR3Pow(), MAX_ECCPOWER_SP, staticContext.getMaxAR3Pow() + 1,
-                                                                      context, (FieldHansenObjects<T>) fieldHansen.get(field), field, aoR3Pow, Qns);
+                            new FieldGeneratingFunctionCoefficients<>(staticContext.getMaxAR3Pow(),
+                                                                      MAX_ECCPOWER_SP,
+                                                                      staticContext.getMaxAR3Pow() + 1,
+                                                                      context,
+                                                                      (FieldHansenObjects<T>) fieldHansen.get(field),
+                                                                      field, aoR3Pow, Qns);
 
             //Compute additional quantities
             // 2 * a / An
@@ -1143,8 +1146,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                             final T[] wmjnp1semjms = wnsjEtomjmsCoefficient.computeWjnsEmjmsAndDeriv(-j, s, n + 1, context, field);
 
                             // compute common factors
-                            final T coef1 = (wjnp1semjms[0].multiply(ABDECoefficients.getCoefA()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefB()))).negate();
-                            final T coef2 =  wjnp1semjms[0].multiply(ABDECoefficients.getCoefD()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefE()));
+                            final T coef1 = wjnp1semjms[0].multiply(ABDECoefficients.getCoefA()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefB())).negate();
+                            final T coef2 = wjnp1semjms[0].multiply(ABDECoefficients.getCoefD()).add(wmjnp1semjms[0].multiply(ABDECoefficients.getCoefE()));
 
                             //Compute C<sup>j</sup>
                             cj[0][j] = cj[0][j].add(gns.getGns(n, s).multiply(coef1));
@@ -1393,7 +1396,7 @@ public class DSSTThirdBody implements DSSTForceModel {
      * Starting from Danielson 4.2-9,10,11 and taking into account that fact that: <br />
      * c = e / (1 + (1 - e²)<sup>1/2</sup>) = e / (1 + B) = e * b <br/>
      * the expression e<sup>-|j-s|</sup>*w<sub>j</sub><sup>n, s</sup>
-     * can be written as: <br/ >
+     * can be written as: <br />
      * - for |s| > |j| <br />
      * e<sup>-|j-s|</sup>*w<sub>j</sub><sup>n, s</sup> =
      *          (((n + s)!(n - s)!)/((n + j)!(n - j)!)) *
@@ -1463,7 +1466,7 @@ public class DSSTThirdBody implements DSSTForceModel {
             //Compute derivatives of c
             if (auxiliaryElements.getEcc() == 0.0) {
                 // we are at a perfectly circular orbit singularity here
-                // we arbitrarily consider the perigee is along the X axis,
+                // we arbitrarily consider the periapsis is along the X axis,
                 // i.e cos(ω + Ω) = h/ecc 1 and sin(ω + Ω) = k/ecc = 0
                 dcdh = auxiliaryElements.getEcc() * dbdh + context.getb();
                 dcdk = auxiliaryElements.getEcc() * dbdk;
@@ -1536,7 +1539,7 @@ public class DSSTThirdBody implements DSSTForceModel {
             final double[] jac = JacobiPolynomials.getValueAndDerivative(l, absJmS, absJpS, context.getX());
 
             // the derivative of coef1 by c
-            final double dcoef1dc = -coef1 * 2. * c * (((double) n) / opc2tn[1] + ((double) l) / omc2tn[1]);
+            final double dcoef1dc = -coef1 * 2. * c * ((double) n / opc2tn[1] + (double) l / omc2tn[1]);
             // the derivative of coef1 by h
             final double dcoef1dh = dcoef1dc * dcdh;
             // the derivative of coef1 by k
@@ -1579,7 +1582,7 @@ public class DSSTThirdBody implements DSSTForceModel {
     * Starting from Danielson 4.2-9,10,11 and taking into account that fact that: <br />
     * c = e / (1 + (1 - e²)<sup>1/2</sup>) = e / (1 + B) = e * b <br/>
     * the expression e<sup>-|j-s|</sup>*w<sub>j</sub><sup>n, s</sup>
-    * can be written as: <br/ >
+    * can be written as: <br />
     * - for |s| > |j| <br />
     * e<sup>-|j-s|</sup>*w<sub>j</sub><sup>n, s</sup> =
     *          (((n + s)!(n - s)!)/((n + j)!(n - j)!)) *
@@ -1653,7 +1656,7 @@ public class DSSTThirdBody implements DSSTForceModel {
             //Compute derivatives of c
             if (auxiliaryElements.getEcc().getReal() == 0.0) {
                 // we are at a perfectly circular orbit singularity here
-                // we arbitrarily consider the perigee is along the X axis,
+                // we arbitrarily consider the periapsis is along the X axis,
                 // i.e cos(ω + Ω) = h/ecc 1 and sin(ω + Ω) = k/ecc = 0
                 dcdh = auxiliaryElements.getEcc().multiply(dbdh).add(context.getb());
                 dcdk = auxiliaryElements.getEcc().multiply(dbdk);
@@ -2016,7 +2019,7 @@ public class DSSTThirdBody implements DSSTForceModel {
     /** This class computes the terms containing the coefficients C<sub>j</sub> and S<sub>j</sub> of (α, β) or (k, h).
      *
      * <p>
-     * The following terms and their derivatives by k, h, alpha and beta are considered: <br/ >
+     * The following terms and their derivatives by k, h, alpha and beta are considered: <br />
      * - sign(j-s) * C<sub>s</sub>(α, β) * S<sub>|j-s|</sub>(k, h) + S<sub>s</sub>(α, β) * C<sub>|j-s|</sub>(k, h) <br />
      * - C<sub>s</sub>(α, β) * S<sub>j+s</sub>(k, h) - S<sub>s</sub>(α, β) * C<sub>j+s</sub>(k, h) <br />
      * - C<sub>s</sub>(α, β) * C<sub>|j-s|</sub>(k, h) - sign(j-s) * S<sub>s</sub>(α, β) * S<sub>|j-s|</sub>(k, h) <br />
@@ -2274,7 +2277,7 @@ public class DSSTThirdBody implements DSSTForceModel {
      /** This class computes the terms containing the coefficients C<sub>j</sub> and S<sub>j</sub> of (α, β) or (k, h).
      *
      * <p>
-     * The following terms and their derivatives by k, h, alpha and beta are considered: <br/ >
+     * The following terms and their derivatives by k, h, alpha and beta are considered: <br />
      * - sign(j-s) * C<sub>s</sub>(α, β) * S<sub>|j-s|</sub>(k, h) + S<sub>s</sub>(α, β) * C<sub>|j-s|</sub>(k, h) <br />
      * - C<sub>s</sub>(α, β) * S<sub>j+s</sub>(k, h) - S<sub>s</sub>(α, β) * C<sub>j+s</sub>(k, h) <br />
      * - C<sub>s</sub>(α, β) * C<sub>|j-s|</sub>(k, h) - sign(j-s) * S<sub>s</sub>(α, β) * S<sub>|j-s|</sub>(k, h) <br />
@@ -2933,8 +2936,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                 //Compute the C<sup>j</sup> coefficients
                 cjCoefs[0][j] = cjsjFourier.getCj(j);
                 cjCoefs[1][j] = cjsjFourier.getdCjda(j);
-                cjCoefs[2][j] = cjsjFourier.getdCjdk(j).subtract((cjsjFourier.getSjLambda(j - 1).subtract(cjsjFourier.getSjLambda(j + 1))).divide(2.));
-                cjCoefs[3][j] = cjsjFourier.getdCjdh(j).subtract((cjsjFourier.getCjLambda(j - 1).add(cjsjFourier.getCjLambda(j + 1))).divide(2.));
+                cjCoefs[2][j] = cjsjFourier.getdCjdk(j).subtract(cjsjFourier.getSjLambda(j - 1).subtract(cjsjFourier.getSjLambda(j + 1)).divide(2.));
+                cjCoefs[3][j] = cjsjFourier.getdCjdh(j).subtract(cjsjFourier.getCjLambda(j - 1).add(cjsjFourier.getCjLambda(j + 1)).divide(2.));
                 cjCoefs[4][j] = cjsjFourier.getdCjdalpha(j);
                 cjCoefs[5][j] = cjsjFourier.getdCjdbeta(j);
                 cjCoefs[6][j] = cjsjFourier.getdCjdgamma(j);
@@ -2943,8 +2946,8 @@ public class DSSTThirdBody implements DSSTForceModel {
                 //Compute the S<sup>j</sup> coefficients
                 sjCoefs[0][j] = cjsjFourier.getSj(j);
                 sjCoefs[1][j] = cjsjFourier.getdSjda(j);
-                sjCoefs[2][j] = cjsjFourier.getdSjdk(j).add((cjsjFourier.getCjLambda(j - 1).subtract(cjsjFourier.getCjLambda(j + 1))).divide(2.));
-                sjCoefs[3][j] = cjsjFourier.getdSjdh(j).subtract((cjsjFourier.getSjLambda(j - 1).add(cjsjFourier.getSjLambda(j + 1))).divide(2.));
+                sjCoefs[2][j] = cjsjFourier.getdSjdk(j).add(cjsjFourier.getCjLambda(j - 1).subtract(cjsjFourier.getCjLambda(j + 1)).divide(2.));
+                sjCoefs[3][j] = cjsjFourier.getdSjdh(j).subtract(cjsjFourier.getSjLambda(j - 1).add(cjsjFourier.getSjLambda(j + 1)).divide(2.));
                 sjCoefs[4][j] = cjsjFourier.getdSjdalpha(j);
                 sjCoefs[5][j] = cjsjFourier.getdSjdbeta(j);
                 sjCoefs[6][j] = cjsjFourier.getdSjdgamma(j);
@@ -3166,7 +3169,7 @@ public class DSSTThirdBody implements DSSTForceModel {
         private final String prefix;
 
         /** All coefficients slots. */
-        private final transient TimeSpanMap<Slot> slots;
+        private final TimeSpanMap<Slot> slots;
 
         /**
          * Standard constructor.
@@ -3312,7 +3315,7 @@ public class DSSTThirdBody implements DSSTForceModel {
         private final String prefix;
 
         /** All coefficients slots. */
-        private final transient FieldTimeSpanMap<FieldSlot<T>, T> slots;
+        private final FieldTimeSpanMap<FieldSlot<T>, T> slots;
 
         /**
          * Standard constructor.

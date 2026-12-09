@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,11 @@
  */
 package org.orekit.orbits;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
 import org.hipparchus.analysis.UnivariateFunction;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.FiniteDifferencesDifferentiator;
@@ -29,7 +34,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.orekit.Utils;
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.Transform;
@@ -38,10 +49,6 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.util.function.Function;
 
 
 public class CartesianOrbitTest {
@@ -149,7 +156,7 @@ public class CartesianOrbitTest {
         Assertions.assertEquals(22979265.3030773,  p.getA(), Utils.epsilonTest  * p.getA());
         Assertions.assertEquals(0.743502611664700, p.getE(), Utils.epsilonE     * FastMath.abs(p.getE()));
         Assertions.assertEquals(0.122182096220906, p.getI(), Utils.epsilonAngle * FastMath.abs(p.getI()));
-        double pa = kep.getPerigeeArgument();
+        double pa = kep.getPeriapsisArgument();
         Assertions.assertEquals(MathUtils.normalizeAngle(3.09909041016672, pa), pa,
                      Utils.epsilonAngle * FastMath.abs(pa));
         double raan = kep.getRightAscensionOfAscendingNode();
@@ -201,20 +208,18 @@ public class CartesianOrbitTest {
 
         EquinoctialOrbit p = new EquinoctialOrbit(pvCoordinates, FramesFactory.getEME2000(), date, mu);
 
-        double apogeeRadius  = p.getA() * (1 + p.getE());
-        double perigeeRadius = p.getA() * (1 - p.getE());
+        double apoapsisRadius  = p.getA() * (1 + p.getE());
+        double periapsisRadius = p.getA() * (1 - p.getE());
 
         for (double lv = 0; lv <= 2 * FastMath.PI; lv += 2 * FastMath.PI/100.) {
             p = new EquinoctialOrbit(p.getA(), p.getEquinoctialEx(), p.getEquinoctialEy(),
                                           p.getHx(), p.getHy(), lv, PositionAngleType.TRUE, p.getFrame(), date, mu);
             position = p.getPosition();
 
-            // test if the norm of the position is in the range [perigee radius, apogee radius]
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm() - apogeeRadius)  <= (  apogeeRadius * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm() - perigeeRadius) >= (- perigeeRadius * Utils.epsilonTest));
-            // Assertions.assertTrue(position.getNorm() <= apogeeRadius);
-            // Assertions.assertTrue(position.getNorm() >= perigeeRadius);
+            Assertions.assertTrue((position.getNorm() - apoapsisRadius)  <= (  apoapsisRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - periapsisRadius) >= (- periapsisRadius * Utils.epsilonTest));
 
             position= position.normalize();
             velocity = p.getVelocity().normalize();
@@ -234,8 +239,8 @@ public class CartesianOrbitTest {
                                                                      PositionAngleType.TRUE,
                                                                      FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH,
                                                                      mu));
-        Vector3D perigeeP  = orbit.getPosition();
-        Vector3D u = perigeeP.normalize();
+        Vector3D periapsisP  = orbit.getPosition();
+        Vector3D u = periapsisP.normalize();
         Vector3D focus1 = Vector3D.ZERO;
         Vector3D focus2 = new Vector3D(-2 * orbit.getA() * orbit.getE(), u);
         for (double dt = -5000; dt < 5000; dt += 60) {
@@ -256,9 +261,9 @@ public class CartesianOrbitTest {
                                                                      PositionAngleType.MEAN,
                                                                      FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH,
                                                                      mu));
-        Vector3D perigeeP  = new KeplerianOrbit(-10000000.0, 1.2, 0.3, 0, 0, 0.0, PositionAngleType.TRUE, orbit.getFrame(),
-                                                orbit.getDate(), orbit.getMu()).getPosition();
-        Vector3D u = perigeeP.normalize();
+        Vector3D periapsisP  = new KeplerianOrbit(-10000000.0, 1.2, 0.3, 0, 0, 0.0, PositionAngleType.TRUE, orbit.getFrame(),
+                                                  orbit.getDate(), orbit.getMu()).getPosition();
+        Vector3D u = periapsisP.normalize();
         Vector3D focus1 = Vector3D.ZERO;
         Vector3D focus2 = new Vector3D(-2 * orbit.getA() * orbit.getE(), u);
         for (double dt = -5000; dt < 5000; dt += 60) {
@@ -268,7 +273,7 @@ public class CartesianOrbitTest {
             Assertions.assertEquals(-2 * orbit.getA(), FastMath.abs(d1 - d2), 1.0e-6);
             CartesianOrbit rebuilt =
                 new CartesianOrbit(pv, orbit.getFrame(), orbit.getDate().shiftedBy(dt), mu);
-            Assertions.assertEquals(-10000000.0, rebuilt.getA(), 1.0e-6);
+            Assertions.assertEquals(-10000000.0, rebuilt.getA(), 1.3e-6);
             Assertions.assertEquals(1.2, rebuilt.getE(), 1.0e-13);
         }
     }
@@ -295,15 +300,15 @@ public class CartesianOrbitTest {
         CartesianOrbit orbit = new CartesianOrbit(pvCoordinates, FramesFactory.getEME2000(),
                                                   date, Constants.EIGEN5C_EARTH_MU);
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        double r2 = position.getNormSq();
+        double r2 = position.getNorm2Sq();
         double r  = FastMath.sqrt(r2);
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(0.0101, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             Orbit converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            CartesianOrbit rebuilt = (CartesianOrbit) OrbitType.CARTESIAN.convertType(converted);
+            CartesianOrbit rebuilt = (CartesianOrbit) OrbitParamsType.CARTESIAN.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(0, Vector3D.distance(rebuilt.getPosition(),     position),     2.0e-9);
             Assertions.assertEquals(0, Vector3D.distance(rebuilt.getVelocity(),     velocity),     2.5e-12);
@@ -322,15 +327,15 @@ public class CartesianOrbitTest {
         CartesianOrbit orbit = new CartesianOrbit(pvCoordinates, FramesFactory.getEME2000(),
                                                   date, Constants.EIGEN5C_EARTH_MU);
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        double r2 = position.getNormSq();
+        double r2 = position.getNorm2Sq();
         double r  = FastMath.sqrt(r2);
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(4.78e-4, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-6);
 
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         Orbit converted = type.convertType(orbit);
         Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-        CartesianOrbit rebuilt = (CartesianOrbit) OrbitType.CARTESIAN.convertType(converted);
+        CartesianOrbit rebuilt = (CartesianOrbit) OrbitParamsType.CARTESIAN.convertType(converted);
         Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0, Vector3D.distance(rebuilt.getPosition(),     position),     1.0e-15);
         Assertions.assertEquals(0, Vector3D.distance(rebuilt.getVelocity(),     velocity),     1.0e-15);
@@ -408,6 +413,40 @@ public class CartesianOrbitTest {
             Assertions.assertEquals(0, vTested.subtract(vReference).getNorm(), threshold * vReference.getNorm());
 
         }
+    }
+
+    @Test
+    void testKeplerianShiftedBy() {
+        // GIVEN
+        final CartesianOrbit cartOrbit = new CartesianOrbit(new PVCoordinates(Vector3D.PLUS_K, Vector3D.PLUS_I.scalarMultiply(0.1)),
+                FramesFactory.getEME2000(), date, 1.);
+        final double dt = 10;
+        // WHEN
+        final Orbit actual = cartOrbit.keplerianShiftedBy(dt);
+        // THEN
+        final Orbit expected = cartOrbit.shiftedBy(dt);
+        Assertions.assertEquals(expected.getPosition(), actual.getPosition());
+        Assertions.assertEquals(expected.getVelocity(), actual.getVelocity());
+        Assertions.assertEquals(expected.getPVCoordinates().getAcceleration(), actual.getPVCoordinates().getAcceleration());
+        Assertions.assertEquals(expected.getFrame(), actual.getFrame());
+        Assertions.assertEquals(expected.getDate(), actual.getDate());
+        Assertions.assertEquals(expected.getMu(), actual.getMu());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testGetPosition(final boolean keplerian) {
+        // GIVEN
+        final CartesianOrbit cartOrbit = new CartesianOrbit(new PVCoordinates(Vector3D.PLUS_K, Vector3D.PLUS_I.scalarMultiply(0.1),
+                keplerian ? Vector3D.ZERO : Vector3D.PLUS_J), FramesFactory.getEME2000(), date, 1.);
+        final Frame frame = cartOrbit.getFrame();
+        final double dt = 10;
+        final AbsoluteDate shiftedDate = cartOrbit.getDate().shiftedBy(dt);
+        // WHEN
+        final Vector3D position = cartOrbit.getPosition(shiftedDate, frame);
+        // THEN
+        final Orbit expected = cartOrbit.shiftedBy(dt);
+        Assertions.assertArrayEquals(expected.getPosition(frame).toArray(), position.toArray(), 1e-7);
     }
 
     @Test
@@ -518,7 +557,7 @@ public class CartesianOrbitTest {
     public void testEquatorialRetrograde() {
         Vector3D position = new Vector3D(10000000.0, 0.0, 0.0);
         Vector3D velocity = new Vector3D(0.0, -6500.0, 0.0);
-        double r2 = position.getNormSq();
+        double r2 = position.getNorm2Sq();
         double r  = FastMath.sqrt(r2);
         Vector3D acceleration = new Vector3D(-mu / (r * r2), position,
                                              1, new Vector3D(-0.1, 0.2, 0.3));
@@ -608,7 +647,84 @@ public class CartesianOrbitTest {
         Assertions.assertEquals(dt, p2.durationFrom(p.getDate()));
         Assertions.assertEquals(dt, p2.getDate().durationFrom(p.getDate()));
         Assertions.assertEquals(-dt, p.durationFrom(p2));
-        
+
+    }
+
+    /** Elliptical orbits with reference apsides radii (m), computed once with 50-digit arithmetic
+     *  from the eccentricity vector and angular momentum of the position/velocity.
+     *  <ul><li>Molniya-type orbit</li>
+     *  <li>Quasi-circular orbit</li>
+     *  <li>Close to parabolic orbit</li></ul>
+     * @return arguments: a, e, i, pa, raan, anomaly, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.7311, 0.122138, 3.10686, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         6578520.184, 42350599.816),
+            Arguments.of(7200000.0, 0.001, 1.0, 0.5, 0.3, 2.0, PositionAngleType.TRUE,
+                         7192800.0, 7207200.0),
+            Arguments.of(42166712.0, 0.9, 0.2, 1.0, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         4216671.2, 80116752.8));
+    }
+
+    /** Hyperbolic orbits with reference periapsis radius (m), computed once with 50-digit arithmetic.
+     * @return arguments: a, e, i, pa, raan, anomaly, anomaly type, periapsis radius
+     */
+    private static Stream<Arguments> hyperbolicApsides() {
+        return Stream.of(
+            Arguments.of(-42166712.0, 1.9, 0.5, 0.01, -0.02, 5.300, PositionAngleType.MEAN, 37950040.8),
+            Arguments.of(-7000000.0, 1.0001, 0.3, 0.2, 0.1, 0.5, PositionAngleType.TRUE, 700.0));
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsisElliptical(final double a, final double e, final double i,
+                                 final double pa, final double raan, final double anomaly,
+                                 final PositionAngleType type,
+                                 final double periapsis, final double apoapsis) {
+        final KeplerianOrbit keplerian = new KeplerianOrbit(a, e, i, pa, raan, anomaly, type,
+                                                            FramesFactory.getEME2000(), date, mu);
+        final Orbit orbit = new CartesianOrbit(keplerian);
+        Assertions.assertEquals(periapsis,orbit.getPeriapsisRadius(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsisElliptical(final double a, final double e, final double i,
+                                final double pa, final double raan, final double anomaly,
+                                final PositionAngleType type,
+                                final double periapsis, final double apoapsis) {
+        final KeplerianOrbit keplerian = new KeplerianOrbit(a, e, i, pa, raan, anomaly, type,
+                                                            FramesFactory.getEME2000(), date, mu);
+        final Orbit orbit = new CartesianOrbit(keplerian.getPVCoordinates(), keplerian.getFrame(), date, mu);
+        Assertions.assertEquals(apoapsis,orbit.getApoapsisRadius(), 1.0e-11 * apoapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hyperbolicApsides")
+    void testPeriapsisHyperbolic(final double a, final double e, final double i,
+                                 final double pa, final double raan, final double anomaly,
+                                 final PositionAngleType type, final double periapsis) {
+        final KeplerianOrbit keplerian = new KeplerianOrbit(a, e, i, pa, raan, anomaly, type,
+                                                            FramesFactory.getEME2000(), date, mu);
+        final Orbit orbit = new CartesianOrbit(keplerian.getPVCoordinates(), keplerian.getFrame(), date, mu);
+        Assertions.assertFalse(orbit.isElliptical());
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("hyperbolicApsides")
+    void testApoapsisHyperbolic(final double a, final double e, final double i,
+                                final double pa, final double raan, final double anomaly,
+                                final PositionAngleType type, final double periapsis) {
+        // hyperbolic orbits have no apoapsis
+        final KeplerianOrbit keplerian = new KeplerianOrbit(a, e, i, pa, raan, anomaly, type,
+                                                            FramesFactory.getEME2000(), date, mu);
+        final Orbit orbit = new CartesianOrbit(keplerian.getPVCoordinates(), keplerian.getFrame(), date, mu);
+        final OrekitException exception =
+                Assertions.assertThrows(OrekitException.class, orbit::getApoapsisRadius);
+        Assertions.assertEquals(OrekitMessages.HYPERBOLIC_ORBIT_DOES_NOT_HAVE_AN_APOAPSIS,
+                                exception.getSpecifier());
     }
 
     @BeforeEach

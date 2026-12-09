@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -46,7 +46,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -59,6 +59,7 @@ import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.time.TimeStamped;
@@ -66,7 +67,7 @@ import org.orekit.time.UT1Scale;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.LoveNumbers;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 
 class SolidTidesTest extends AbstractLegacyForceModelTest {
@@ -81,7 +82,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
             attractionModelField.setAccessible(true);
             ForceModel attractionModel = (ForceModel) attractionModelField.get(forceModel);
             Field<DerivativeStructure> field = state.getDate().getField();
-            return attractionModel.acceleration(state, attractionModel.getParameters(field, state.getDate()));
+            return attractionModel.acceleration(state, attractionModel.getParameters(field));
 
         } catch (IllegalArgumentException | IllegalAccessException | NoSuchFieldException | SecurityException e) {
             return null;
@@ -98,7 +99,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
             ForceModel attractionModel = (ForceModel) attractionModelField.get(forceModel);
             final int freeParameters = position.getX().getFreeParameters();
             Field<Gradient> field = GradientField.getField(freeParameters);
-            return attractionModel.acceleration(state, attractionModel.getParameters(field, state.getDate()));
+            return attractionModel.acceleration(state, attractionModel.getParameters(field));
 
         } catch (IllegalArgumentException | IllegalAccessException | NoSuchFieldException | SecurityException e) {
             return null;
@@ -117,7 +118,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
                 GravityFieldFactory.getNormalizedProvider(5, 5);
 
         // initialization
-        AbsoluteDate date = new AbsoluteDate(1970, 07, 01, 13, 59, 27.816, utc);
+        AbsoluteDate date = new AbsoluteDate(1970, 7, 1, 13, 59, 27.816, utc);
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                          FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                          0, PositionAngleType.MEAN, eme2000, date,
@@ -148,7 +149,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
     void testTideEffect1996() {
         Frame eme2000 = FramesFactory.getEME2000();
         TimeScale utc = TimeScalesFactory.getUTC();
-        AbsoluteDate date = new AbsoluteDate(2003, 07, 01, 13, 59, 27.816, utc);
+        AbsoluteDate date = new AbsoluteDate(2003, 7, 1, 13, 59, 27.816, utc);
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                          FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                          0, PositionAngleType.MEAN, eme2000, date,
@@ -160,7 +161,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
     void testTideEffect2003WithinAnnualPoleRange() {
         Frame eme2000 = FramesFactory.getEME2000();
         TimeScale utc = TimeScalesFactory.getUTC();
-        AbsoluteDate date = new AbsoluteDate(1969, 07, 01, 13, 59, 27.816, utc);
+        AbsoluteDate date = new AbsoluteDate(1969, 7, 1, 13, 59, 27.816, utc);
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                          FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                          0, PositionAngleType.MEAN, eme2000, date,
@@ -172,7 +173,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
     void testTideEffect2003AfterAnnualPoleRange() {
         Frame eme2000 = FramesFactory.getEME2000();
         TimeScale utc = TimeScalesFactory.getUTC();
-        AbsoluteDate date = new AbsoluteDate(2003, 07, 01, 13, 59, 27.816, utc);
+        AbsoluteDate date = new AbsoluteDate(2003, 7, 1, 13, 59, 27.816, utc);
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                          FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                          0, PositionAngleType.MEAN, eme2000, date,
@@ -184,7 +185,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
     void testTideEffect2010BeforePoleModelChange() {
         Frame eme2000 = FramesFactory.getEME2000();
         TimeScale utc = TimeScalesFactory.getUTC();
-        AbsoluteDate date = new AbsoluteDate(2003, 07, 01, 13, 59, 27.816, utc);
+        AbsoluteDate date = new AbsoluteDate(2003, 7, 1, 13, 59, 27.816, utc);
         Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                          FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                          0, PositionAngleType.MEAN, eme2000, date,
@@ -459,32 +460,32 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
         Assertions.assertTrue(detectors.isEmpty());
         Assertions.assertTrue(fieldDetectors.isEmpty());
         
-        // When: 1 span added to driver
+        // When: validity date added to driver
         final List<ParameterDriver> drivers = solidTidesModel.getParametersDrivers();
         
         for (final ParameterDriver driver : drivers) {
-            driver.addSpanAtDate(t0);
+            driver.setValidity(TimeInterval.of(t0, AbsoluteDate.FUTURE_INFINITY, true));
         }
         
-        detectors      = solidTidesModel.getEventDetectors().collect(Collectors.toList());
-        DateDetector dateDetector = (DateDetector) detectors.get(0);
+        detectors      = solidTidesModel.getEventDetectors().toList();
+        DateDetector dateDetector = (DateDetector) detectors.getFirst();
         List<TimeStamped> dates = dateDetector.getDates();
         
-        fieldDetectors = solidTidesModel.getFieldEventDetectors(Binary64Field.getInstance()).collect(Collectors.toList());
-        FieldDateDetector<Binary64> fieldDateDetector = (FieldDateDetector<Binary64>) fieldDetectors.get(0);
+        fieldDetectors = solidTidesModel.getFieldEventDetectors(Binary64Field.getInstance()).toList();
+        FieldDateDetector<Binary64> fieldDateDetector = (FieldDateDetector<Binary64>) fieldDetectors.getFirst();
         FieldAbsoluteDate<Binary64> fieldDate = fieldDateDetector.getDate();
         
         // Then
         Assertions.assertFalse(detectors.isEmpty());
         Assertions.assertEquals(1, detectors.size());
-        Assertions.assertInstanceOf(DateDetector.class, detectors.get(0));
+        Assertions.assertInstanceOf(DateDetector.class, detectors.getFirst());
         
         Assertions.assertEquals(1, dates.size());
-        Assertions.assertEquals(0., dates.get(0).durationFrom(t0), 0.);
+        Assertions.assertEquals(0., dates.getFirst().durationFrom(t0), 0.);
         
         Assertions.assertFalse(fieldDetectors.isEmpty());
         Assertions.assertEquals(1, fieldDetectors.size());
-        Assertions.assertInstanceOf(FieldDateDetector.class, fieldDetectors.get(0));
+        Assertions.assertInstanceOf(FieldDateDetector.class, fieldDetectors.getFirst());
         Assertions.assertEquals(0., fieldDate.durationFrom(t0).getReal(), 0.);
     }
 
@@ -497,7 +498,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
         final NormalizedSphericalHarmonicsProvider gravityField =
                 GravityFieldFactory.getNormalizedProvider(5, 5);
 
-        final AbsoluteDate date = new AbsoluteDate(2003, 07, 01, 13, 59, 27.816, utc);
+        final AbsoluteDate date = new AbsoluteDate(2003, 7, 1, 13, 59, 27.816, utc);
         final Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                                FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                                0, PositionAngleType.MEAN, eme2000, date,
@@ -557,7 +558,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
         final NormalizedSphericalHarmonicsProvider gravityField =
                 GravityFieldFactory.getNormalizedProvider(5, 5);
 
-        final AbsoluteDate date = new AbsoluteDate(2003, 07, 01, 13, 59, 27.816, utc);
+        final AbsoluteDate date = new AbsoluteDate(2003, 7, 1, 13, 59, 27.816, utc);
         final Orbit orbit = new KeplerianOrbit(7201009.7124401, 1e-3, FastMath.toRadians(98.7),
                                                FastMath.toRadians(93.0), FastMath.toRadians(15.0 * 22.5),
                                                0, PositionAngleType.MEAN, eme2000, date,
@@ -590,12 +591,12 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
         final SpacecraftState state = new SpacecraftState(orbit);
 
         // acceleration without Field
-        final Vector3D acceleration = forceModel.acceleration(state, forceModel.getParameters(date));
+        final Vector3D acceleration = forceModel.acceleration(state, forceModel.getParameters());
 
         // acceleration with Field
         final FieldSpacecraftState<Binary64> fieldState = new FieldSpacecraftState<>(Binary64Field.getInstance(), state);
         final FieldVector3D<Binary64> fieldAcceleration = forceModel.acceleration(fieldState,
-                forceModel.getParameters(Binary64Field.getInstance(), fieldState.getDate()));
+                forceModel.getParameters(Binary64Field.getInstance()));
 
         // verify that Field and non-Field accelerations match
         Assertions.assertEquals(acceleration.getX(), fieldAcceleration.getX().getReal(), 0);
@@ -642,7 +643,7 @@ class SolidTidesTest extends AbstractLegacyForceModelTest {
 
     private SpacecraftState propagate(Orbit orbit, AbsoluteDate target, ForceModel... forceModels)
         {
-        double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(orbit, OrbitType.KEPLERIAN);
+        double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(orbit, OrbitParamsType.KEPLERIAN);
         AbstractIntegrator integrator = new DormandPrince853Integrator(1.0e-3, 300, tolerances[0], tolerances[1]);
         NumericalPropagator propagator = new NumericalPropagator(integrator);
         for (ForceModel forceModel : forceModels) {

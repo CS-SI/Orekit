@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,8 @@
  */
 package org.orekit.estimation.measurements;
 
+import java.util.List;
+
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.stat.descriptive.rank.Median;
@@ -23,10 +25,10 @@ import org.hipparchus.util.FastMath;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.errors.OrekitException;
-import org.orekit.estimation.TLEContext;
-import org.orekit.estimation.TLEEstimationTestUtils;
+import org.orekit.estimation.Context;
+import org.orekit.estimation.EstimationTestUtils;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -35,26 +37,20 @@ import org.orekit.propagation.conversion.TLEPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Differentiation;
 
-import java.util.List;
-
 public class TLEPVTest {
 
     @Test
     public void testStateDerivatives() {
 
-        TLEContext context = TLEEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.contextFromTle("regular-data:potential:tides");
 
-        final TLEPropagatorBuilder propagatorBuilder =
-                        context.createBuilder(0.001);
+        final TLEPropagatorBuilder propagatorBuilder = context.createTleBuilder(0.001);
 
         // create perfect range measurements
         final Orbit initialOrbit = TLEPropagator.selectExtrapolator(context.initialTLE).getInitialState().getOrbit();
-        final Propagator propagator = TLEEstimationTestUtils.createPropagator(initialOrbit,
-                                                                           propagatorBuilder);
+        final Propagator propagator = EstimationTestUtils.createPropagator(initialOrbit, propagatorBuilder);
         final List<ObservedMeasurement<?>> measurements =
-                        TLEEstimationTestUtils.createMeasurements(propagator,
-                                                               new PVMeasurementCreator(),
-                                                               1.0, 3.0, 300.0);
+                        EstimationTestUtils.createMeasurements(propagator, new PVMeasurementCreator(), 1.0, 3.0, 300.0);
         propagator.clearStepHandlers();
 
         double[] errorsP = new double[3 * 6 * measurements.size()];
@@ -72,7 +68,7 @@ public class TLEPVTest {
                 Differentiation.differentiate(state1 -> measurement.
                        estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                        getEstimatedValue(), measurement.getDimension(),
-                                              propagator.getAttitudeProvider(), OrbitType.CARTESIAN,
+                                              propagator.getAttitudeProvider(), OrbitParamsType.CARTESIAN,
                                               PositionAngleType.TRUE, 1.0, 3).value(state);
 
             Assertions.assertEquals(finiteDifferencesJacobian.length, jacobian.length);
@@ -102,7 +98,7 @@ public class TLEPVTest {
     public void testPVWithSingleStandardDeviations() {
 
         // Context
-        TLEContext context = TLEEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.contextFromTle("regular-data:potential:tides");
         final Orbit initialOrbit = TLEPropagator.selectExtrapolator(context.initialTLE).getInitialState().getOrbit();
 
         // Dummy P, V, T
@@ -130,19 +126,19 @@ public class TLEPVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 1e-25; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -173,7 +169,7 @@ public class TLEPVTest {
     public void testPVWithVectorStandardDeviations() {
 
         // Context
-        TLEContext context = TLEEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.contextFromTle("regular-data:potential:tides");
         final Orbit initialOrbit = TLEPropagator.selectExtrapolator(context.initialTLE).getInitialState().getOrbit();
 
         // Dummy P, V, T
@@ -204,21 +200,21 @@ public class TLEPVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[4];
-        pvs[0] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
-        pvs[2] = new PV(date, position, velocity, sigmaPV, baseWeight, sats[2]);
-        pvs[3] = new PV(date, position, velocity, sigmaPV, baseWeight, sats[3]);
+        final PVMeasurement[] pvs = new PVMeasurement[4];
+        pvs[0] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, sigmaP, sigmaV, baseWeight, sats[1]);
+        pvs[2] = new PVMeasurement(date, position, velocity, sigmaPV, baseWeight, sats[2]);
+        pvs[3] = new PVMeasurement(date, position, velocity, sigmaPV, baseWeight, sats[3]);
 
         // Tolerance
         final double eps = 1e-25; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -248,7 +244,7 @@ public class TLEPVTest {
     @Test
     public void testPVWithTwoCovarianceMatrices() {
         // Context
-        TLEContext context = TLEEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.contextFromTle("regular-data:potential:tides");
         final Orbit initialOrbit = TLEPropagator.selectExtrapolator(context.initialTLE).getInitialState().getOrbit();
 
         // Dummy P, V, T
@@ -293,19 +289,19 @@ public class TLEPVTest {
         final double[] sigmaV = {0.1, 0.2, 0.3};
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, positionP, velocityP, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, positionP, velocityP, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, positionP, velocityP, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, positionP, velocityP, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 6.7e-16; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -336,7 +332,7 @@ public class TLEPVTest {
     @Test
     public void testPVWithCovarianceMatrix() {
         // Context
-        TLEContext context = TLEEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.contextFromTle("regular-data:potential:tides");
         final Orbit initialOrbit = TLEPropagator.selectExtrapolator(context.initialTLE).getInitialState().getOrbit();
 
         // Dummy P, V, T
@@ -373,19 +369,19 @@ public class TLEPVTest {
         };
 
         // Create PV measurements
-        final PV[] pvs = new PV[2];
-        pvs[0] = new PV(date, position, velocity, Pref, baseWeight, sats[0]);
-        pvs[1] = new PV(date, position, velocity, Pref, baseWeight, sats[1]);
+        final PVMeasurement[] pvs = new PVMeasurement[2];
+        pvs[0] = new PVMeasurement(date, position, velocity, Pref, baseWeight, sats[0]);
+        pvs[1] = new PVMeasurement(date, position, velocity, Pref, baseWeight, sats[1]);
 
         // Tolerance
         final double eps = 1.8e-15; // tolerance
 
         // Check data
         for (int k = 0; k < pvs.length; k++) {
-            final PV pv = pvs[k];
+            final PVMeasurement pv = pvs[k];
 
             // Propagator numbers
-            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().get(0).getPropagatorIndex(), eps);
+            Assertions.assertEquals(sats[k].getPropagatorIndex(), pv.getSatellites().getFirst().getPropagatorIndex(), eps);
 
             // Weights
             for (int i = 0; i < 6; i++) {
@@ -414,7 +410,7 @@ public class TLEPVTest {
     @Test
     public void testExceptions() {
         // Context
-        TLEContext context = TLEEstimationTestUtils.eccentricContext("regular-data:potential:tides");
+        Context context = EstimationTestUtils.contextFromTle("regular-data:potential:tides");
         final Orbit initialOrbit = TLEPropagator.selectExtrapolator(context.initialTLE).getInitialState().getOrbit();
 
         // Dummy P, V, T
@@ -426,7 +422,7 @@ public class TLEPVTest {
 
         // Build with two 3-sized vectors
         try {
-            new PV(date, position, velocity, new double[] {0., 0., 0.}, new double[] {1.}, weight, sat);
+            new PVMeasurement(date, position, velocity, new double[] {0., 0., 0.}, new double[] {1.}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here
@@ -434,7 +430,7 @@ public class TLEPVTest {
 
         // Build with one 6-sized vector
         try {
-            new PV(date, position, velocity, new double[] {0., 0., 0.}, weight, sat);
+            new PVMeasurement(date, position, velocity, new double[] {0., 0., 0.}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here
@@ -442,7 +438,7 @@ public class TLEPVTest {
 
         // Build with two 3x3 matrices
         try {
-            new PV(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}},
+            new PVMeasurement(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}},
                    new double[][] {{0., 0.}, {0., 0.}}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
@@ -451,7 +447,7 @@ public class TLEPVTest {
 
         // Build with one 6x6 matrix
         try {
-            new PV(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}}, weight, sat);
+            new PVMeasurement(date, position, velocity, new double[][] {{0., 0.}, {0., 0.}}, weight, sat);
             Assertions.fail("An OrekitException should have been thrown");
         } catch (OrekitException e) {
             // An exception should indeed be raised here

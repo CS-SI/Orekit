@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 package org.orekit.attitudes;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.hipparchus.Field;
 import org.hipparchus.geometry.euclidean.threed.FieldRotation;
@@ -39,7 +42,6 @@ import org.orekit.propagation.analytical.FieldEcksteinHechlerPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeInterpolator;
-import org.orekit.time.FieldTimeStamped;
 import org.orekit.time.TimeInterpolator;
 import org.orekit.utils.AngularDerivativesFilter;
 import org.orekit.utils.Constants;
@@ -49,10 +51,6 @@ import org.orekit.utils.TimeStampedAngularCoordinates;
 import org.orekit.utils.TimeStampedAngularCoordinatesHermiteInterpolator;
 import org.orekit.utils.TimeStampedFieldAngularCoordinates;
 import org.orekit.utils.TimeStampedFieldAngularCoordinatesHermiteInterpolator;
-
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.mockito.Mockito.mock;
 
 public class FieldAttitudeInterpolatorTest {
@@ -229,12 +227,12 @@ public class FieldAttitudeInterpolatorTest {
                 new FieldAttitudeInterpolator<>(FramesFactory.getGCRF(), mockTimeInterpolator);
 
         // WHEN
-        final List<FieldTimeInterpolator<? extends FieldTimeStamped<Binary64>, Binary64>> actualSubInterpolators =
+        final List<FieldTimeInterpolator<?, Binary64>> actualSubInterpolators =
                 attitudeInterpolator.getSubInterpolators();
 
         // THEN
         Assertions.assertEquals(1, actualSubInterpolators.size());
-        Assertions.assertSame(mockTimeInterpolator, actualSubInterpolators.get(0));
+        Assertions.assertSame(mockTimeInterpolator, actualSubInterpolators.getFirst());
     }
 
 }

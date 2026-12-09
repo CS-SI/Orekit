@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,9 @@
  */
 package org.orekit.orbits;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.hipparchus.analysis.interpolation.HermiteInterpolator;
 import org.hipparchus.util.MathUtils;
 import org.orekit.errors.OrekitInternalError;
@@ -25,9 +28,6 @@ import org.orekit.time.TimeInterpolator;
 import org.orekit.utils.CartesianDerivativesFilter;
 import org.orekit.utils.TimeStampedPVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinatesHermiteInterpolator;
-
-import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Class using a Hermite interpolator to interpolate orbits. It is assumed that provided samples have the same
@@ -161,17 +161,17 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
 
         // Get information for interpolation
         final AbsoluteDate interpolationDate = interpolationData.getInterpolationDate();
-        final Orbit        firstEntry        = sample.get(0);
-        final OrbitType    orbitType         = firstEntry.getType();
+        final Orbit        firstEntry        = sample.getFirst();
+        final OrbitParamsType orbitParamsType = firstEntry.getType();
         final Frame        inputFrame        = firstEntry.getFrame();
         final Frame        outputFrame       = getOutputInertialFrame();
 
         final Orbit interpolated;
-        if (orbitType == OrbitType.CARTESIAN) {
+        if (orbitParamsType == OrbitParamsType.CARTESIAN) {
             interpolated = interpolateCartesian(interpolationDate, inputFrame, sample);
         }
         else {
-            interpolated = interpolateCommon(interpolationDate, inputFrame, sample, orbitType);
+            interpolated = interpolateCommon(interpolationDate, inputFrame, sample, orbitParamsType);
         }
 
         // Return interpolated if input and output frame are the same
@@ -212,7 +212,7 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
         final TimeStampedPVCoordinates interpolated = interpolator.interpolate(interpolationDate, sampleTimeStampedPV);
 
         // Use first entry gravitational parameter (initially checked that it is consistent throughout the sample)
-        final double mu = sample.get(0).getMu();
+        final double mu = sample.getFirst().getMu();
 
         return new CartesianOrbit(interpolated,
                                   inputFrame,
@@ -226,14 +226,14 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
      * @param interpolationDate interpolation date
      * @param inputFrame input frame
      * @param orbits orbits sample
-     * @param orbitType interpolation method to use
+     * @param orbitParamsType interpolation method to use
      *
      * @return interpolated orbit
      */
     private Orbit interpolateCommon(final AbsoluteDate interpolationDate,
                                     final Frame inputFrame,
                                     final List<Orbit> orbits,
-                                    final OrbitType orbitType) {
+                                    final OrbitParamsType orbitParamsType) {
 
         // First pass to check if derivatives are available throughout the sample
         boolean useDerivatives = true;
@@ -242,11 +242,11 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
         }
 
         // Use first entry gravitational parameter
-        final double mu = orbits.get(0).getMu();
+        final double mu = orbits.getFirst().getMu();
 
         // Interpolate and build a new instance
         final double[][] interpolated;
-        switch (orbitType) {
+        switch (orbitParamsType) {
             case CIRCULAR:
                 interpolated = interpolateCircular(interpolationDate, orbits, useDerivatives);
                 return new CircularOrbit(interpolated[0][0], interpolated[0][1], interpolated[0][2],
@@ -295,7 +295,7 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
         double       previousRAAN   = Double.NaN;
         double       previousAlphaM = Double.NaN;
         for (final Orbit orbit : orbits) {
-            final CircularOrbit circ = (CircularOrbit) OrbitType.CIRCULAR.convertType(orbit);
+            final CircularOrbit circ = (CircularOrbit) OrbitParamsType.CIRCULAR.convertType(orbit);
             final double        continuousRAAN;
             final double        continuousAlphaM;
             if (previousDate == null) {
@@ -361,19 +361,19 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
         double       previousRAAN = Double.NaN;
         double       previousM    = Double.NaN;
         for (final Orbit orbit : orbits) {
-            final KeplerianOrbit kep = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(orbit);
+            final KeplerianOrbit kep = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(orbit);
             final double         continuousPA;
             final double         continuousRAAN;
             final double         continuousM;
             if (previousDate == null) {
-                continuousPA   = kep.getPerigeeArgument();
+                continuousPA   = kep.getPeriapsisArgument();
                 continuousRAAN = kep.getRightAscensionOfAscendingNode();
                 continuousM    = kep.getMeanAnomaly();
             }
             else {
                 final double dt      = kep.getDate().durationFrom(previousDate);
                 final double keplerM = previousM + kep.getKeplerianMeanMotion() * dt;
-                continuousPA   = MathUtils.normalizeAngle(kep.getPerigeeArgument(), previousPA);
+                continuousPA   = MathUtils.normalizeAngle(kep.getPeriapsisArgument(), previousPA);
                 continuousRAAN = MathUtils.normalizeAngle(kep.getRightAscensionOfAscendingNode(), previousRAAN);
                 continuousM    = MathUtils.normalizeAngle(kep.getMeanAnomaly(), keplerM);
             }
@@ -392,7 +392,7 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
                                             new double[] { kep.getADot(),
                                                            kep.getEDot(),
                                                            kep.getIDot(),
-                                                           kep.getPerigeeArgumentDot(),
+                                                           kep.getPeriapsisArgumentDot(),
                                                            kep.getRightAscensionOfAscendingNodeDot(),
                                                            kep.getMeanAnomalyDot() });
             }
@@ -429,7 +429,7 @@ public class OrbitHermiteInterpolator extends AbstractOrbitInterpolator {
         AbsoluteDate previousDate = null;
         double       previousLm   = Double.NaN;
         for (final Orbit orbit : orbits) {
-            final EquinoctialOrbit equi = (EquinoctialOrbit) OrbitType.EQUINOCTIAL.convertType(orbit);
+            final EquinoctialOrbit equi = (EquinoctialOrbit) OrbitParamsType.EQUINOCTIAL.convertType(orbit);
             final double           continuousLm;
             if (previousDate == null) {
                 continuousLm = equi.getLM();

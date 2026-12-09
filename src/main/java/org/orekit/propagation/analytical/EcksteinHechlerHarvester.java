@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,6 +17,7 @@
 package org.orekit.propagation.analytical;
 
 import org.hipparchus.linear.RealMatrix;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.utils.DoubleArrayDictionary;
 
@@ -35,7 +36,7 @@ class EcksteinHechlerHarvester extends AbstractAnalyticalMatricesHarvester {
     /** Simple constructor.
      * <p>
      * The arguments for initial matrices <em>must</em> be compatible with the
-     * {@link org.orekit.orbits.OrbitType orbit type}
+     * {@link OrbitParamsType orbit type}
      * and {@link PositionAngleType position angle} that will be used by propagator
      * </p>
      * @param propagator propagator bound to this harvester
@@ -48,8 +49,10 @@ class EcksteinHechlerHarvester extends AbstractAnalyticalMatricesHarvester {
      */
     EcksteinHechlerHarvester(final EcksteinHechlerPropagator propagator, final String stmName,
                              final RealMatrix initialStm, final DoubleArrayDictionary initialJacobianColumns) {
-        super(propagator, stmName, initialStm, initialJacobianColumns);
+        super(propagator);
         this.propagator = propagator;
+        setInitialStm(stmName, initialStm);
+        setInitialJacobianColumns(initialJacobianColumns);
     }
 
     /** {@inheritDoc} */

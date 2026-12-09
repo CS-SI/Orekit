@@ -26,14 +26,15 @@ import org.hipparchus.util.FastMath;
 import org.orekit.forces.ForceModel;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
+import org.orekit.time.TimeInterval;
 import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /**
  * Post-Newtonian correction force due to general relativity. The main effect is the
- * precession of perigee by a few arcseconds per year.
+ * precession of periapsis by a few arcseconds per year.
  *
  * <p> Implemented from Montenbruck and Gill equation 3.146.
  *
@@ -63,13 +64,7 @@ public class Relativity implements ForceModel {
     public Relativity(final double gm) {
         gmParameterDriver = new ParameterDriver(NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT,
                                                 gm, MU_SCALE,
-                                                0.0, Double.POSITIVE_INFINITY);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean dependsOnPositionOnly() {
-        return false;
+                                                0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
     }
 
     /** {@inheritDoc} */
@@ -82,10 +77,10 @@ public class Relativity implements ForceModel {
         final Vector3D p = pv.getPosition();
         final Vector3D v = pv.getVelocity();
         //radius
-        final double r2 = p.getNormSq();
+        final double r2 = p.getNorm2Sq();
         final double r = FastMath.sqrt(r2);
         //speed
-        final double s2 = v.getNormSq();
+        final double s2 = v.getNorm2Sq();
         final double c2 = Constants.SPEED_OF_LIGHT * Constants.SPEED_OF_LIGHT;
         //eq. 3.146
         return new Vector3D(
@@ -108,10 +103,10 @@ public class Relativity implements ForceModel {
         final FieldVector3D<T> p = pv.getPosition();
         final FieldVector3D<T> v = pv.getVelocity();
         //radius
-        final T r2 = p.getNormSq();
+        final T r2 = p.getNorm2Sq();
         final T r = r2.sqrt();
         //speed
-        final T s2 = v.getNormSq();
+        final T s2 = v.getNorm2Sq();
         final double c2 = Constants.SPEED_OF_LIGHT * Constants.SPEED_OF_LIGHT;
         //eq. 3.146
         return new FieldVector3D<>(r.reciprocal().multiply(4).multiply(gm).subtract(s2),

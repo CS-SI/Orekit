@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -216,7 +216,7 @@ public class NiellMappingFunctionModel implements TroposphereMappingFunction {
             // southern hemisphere: t0 = 28 + an integer half of year
             t0 += 183;
         }
-        final T coef    = zero.getPi().multiply(2.0).multiply((date.getDayOfYear(utc).subtract(t0)).divide(365.25));
+        final T coef    = zero.getPi().multiply(2.0).multiply(date.getDayOfYear(utc).subtract(t0).divide(365.25));
         final T cosCoef = FastMath.cos(coef);
 
         // Compute ah, bh and ch Eq. 5

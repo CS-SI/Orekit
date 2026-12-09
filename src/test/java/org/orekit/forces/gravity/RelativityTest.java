@@ -43,7 +43,7 @@ import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -75,12 +75,12 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
             final FieldVector3D<DerivativeStructure> velocity = state.getVelocity();
             double gm = forceModel.
                         getParameterDriver(NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT).
-                        getValue(state.getDate().toAbsoluteDate());
+                        getValue();
             //radius
-            final DerivativeStructure r2 = position.getNormSq();
+            final DerivativeStructure r2 = position.getNorm2Sq();
             final DerivativeStructure r = r2.sqrt();
             //speed squared
-            final DerivativeStructure s2 = velocity.getNormSq();
+            final DerivativeStructure s2 = velocity.getNorm2Sq();
             final double c2 = Constants.SPEED_OF_LIGHT * Constants.SPEED_OF_LIGHT;
             //eq. 3.146
             return new FieldVector3D<>(r.reciprocal().multiply(4 * gm).subtract(s2),
@@ -102,12 +102,12 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
             final FieldVector3D<Gradient> velocity = state.getVelocity();
             double gm = forceModel.
                         getParameterDriver(NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT).
-                        getValue(state.getDate().toAbsoluteDate());
+                        getValue();
             //radius
-            final Gradient r2 = position.getNormSq();
+            final Gradient r2 = position.getNorm2Sq();
             final Gradient r = r2.sqrt();
             //speed squared
-            final Gradient s2 = velocity.getNormSq();
+            final Gradient s2 = velocity.getNorm2Sq();
             final double c2 = Constants.SPEED_OF_LIGHT * Constants.SPEED_OF_LIGHT;
             //eq. 3.146
             return new FieldVector3D<>(r.reciprocal().multiply(4 * gm).subtract(s2),
@@ -144,13 +144,13 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         ));
 
         //action
-        Vector3D acceleration = relativity.acceleration(s, relativity.getParameters(s.getDate()));
+        Vector3D acceleration = relativity.acceleration(s, relativity.getParameters());
 
         //verify
         //force is ~1e-8 so this give ~3 sig figs.
         double tol = 2e-11;
         Vector3D circularApproximation = p.normalize().scalarMultiply(
-                gm / p.getNormSq() * 3 * v.getNormSq() / (c * c));
+                gm / p.getNorm2Sq() * 3 * v.getNorm2Sq() / (c * c));
         Assertions.assertEquals(
                 0,
                 acceleration.subtract(circularApproximation).getNorm(),
@@ -158,7 +158,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         //check derivatives
         FieldSpacecraftState<DerivativeStructure> sDS = toDS(s, new LofOffset(s.getFrame(), LOFType.LVLH_CCSDS));
         final Vector3D actualDerivatives = relativity
-                .acceleration(sDS, relativity.getParameters(sDS.getDate().getField(), sDS.getDate()))
+                .acceleration(sDS, relativity.getParameters(sDS.getDate().getField()))
                 .toVector3D();
         Assertions.assertEquals(
                 0,
@@ -219,7 +219,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         SpacecraftState state = new SpacecraftState(orbit);
 
         //action
-        Vector3D acceleration = relativity.acceleration(state, relativity.getParameters(state.getDate()));
+        Vector3D acceleration = relativity.acceleration(state, relativity.getParameters());
 
         //verify
         //force is ~1e-8 so this give ~7 sig figs.
@@ -228,7 +228,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         Vector3D p = pv.getPosition();
         Vector3D v = pv.getVelocity();
         Vector3D circularApproximation = p.normalize().scalarMultiply(
-                gm / p.getNormSq() * 3 * v.getNormSq() / (c * c));
+                gm / p.getNorm2Sq() * 3 * v.getNorm2Sq() / (c * c));
         Assertions.assertEquals(
                 0,
                 acceleration.subtract(circularApproximation).getNorm(),
@@ -236,7 +236,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         //check derivatives
         FieldSpacecraftState<DerivativeStructure> sDS = toDS(state, new LofOffset(state.getFrame(), LOFType.LVLH_CCSDS));
         FieldVector3D<DerivativeStructure> gradient =
-                relativity.acceleration(sDS, relativity.getParameters(sDS.getDate().getField(), sDS.getDate()));
+                relativity.acceleration(sDS, relativity.getParameters(sDS.getDate().getField()));
         Assertions.assertEquals(
                 0,
                 gradient.toVector3D().subtract(circularApproximation).getNorm(),
@@ -282,7 +282,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         FieldSpacecraftState<DerivativeStructure> initialState = new FieldSpacecraftState<>(FKO);
 
         SpacecraftState iSR = initialState.toSpacecraftState();
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(0.001).getTolerances(FKO.toOrbit(), type);
 
 
@@ -293,12 +293,12 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         final Relativity forceModel = new Relativity(Constants.EIGEN5C_EARTH_MU);
@@ -344,7 +344,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         FieldSpacecraftState<Gradient> initialState = new FieldSpacecraftState<>(FKO);
 
         SpacecraftState iSR = initialState.toSpacecraftState();
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(0.001).getTolerances(FKO.toOrbit(), type);
 
 
@@ -355,12 +355,12 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         final Relativity forceModel = new Relativity(Constants.EIGEN5C_EARTH_MU);
@@ -405,7 +405,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
 
         SpacecraftState iSR = initialState.toSpacecraftState();
 
-        OrbitType type = OrbitType.KEPLERIAN;
+        OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(0.001).getTolerances(FKO.toOrbit(), type);
 
 
@@ -416,12 +416,12 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         final Relativity forceModel = new Relativity(Constants.EIGEN5C_EARTH_MU);
@@ -441,7 +441,7 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
     }
     /**
      * check against example in Tapley, Schutz, and Born, p 65-66. They predict a
-     * progression of perigee of 11 arcsec/year. To get the same results we must set the
+     * progression of periapsis of 11 arcsec/year. To get the same results we must set the
      * propagation tolerances to 1e-5.
      */
     @Test
@@ -455,10 +455,10 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
                         date,
                         gm
                 );
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.00001).getTolerances(orbit, OrbitType.CARTESIAN);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.00001).getTolerances(orbit, OrbitParamsType.CARTESIAN);
         AbstractIntegrator integrator = new DormandPrince853Integrator(1, 3600, tol[0], tol[1]);
         NumericalPropagator propagator = new NumericalPropagator(integrator);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         propagator.addForceModel(new Relativity(gm));
         propagator.setInitialState(new SpacecraftState(orbit));
 
@@ -469,18 +469,14 @@ public class RelativityTest extends AbstractLegacyForceModelTest {
         //verify
         KeplerianOrbit endOrbit = new KeplerianOrbit(actual, frame, end, gm);
         KeplerianOrbit startOrbit = new KeplerianOrbit(orbit);
-        double dp = endOrbit.getPerigeeArgument() - startOrbit.getPerigeeArgument();
+        double dp = endOrbit.getPeriapsisArgument() - startOrbit.getPeriapsisArgument();
         double dtYears = end.durationFrom(orbit.getDate()) / Constants.JULIAN_YEAR;
         double dpDeg = FastMath.toDegrees(dp);
-        //change in argument of perigee in arcseconds per year
+        //change in Argument of periapsis in arcseconds per year
         double arcsecPerYear = dpDeg * 3600 / dtYears;
         Assertions.assertEquals(11, arcsecPerYear, 0.5);
     }
 
-    /**
-     * check {@link Relativity#setParameter(String, double)}, and {@link
-     * Relativity#getParameter(String)}
-     */
     @Test
     void testGetSetGM() {
         //setup

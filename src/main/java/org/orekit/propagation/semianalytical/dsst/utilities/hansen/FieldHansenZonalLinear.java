@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -102,7 +102,7 @@ public class FieldHansenZonalLinear <T extends CalculusFieldElement<T>> {
         mpvec      = new PolynomialFunction[size][];
         mpvecDeriv = new PolynomialFunction[size][];
 
-        this.numSlices  = FastMath.max((int) FastMath.ceil(((double) size) / SLICE), 1);
+        this.numSlices  = FastMath.max((int) FastMath.ceil((double) size / SLICE), 1);
         hansenRoot      = MathArrays.buildArray(field, numSlices, 2);
         hansenDerivRoot = MathArrays.buildArray(field, numSlices, 2);
 
@@ -137,9 +137,9 @@ public class FieldHansenZonalLinear <T extends CalculusFieldElement<T>> {
                 //Compute the root derivatives
                 hansenDerivRoot[i][j] = mv[1].value(chi).multiply(hansenDerivRoot[i - 1][1]).
                                         add(mv[0].value(chi).multiply(hansenDerivRoot[i - 1][0])).
-                                        add((sv[1].value(chi).multiply(hansenRoot[i - 1][1]).
-                                        add(sv[0].value(chi).multiply(hansenRoot[i - 1][0]))
-                                        ).divide(chi));
+                                        add(sv[1].value(chi).multiply(hansenRoot[i - 1][1]).
+                                        add(sv[0].value(chi).multiply(hansenRoot[i - 1][0])).
+                                        divide(chi));
                 hansenRoot[i][j] =     mv[1].value(chi).multiply(hansenRoot[i - 1][1]).
                                        add(mv[0].value(chi).multiply(hansenRoot[i - 1][0]));
 

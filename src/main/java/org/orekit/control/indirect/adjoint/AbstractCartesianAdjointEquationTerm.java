@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -39,6 +39,11 @@ public abstract class AbstractCartesianAdjointEquationTerm implements CartesianA
 
     /** Dimension of gradient. */
     private static final int GRADIENT_DIMENSION = 6;
+
+    /** Simple constructor. */
+    protected AbstractCartesianAdjointEquationTerm() {
+        // nothing to do
+    }
 
     /** {@inheritDoc} */
     @Override
@@ -92,8 +97,8 @@ public abstract class AbstractCartesianAdjointEquationTerm implements CartesianA
         final T[] accelerationYgradient = acceleration.getY().getGradient();
         final T[] accelerationZgradient = acceleration.getZ().getGradient();
         for (int i = 0; i < 6; i++) {
-            contribution[i] = (accelerationXgradient[i].multiply(adjointVariables[3])
-                    .add(accelerationYgradient[i].multiply(adjointVariables[4])).add(accelerationZgradient[i].multiply(adjointVariables[5]))).negate();
+            contribution[i] = accelerationXgradient[i].multiply(adjointVariables[3])
+                    .add(accelerationYgradient[i].multiply(adjointVariables[4])).add(accelerationZgradient[i].multiply(adjointVariables[5])).negate();
         }
         return contribution;
     }

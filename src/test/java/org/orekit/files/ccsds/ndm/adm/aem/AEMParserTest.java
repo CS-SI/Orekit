@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -19,7 +19,6 @@ package org.orekit.files.ccsds.ndm.adm.aem;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
@@ -50,7 +49,6 @@ import org.orekit.files.ccsds.definitions.CcsdsFrameMapper;
 import org.orekit.files.ccsds.definitions.CelestialBodyFrame;
 import org.orekit.files.ccsds.definitions.FrameFacade;
 import org.orekit.files.ccsds.definitions.OrbitRelativeFrame;
-import org.orekit.files.ccsds.definitions.OrekitCcsdsFrameMapper;
 import org.orekit.files.ccsds.definitions.SpacecraftBodyFrame;
 import org.orekit.files.ccsds.definitions.TimeSystem;
 import org.orekit.files.ccsds.ndm.ParserBuilder;
@@ -87,7 +85,7 @@ public class AEMParserTest {
         final String ex = "/ccsds/adm/aem/AEMExample01.txt";
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final Aem file = new ParserBuilder().buildAemParser().parseMessage(source);
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         final Segment<AemMetadata, AemData> segment1 = file.getSegments().get(1);
         final AbsoluteDate start = new AbsoluteDate("1996-11-28T22:08:02.5555", TimeScalesFactory.getUTC());
         Assertions.assertEquals(0.0, start.durationFrom(file.getSatellites().get("1996-062A").getStart()), Double.MIN_VALUE);
@@ -101,12 +99,12 @@ public class AEMParserTest {
         Assertions.assertEquals("UTC",     segment0.getMetadata().getTimeSystem().name());
         Assertions.assertEquals("MARS GLOBAL SURVEYOR", segment0.getMetadata().getObjectName());
         Assertions.assertEquals("1996-062A",            segment0.getMetadata().getObjectID());
-        Assertions.assertEquals("MARS BARYCENTER",      segment0.getMetadata().getCenter().getName());
+        Assertions.assertEquals("MARS BARYCENTER",      segment0.getMetadata().getCenter().orElseThrow().getName());
         Assertions.assertEquals(1996,                   segment0.getMetadata().getLaunchYear());
         Assertions.assertEquals(62,                     segment0.getMetadata().getLaunchNumber());
         Assertions.assertEquals("A",                    segment0.getMetadata().getLaunchPiece());
         Assertions.assertFalse(segment0.getMetadata().getHasCreatableBody());
-        Assertions.assertNull(segment0.getMetadata().getCenter().getBody());
+        Assertions.assertFalse(segment0.getMetadata().getCenter().orElseThrow().getBody().isPresent());
         Assertions.assertEquals(new AbsoluteDate(1996, 11, 28, 21, 29, new TimeOffset(7, TimeOffset.SECOND,
                                                                                       255500, TimeOffset.MICROSECOND),
                                                  TimeScalesFactory.getUTC()),
@@ -118,19 +116,19 @@ public class AEMParserTest {
         Assertions.assertEquals(new AbsoluteDate(1996, 11, 28, 22, 8, new TimeOffset(2, TimeOffset.SECOND,
                                                                                      555500, TimeOffset.MICROSECOND),
                                                  TimeScalesFactory.getUTC()),
-                            segment0.getMetadata().getUseableStartTime());
+                            segment0.getMetadata().getUseableStartTime().orElseThrow());
         Assertions.assertEquals(new AbsoluteDate(1996, 11, 30, 1, 18, new TimeOffset(2, TimeOffset.SECOND,
                                                                                      555500, TimeOffset.MICROSECOND),
                                                  TimeScalesFactory.getUTC()),
-                            segment0.getMetadata().getUseableStopTime());
-        Assertions.assertEquals("HERMITE", segment0.getMetadata().getInterpolationMethod());
+                            segment0.getMetadata().getUseableStopTime().orElseThrow());
+        Assertions.assertEquals("HERMITE", segment0.getMetadata().getInterpolationMethod().orElseThrow());
         Assertions.assertEquals(7,         segment0.getMetadata().getInterpolationDegree());
         Assertions.assertFalse(segment0.getMetadata().isFirst());
         Assertions.assertEquals("EME2000",       segment0.getMetadata().getEndpoints().getFrameA().getName());
         Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY,
-                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getBaseEquipment());
+                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
         Assertions.assertEquals("1",
-                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getLabel());
+                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getLabel());
         Assertions.assertTrue(segment0.getMetadata().getEndpoints().isA2b());
         Assertions.assertEquals(AttitudeType.QUATERNION, segment1.getMetadata().getAttitudeType());
         Assertions.assertEquals(AngularDerivativesFilter.USE_R, segment0.getMetadata().getAttitudeType().getAngularDerivativesFilter());
@@ -141,7 +139,7 @@ public class AEMParserTest {
                                                                    new Rotation(0.68427, 0.56748, 0.03146, 0.45689, false),
                                                                    Vector3D.ZERO,
                                                                    Vector3D.ZERO),
-                                 segment0.getData().getAngularCoordinates().get(0), 1.0e-5);
+                                 segment0.getData().getAngularCoordinates().getFirst(), 1.0e-5);
         verifyAngularCoordinates(new TimeStampedAngularCoordinates(new AbsoluteDate(1996, 11, 28, 22, 8,
                                                                                     new TimeOffset(3, TimeOffset.SECOND,
                                                                                                    555500, TimeOffset.MICROSECOND),
@@ -167,26 +165,26 @@ public class AEMParserTest {
         Assertions.assertEquals("UTC",                      segment1.getMetadata().getTimeSystem().name());
         Assertions.assertEquals("MARS GLOBAL SURVEYOR",     segment1.getMetadata().getObjectName());
         Assertions.assertEquals("1996-062A",                segment1.getMetadata().getObjectID());
-        Assertions.assertEquals("MARS BARYCENTER",          segment1.getMetadata().getCenter().getName());
+        Assertions.assertEquals("MARS BARYCENTER",          segment1.getMetadata().getCenter().orElseThrow().getName());
         Assertions.assertEquals(1996,                       segment1.getMetadata().getLaunchYear());
         Assertions.assertEquals(62,                         segment1.getMetadata().getLaunchNumber());
         Assertions.assertEquals("A",                        segment1.getMetadata().getLaunchPiece());
         Assertions.assertFalse(segment1.getMetadata().getHasCreatableBody());
-        Assertions.assertNull(segment1.getMetadata().getCenter().getBody());
+        Assertions.assertFalse(segment1.getMetadata().getCenter().orElseThrow().getBody().isPresent());
         Assertions.assertEquals(new AbsoluteDate(1996, 12, 18, 12, 5, new TimeOffset(555500, TimeOffset.MICROSECOND), TimeScalesFactory.getUTC()),
                             segment1.getMetadata().getStartTime());
         Assertions.assertEquals(new AbsoluteDate(1996, 12, 28, 21, 28, new TimeOffset(555500, TimeOffset.MICROSECOND), TimeScalesFactory.getUTC()),
                             segment1.getMetadata().getStopTime());
         Assertions.assertEquals(new AbsoluteDate(1996, 12, 18, 12, 10, new TimeOffset(555500, TimeOffset.MICROSECOND), TimeScalesFactory.getUTC()),
-                            segment1.getMetadata().getUseableStartTime());
+                            segment1.getMetadata().getUseableStartTime().orElseThrow());
         Assertions.assertEquals(new AbsoluteDate(1996, 12, 28, 21, 23, new TimeOffset(555500, TimeOffset.MICROSECOND), TimeScalesFactory.getUTC()),
-                            segment1.getMetadata().getUseableStopTime());
+                            segment1.getMetadata().getUseableStopTime().orElseThrow());
         Assertions.assertFalse(segment1.getMetadata().isFirst());
         Assertions.assertEquals("EME2000",       segment0.getMetadata().getEndpoints().getFrameA().getName());
         Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY,
-                            segment0.getMetadata().getEndpoints().getSpacecraftBodyFrame().asSpacecraftBodyFrame().getBaseEquipment());
+                            segment0.getMetadata().getEndpoints().getSpacecraftBodyFrame().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
         Assertions.assertEquals("1",
-                            segment0.getMetadata().getEndpoints().getSpacecraftBodyFrame().asSpacecraftBodyFrame().getLabel());
+                            segment0.getMetadata().getEndpoints().getSpacecraftBodyFrame().asSpacecraftBodyFrame().orElseThrow().getLabel());
         Assertions.assertTrue(segment0.getMetadata().getEndpoints().isA2b());
         Assertions.assertEquals(AttitudeType.QUATERNION, segment1.getMetadata().getAttitudeType());
         Assertions.assertEquals(AngularDerivativesFilter.USE_R, segment0.getMetadata().getAttitudeType().getAngularDerivativesFilter());
@@ -195,7 +193,7 @@ public class AEMParserTest {
                                                                    new Rotation(0.72501, -0.64585, 0.018542, -0.23854, false),
                                                                    Vector3D.ZERO,
                                                                    Vector3D.ZERO),
-                                 segment1.getData().getAngularCoordinates().get(0), 1.0e-5);
+                                 segment1.getData().getAngularCoordinates().getFirst(), 1.0e-5);
         verifyAngularCoordinates(new TimeStampedAngularCoordinates(new AbsoluteDate(1996, 12, 18, 12, 10, new TimeOffset(5, TimeOffset.SECOND,
                                                                                                                          555500,
                                                                                                                          TimeOffset.MICROSECOND),
@@ -226,7 +224,7 @@ public class AEMParserTest {
                            buildAemParser();
 
         final Aem file = parser.parse(source); // using generic API here
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         final List<String> headerComment = new ArrayList<>();
         headerComment.add("comment");
         Assertions.assertEquals(headerComment, file.getHeader().getComments());
@@ -237,9 +235,9 @@ public class AEMParserTest {
         Assertions.assertEquals(metadataComment, segment0.getMetadata().getComments());
         Assertions.assertEquals("EME2000",       segment0.getMetadata().getEndpoints().getFrameA().getName());
         Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY,
-                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getBaseEquipment());
+                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
         Assertions.assertEquals("1",
-                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getLabel());
+                            segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getLabel());
         List<AemSegment> blocks = file.getSegments();
         Assertions.assertEquals(1, blocks.size());
         Assertions.assertEquals(IERSConventions.IERS_2010, parser.getConventions());
@@ -275,7 +273,7 @@ public class AEMParserTest {
                             file.getHeader().getCreationDate().durationFrom(new AbsoluteDate("2008-071T17:09:49", utc)),
                             1.0e-12);
         Assertions.assertEquals("GSFC FDF", file.getHeader().getOriginator());
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         Assertions.assertEquals("ST5-224", segment0.getMetadata().getObjectName());
         Assertions.assertEquals("2006224", segment0.getMetadata().getObjectID());
         Assertions.assertEquals("J2000",   segment0.getMetadata().getEndpoints().getFrameA().getName());
@@ -286,17 +284,17 @@ public class AEMParserTest {
                             segment0.getMetadata().getStartTime().durationFrom(new AbsoluteDate("2006-090T05:00:00.071", utc)),
                             1.0e-12);
         Assertions.assertEquals(0,
-                            segment0.getMetadata().getUseableStartTime().durationFrom(new AbsoluteDate("2006-090T05:00:00.071", utc)),
+                            segment0.getMetadata().getUseableStartTime().orElseThrow().durationFrom(new AbsoluteDate("2006-090T05:00:00.071", utc)),
                             1.0e-12);
         Assertions.assertEquals(0,
-                            segment0.getMetadata().getUseableStopTime().durationFrom(new AbsoluteDate("2006-090T05:00:00.946", utc)),
+                            segment0.getMetadata().getUseableStopTime().orElseThrow().durationFrom(new AbsoluteDate("2006-090T05:00:00.946", utc)),
                             1.0e-12);
         Assertions.assertEquals(0,
                             segment0.getMetadata().getStopTime().durationFrom(new AbsoluteDate("2006-090T05:00:00.946", utc)),
                             1.0e-12);
         Assertions.assertEquals(AttitudeType.SPIN, segment0.getMetadata().getAttitudeType());
         Assertions.assertEquals(1, segment0.getData().getComments().size());
-        Assertions.assertEquals("Spin KF ground solution, SPINKF rates", segment0.getData().getComments().get(0));
+        Assertions.assertEquals("Spin KF ground solution, SPINKF rates", segment0.getData().getComments().getFirst());
         Assertions.assertEquals(8, segment0.getData().getAngularCoordinates().size());
         TimeStampedAngularCoordinates prev = null;
         for (TimeStampedAngularCoordinates tac : segment0.getData().getAngularCoordinates()) {
@@ -323,7 +321,7 @@ public class AEMParserTest {
                             file.getHeader().getCreationDate().durationFrom(new AbsoluteDate("2021-04-13T08:41:42", utc)),
                             1.0e-12);
         Assertions.assertEquals("CS GROUP", file.getHeader().getOriginator());
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         Assertions.assertEquals("COPIHUE",   segment0.getMetadata().getObjectName());
         Assertions.assertEquals("2100-017F", segment0.getMetadata().getObjectID());
         Assertions.assertEquals(2100,        segment0.getMetadata().getLaunchYear());
@@ -337,16 +335,16 @@ public class AEMParserTest {
                             segment0.getMetadata().getStartTime().durationFrom(new AbsoluteDate("2021-12-31T00:00:00.000", utc)),
                             1.0e-12);
         Assertions.assertEquals(0,
-                            segment0.getMetadata().getUseableStartTime().durationFrom(new AbsoluteDate("2021-12-31T00:00:00.500", utc)),
+                            segment0.getMetadata().getUseableStartTime().orElseThrow().durationFrom(new AbsoluteDate("2021-12-31T00:00:00.500", utc)),
                             1.0e-12);
         Assertions.assertEquals(0,
-                            segment0.getMetadata().getUseableStopTime().durationFrom(new AbsoluteDate("2021-12-31T00:00:05.500", utc)),
+                            segment0.getMetadata().getUseableStopTime().orElseThrow().durationFrom(new AbsoluteDate("2021-12-31T00:00:05.500", utc)),
                             1.0e-12);
         Assertions.assertEquals(0,
                             segment0.getMetadata().getStopTime().durationFrom(new AbsoluteDate("2021-12-31T00:00:06.000", utc)),
                             1.0e-12);
         Assertions.assertEquals(AttitudeType.QUATERNION_DERIVATIVE, segment0.getMetadata().getAttitudeType());
-        Assertions.assertEquals("HERMITE", segment0.getMetadata().getInterpolationMethod());
+        Assertions.assertEquals("HERMITE", segment0.getMetadata().getInterpolationMethod().orElseThrow());
         Assertions.assertEquals(3, segment0.getMetadata().getInterpolationDegree());
         Assertions.assertEquals(1, segment0.getData().getComments().size());
         Assertions.assertEquals(13, segment0.getData().getAngularCoordinates().size());
@@ -369,7 +367,7 @@ public class AEMParserTest {
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final AemParser parser  = new ParserBuilder().buildAemParser();
         final Aem file = parser.parseMessage(source);
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         final List<String> headerComment = new ArrayList<>();
         headerComment.add("comment");
         Assertions.assertEquals(headerComment, file.getHeader().getComments());
@@ -381,22 +379,22 @@ public class AEMParserTest {
         Assertions.assertEquals("UTC",                  segment0.getMetadata().getTimeSystem().name());
         Assertions.assertEquals("MARS GLOBAL SURVEYOR", segment0.getMetadata().getObjectName());
         Assertions.assertEquals("1996-062A",            segment0.getMetadata().getObjectID());
-        Assertions.assertEquals("MARS BARYCENTER",      segment0.getMetadata().getCenter().getName());
+        Assertions.assertEquals("MARS BARYCENTER",      segment0.getMetadata().getCenter().orElseThrow().getName());
         Assertions.assertEquals(1996,                   segment0.getMetadata().getLaunchYear());
         Assertions.assertEquals(62,                     segment0.getMetadata().getLaunchNumber());
         Assertions.assertEquals("A",                    segment0.getMetadata().getLaunchPiece());
-        Assertions.assertEquals(RotationOrder.ZXY,      segment0.getMetadata().getEulerRotSeq());
+        Assertions.assertEquals(RotationOrder.ZXY,      segment0.getMetadata().getEulerRotSeq().orElseThrow());
         Assertions.assertTrue(segment0.getMetadata().rateFrameIsA());
         Assertions.assertFalse(segment0.getMetadata().getHasCreatableBody());
-        Assertions.assertNull(segment0.getMetadata().getCenter().getBody());
+        Assertions.assertFalse(segment0.getMetadata().getCenter().orElseThrow().getBody().isPresent());
 
         // Reference values
         final AbsoluteDate refDate = new AbsoluteDate(1996, 11, 28, 21, 29, 7.2555, TimeScalesFactory.getUTC());
 
         // Computed angular coordinates
-        final TimeStampedAngularCoordinates ac = segment0.getData().getAngularCoordinates().get(0);
+        final TimeStampedAngularCoordinates ac = segment0.getData().getAngularCoordinates().getFirst();
         final FieldRotation<UnivariateDerivative1> r = ac.toUnivariateDerivative1Rotation();
-        final UnivariateDerivative1[] angles = r.getAngles(segment0.getMetadata().getEulerRotSeq(),
+        final UnivariateDerivative1[] angles = r.getAngles(segment0.getMetadata().getEulerRotSeq().orElseThrow(),
                                                            RotationConvention.FRAME_TRANSFORM);
         Assertions.assertEquals(0.0,     refDate.durationFrom(ac.getDate()),                 1.0e-5);
         Assertions.assertEquals(0.0,     ac.getRotationAcceleration().getNorm(),             1.0e-5);
@@ -415,7 +413,7 @@ public class AEMParserTest {
         final AemParser parser  = new ParserBuilder().buildAemParser();
 
         final Aem file = parser.parseMessage(source);
-        final TimeStampedAngularCoordinates ac = file.getSegments().get(0).getAngularCoordinates().get(7);
+        final TimeStampedAngularCoordinates ac = file.getSegments().getFirst().getAngularCoordinates().get(7);
         final Vector3D lastSpin = ac.getRotation().applyInverseTo(Vector3D.PLUS_K);
         Assertions.assertEquals(268.45119, FastMath.toDegrees(MathUtils.normalizeAngle(lastSpin.getAlpha(), FastMath.PI)), 1.0e-5);
         Assertions.assertEquals(68.317275, FastMath.toDegrees(lastSpin.getDelta()), 1.0e-5);
@@ -428,7 +426,7 @@ public class AEMParserTest {
         final AemParser parser  = new ParserBuilder().buildAemParser();
 
         final Aem file = parser.parseMessage(source);
-        final TimeStampedAngularCoordinates ac = file.getSegments().get(0).getAngularCoordinates().get(7);
+        final TimeStampedAngularCoordinates ac = file.getSegments().getFirst().getAngularCoordinates().get(7);
         final Vector3D lastSpin = ac.getRotation().applyInverseTo(Vector3D.PLUS_K);
         Assertions.assertEquals(268.45119, FastMath.toDegrees(MathUtils.normalizeAngle(lastSpin.getAlpha(), FastMath.PI)), 1.0e-5);
         Assertions.assertEquals(68.317275, FastMath.toDegrees(lastSpin.getDelta()), 1.0e-5);
@@ -440,7 +438,7 @@ public class AEMParserTest {
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final AemParser parser  = new ParserBuilder().buildAemParser();
         final Aem file = parser.parseMessage(source);
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         final List<String> headerComment = new ArrayList<>();
         headerComment.add("comment");
         Assertions.assertEquals(headerComment, file.getHeader().getComments());
@@ -452,33 +450,33 @@ public class AEMParserTest {
         Assertions.assertEquals(TimeSystem.UTC,         segment0.getMetadata().getTimeSystem());
         Assertions.assertEquals("MARS GLOBAL SURVEYOR", segment0.getMetadata().getObjectName());
         Assertions.assertEquals("1996-062A",            segment0.getMetadata().getObjectID());
-        Assertions.assertEquals("MARS BARYCENTER",      segment0.getMetadata().getCenter().getName());
+        Assertions.assertEquals("MARS BARYCENTER",      segment0.getMetadata().getCenter().orElseThrow().getName());
         Assertions.assertEquals(1996,                   segment0.getMetadata().getLaunchYear());
         Assertions.assertEquals(62,                     segment0.getMetadata().getLaunchNumber());
         Assertions.assertEquals("A",                    segment0.getMetadata().getLaunchPiece());
         Assertions.assertFalse(segment0.getMetadata().getHasCreatableBody());
-        Assertions.assertNull(segment0.getMetadata().getCenter().getBody());
-        Assertions.assertEquals(CelestialBodyFrame.EME2000, segment0.getMetadata().getEndpoints().getFrameA().asCelestialBodyFrame());
-        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getBaseEquipment());
-        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getLabel());
+        Assertions.assertFalse(segment0.getMetadata().getCenter().orElseThrow().getBody().isPresent());
+        Assertions.assertEquals(CelestialBodyFrame.EME2000, segment0.getMetadata().getEndpoints().getFrameA().asCelestialBodyFrame().orElseThrow());
+        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
+        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getLabel());
         Assertions.assertTrue(segment0.getMetadata().getEndpoints().isA2b());
         Assertions.assertEquals(new AbsoluteDate("2002-12-18T12:00:00.331", TimeScalesFactory.getUTC()),
                             segment0.getMetadata().getStartTime());
         Assertions.assertEquals(new AbsoluteDate("2002-12-18T12:00:00.331", TimeScalesFactory.getUTC()),
-                            segment0.getMetadata().getUseableStartTime());
+                            segment0.getMetadata().getUseableStartTime().orElseThrow());
         Assertions.assertEquals(new AbsoluteDate("2002-12-18T12:02:00.331", TimeScalesFactory.getUTC()),
-                            segment0.getMetadata().getUseableStopTime());
+                            segment0.getMetadata().getUseableStopTime().orElseThrow());
         Assertions.assertEquals(new AbsoluteDate("2002-12-18T12:02:00.331", TimeScalesFactory.getUTC()),
                             segment0.getMetadata().getStopTime());
         Assertions.assertEquals(AttitudeType.QUATERNION, segment0.getMetadata().getAttitudeType());
         Assertions.assertFalse(segment0.getMetadata().isFirst());
-        Assertions.assertEquals("HERMITE", segment0.getMetadata().getInterpolationMethod());
+        Assertions.assertEquals("HERMITE", segment0.getMetadata().getInterpolationMethod().orElseThrow());
         Assertions.assertEquals(7, segment0.getMetadata().getInterpolationDegree());
 
         final AbsoluteDate refDate = new AbsoluteDate("2002-12-18T12:00:00.331", TimeScalesFactory.getUTC());
 
         Assertions.assertEquals(3, segment0.getData().getAngularCoordinates().size());
-        final TimeStampedAngularCoordinates ac0 = segment0.getData().getAngularCoordinates().get(0);
+        final TimeStampedAngularCoordinates ac0 = segment0.getData().getAngularCoordinates().getFirst();
         Assertions.assertEquals(0.0, ac0.getDate().durationFrom(refDate), 1.0e-5);
         Assertions.assertEquals(0.0,
                             Rotation.distance(new Rotation(0.68427, 0.56748, 0.03146, 0.45689, true),
@@ -505,7 +503,7 @@ public class AEMParserTest {
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final AemParser parser  = new ParserBuilder().buildAemParser();
         final Aem file = parser.parseMessage(source);
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         final List<String> headerComment = new ArrayList<>();
         headerComment.add("This example shows an AEM with a rotation");
         Assertions.assertEquals(headerComment, file.getHeader().getComments());
@@ -516,10 +514,10 @@ public class AEMParserTest {
         Assertions.assertEquals(TimeSystem.UTC,  segment0.getMetadata().getTimeSystem());
         Assertions.assertEquals("FICTITIOUS",    segment0.getMetadata().getObjectName());
         Assertions.assertEquals("2020-224A",     segment0.getMetadata().getObjectID());
-        Assertions.assertEquals("EARTH",         segment0.getMetadata().getCenter().getName());
-        Assertions.assertEquals(CelestialBodyFrame.J2000, segment0.getMetadata().getEndpoints().getFrameA().asCelestialBodyFrame());
-        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getBaseEquipment());
-        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getLabel());
+        Assertions.assertEquals("EARTH",         segment0.getMetadata().getCenter().orElseThrow().getName());
+        Assertions.assertEquals(CelestialBodyFrame.J2000, segment0.getMetadata().getEndpoints().getFrameA().asCelestialBodyFrame().orElseThrow());
+        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
+        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getLabel());
         Assertions.assertTrue(segment0.getMetadata().getEndpoints().isA2b());
         Assertions.assertEquals(new AbsoluteDate("2020-090T05:00:00.071", TimeScalesFactory.getUTC()),
                             segment0.getMetadata().getStartTime());
@@ -530,7 +528,7 @@ public class AEMParserTest {
         final AbsoluteDate refDate = new AbsoluteDate("2020-090T05:00:00.071", TimeScalesFactory.getUTC());
 
         Assertions.assertEquals(2, segment0.getData().getAngularCoordinates().size());
-        final TimeStampedAngularCoordinates ac0 = segment0.getData().getAngularCoordinates().get(0);
+        final TimeStampedAngularCoordinates ac0 = segment0.getData().getAngularCoordinates().getFirst();
         Assertions.assertEquals(0.0, ac0.getDate().durationFrom(refDate), 1.0e-5);
         Assertions.assertEquals(0.0,
                             Rotation.distance(new Rotation(RotationOrder.XYZ, RotationConvention.FRAME_TRANSFORM,
@@ -558,13 +556,13 @@ public class AEMParserTest {
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final AemParser parser  = new ParserBuilder().buildAemParser();
         final Aem file = parser.parseMessage(source);
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         Assertions.assertEquals(TimeSystem.TAI,          segment0.getMetadata().getTimeSystem());
         Assertions.assertEquals("OREKIT SAT",            segment0.getMetadata().getObjectName());
         Assertions.assertEquals("2020-012A",             segment0.getMetadata().getObjectID());
-        Assertions.assertEquals(OrbitRelativeFrame.LVLH, segment0.getMetadata().getEndpoints().getFrameA().asOrbitRelativeFrame());
-        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.IMU_FRAME, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getBaseEquipment());
-        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getLabel());
+        Assertions.assertEquals(OrbitRelativeFrame.LVLH, segment0.getMetadata().getEndpoints().getFrameA().asOrbitRelativeFrame().orElseThrow());
+        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.IMU_FRAME, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
+        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getLabel());
         Assertions.assertFalse(segment0.getMetadata().getEndpoints().isA2b());
         Assertions.assertEquals(new AbsoluteDate("2021-04-15T13:31:20.000", tai), segment0.getMetadata().getStartTime());
         Assertions.assertEquals(new AbsoluteDate("2021-04-15T13:31:23.000", tai), segment0.getMetadata().getStopTime());
@@ -574,7 +572,7 @@ public class AEMParserTest {
         final AbsoluteDate refDate = new AbsoluteDate("2021-04-15T13:31:20.000", tai);
 
         Assertions.assertEquals(7, segment0.getData().getAngularCoordinates().size());
-        final TimeStampedAngularCoordinates ac0 = segment0.getData().getAngularCoordinates().get(0);
+        final TimeStampedAngularCoordinates ac0 = segment0.getData().getAngularCoordinates().getFirst();
         Assertions.assertEquals(0.0, ac0.getDate().durationFrom(refDate), 1.0e-5);
         Assertions.assertEquals(0.0,
                             Rotation.distance(new Rotation(-0.488615, -0.402157,  0.581628,  0.511111, true),
@@ -625,17 +623,17 @@ public class AEMParserTest {
         final AemParser parser  = new ParserBuilder().buildAemParser();
         final Aem file = parser.parseMessage(source);
 
-        final Segment<AemMetadata, AemData> segment0 = file.getSegments().get(0);
+        final Segment<AemMetadata, AemData> segment0 = file.getSegments().getFirst();
         Assertions.assertEquals(TimeSystem.TAI,          segment0.getMetadata().getTimeSystem());
         Assertions.assertEquals("MMS",                   segment0.getMetadata().getObjectName());
         Assertions.assertEquals("2015-011A",             segment0.getMetadata().getObjectID());
         Assertions.assertEquals("EME2000",               segment0.getMetadata().getEndpoints().getFrameA().getName());
-        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getBaseEquipment());
-        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().getLabel());
+        Assertions.assertEquals(SpacecraftBodyFrame.BaseEquipment.SC_BODY, segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getBaseEquipment());
+        Assertions.assertEquals("1", segment0.getMetadata().getEndpoints().getFrameB().asSpacecraftBodyFrame().orElseThrow().getLabel());
         Assertions.assertEquals(new AbsoluteDate("2023-01-01T00:00:00.000", tai), segment0.getMetadata().getStartTime());
         Assertions.assertEquals(new AbsoluteDate("2023-01-01T00:04:30.000", tai), segment0.getMetadata().getStopTime());
         Assertions.assertEquals(AttitudeType.EULER_ANGLE_DERIVATIVE, segment0.getMetadata().getAttitudeType());
-        Assertions.assertEquals(RotationOrder.ZXZ, segment0.getMetadata().getEulerRotSeq());
+        Assertions.assertEquals(RotationOrder.ZXZ, segment0.getMetadata().getEulerRotSeq().orElseThrow());
         Assertions.assertEquals(10, segment0.getData().getAngularCoordinates().size());
 
         Assertions.assertEquals(AttitudeType.SPIN_NUTATION_MOMENTUM,
@@ -729,7 +727,7 @@ public class AEMParserTest {
         //verify
         Assertions.assertEquals(
                 CelestialBodyFactory.getEarth(),
-                actual.getSegments().get(0).getMetadata().getCenter().getBody());
+                actual.getSegments().getFirst().getMetadata().getCenter().orElseThrow().getBody().orElseThrow());
     }
 
     @Test
@@ -859,12 +857,12 @@ public class AEMParserTest {
 
         final DataSource source1 = new DataSource(name, () -> getClass().getResourceAsStream(name));
         final Aem file = builder.buildAemParser().parseMessage(source1);
-        Assertions.assertEquals(7, file.getSegments().get(0).getMetadata().getInterpolationDegree());
+        Assertions.assertEquals(7, file.getSegments().getFirst().getMetadata().getInterpolationDegree());
         Assertions.assertEquals(1, file.getSegments().get(1).getMetadata().getInterpolationDegree());
 
         final DataSource source2 = new DataSource(name, () -> getClass().getResourceAsStream(name));
         final Aem file2 = builder.withDefaultInterpolationDegree(5).buildAemParser().parseMessage(source2);
-        Assertions.assertEquals(7, file2.getSegments().get(0).getMetadata().getInterpolationDegree());
+        Assertions.assertEquals(7, file2.getSegments().getFirst().getMetadata().getInterpolationDegree());
         Assertions.assertEquals(5, file2.getSegments().get(1).getMetadata().getInterpolationDegree());
     }
 
@@ -873,8 +871,8 @@ public class AEMParserTest {
         final String ex = "/ccsds/adm/aem/AEMExample08.txt";
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final Aem file = new ParserBuilder().buildAemParser().parseMessage(source);
-        final AemSegment segment0 = file.getSegments().get(0);
-        Assertions.assertEquals(CelestialBodyFrame.GTOD, segment0.getMetadata().getEndpoints().getFrameB().asCelestialBodyFrame());
+        final AemSegment segment0 = file.getSegments().getFirst();
+        Assertions.assertEquals(CelestialBodyFrame.GTOD, segment0.getMetadata().getEndpoints().getFrameB().asCelestialBodyFrame().orElseThrow());
 
         final BoundedAttitudeProvider provider = segment0.getAttitudeProvider();
         Attitude attitude = provider.getAttitude(null, new AbsoluteDate("1996-11-28T22:08:03.555", TimeScalesFactory.getUTC()), null);
@@ -893,9 +891,9 @@ public class AEMParserTest {
         final String ex = "/ccsds/adm/aem/AEMExample09.txt";
         final DataSource source = new DataSource(ex, () -> getClass().getResourceAsStream(ex));
         final Aem file = new ParserBuilder().buildAemParser().parseMessage(source);
-        final AemSegment segment0 = file.getSegments().get(0);
+        final AemSegment segment0 = file.getSegments().getFirst();
         Assertions.assertEquals(FramesFactory.getITRF(ITRFVersion.ITRF_1993, IERSConventions.IERS_2010, true),
-                            segment0.getMetadata().getEndpoints().getFrameA().asFrame());
+                            segment0.getMetadata().getEndpoints().getFrameA().asFrame().orElseThrow());
 
         final BoundedAttitudeProvider provider = segment0.getAttitudeProvider();
         Attitude attitude = provider.getAttitude(null, new AbsoluteDate("1996-11-28T22:08:03.555", TimeScalesFactory.getUTC()), null);
@@ -973,18 +971,18 @@ public class AEMParserTest {
 
         // verify
         // only one segment per Aem
-        final AemSegment qAemSegment = qAem.getSegments().get(0);
+        final AemSegment qAemSegment = qAem.getSegments().getFirst();
         final AemMetadata qAemMetadata = qAemSegment.getMetadata();
         final AttitudeEndpoints qEndpoints = qAemMetadata.getEndpoints();
-        final BodyFacade qCenter = qAemMetadata.getCenter();
-        final AemSegment eAemSegment = eAem.getSegments().get(0);
+        final BodyFacade qCenter = qAemMetadata.getCenter().orElseThrow();
+        final AemSegment eAemSegment = eAem.getSegments().getFirst();
         final AemMetadata eAemMetadata = eAemSegment.getMetadata();
         final AttitudeEndpoints eEndpoints = eAemMetadata.getEndpoints();
-        final BodyFacade eCenter = eAemMetadata.getCenter();
-        final AemSegment sAemSegment = sAem.getSegments().get(0);
+        final BodyFacade eCenter = eAemMetadata.getCenter().orElseThrow();
+        final AemSegment sAemSegment = sAem.getSegments().getFirst();
         final AemMetadata sAemMetadata = sAemSegment.getMetadata();
         final AttitudeEndpoints sEndpoints = sAemMetadata.getEndpoints();
-        final BodyFacade sCenter = sAemMetadata.getCenter();
+        final BodyFacade sCenter = sAemMetadata.getCenter().orElseThrow();
 
         // getReferenceFrame() returns a Frame, not FrameFacade from the endpoints object
         MatcherAssert.assertThat(qAemSegment.getReferenceFrame(), Matchers.sameInstance(myJ2000));
@@ -1024,18 +1022,4 @@ public class AEMParserTest {
                 mapper.buildCcsdsFrame(sCenter, sEndpoints.getFrameB(), null),
                 Matchers.sameInstance(scBodyFrame));
     }
-
-    /** Test deprecated constructor. Can be removed in 14.0. */
-    @Test
-    @Deprecated
-    public void testDeprecatedConstructor() {
-        // action
-        AemParser actual = new AemParser(
-                null, true, null, null, 0, null, new Function[0]);
-
-        // verify
-        MatcherAssert.assertThat(actual.getFrameMapper(),
-                Matchers.is(new OrekitCcsdsFrameMapper()));
-    }
-
 }

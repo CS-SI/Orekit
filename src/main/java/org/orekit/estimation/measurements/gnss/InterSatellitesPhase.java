@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -21,12 +21,13 @@ import java.util.Arrays;
 import org.hipparchus.analysis.differentiation.Gradient;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
+import org.orekit.estimation.measurements.MeasurementQuality;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.propagation.SpacecraftState;
+import org.orekit.signal.SignalTravelTimeModel;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 /** Phase measurement between two satellites.
@@ -52,7 +53,7 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
     /** Wavelength of the phase observed value [m]. */
     private final double wavelength;
 
-    /** Constructor.
+    /** Constructor with default signal travel time model.
      * @param local satellite which receives the signal and performs the measurement
      * @param remote remote satellite which simply emits the signal
      * @param date date of the measurement
@@ -63,17 +64,34 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
      * @param cache from which ambiguity drive should come
      * @since 12.1
      */
-    public InterSatellitesPhase(final ObservableSatellite local,
-                                final ObservableSatellite remote,
+    public InterSatellitesPhase(final ObservableSatellite local, final ObservableSatellite remote,
                                 final AbsoluteDate date, final double phase,
-                                final double wavelength, final double sigma,
-                                final double baseWeight,
+                                final double wavelength, final double sigma, final double baseWeight,
                                 final AmbiguityCache cache) {
+        this(local, remote, date, phase, wavelength, new MeasurementQuality(sigma, baseWeight),
+                new SignalTravelTimeModel(), cache);
+    }
+
+    /** Constructor.
+     * @param local satellite which receives the signal and performs the measurement
+     * @param remote remote satellite which simply emits the signal
+     * @param date date of the measurement
+     * @param phase observed value (cycles)
+     * @param wavelength phase observed value wavelength (m)
+     * @param measurementQuality measurement quality data as used in orbit determination
+     * @param signalTravelTimeModel signal model
+     * @param cache from which ambiguity drive should come
+     * @since 14.0
+     */
+    public InterSatellitesPhase(final ObservableSatellite local, final ObservableSatellite remote,
+                                final AbsoluteDate date, final double phase, final double wavelength,
+                                final MeasurementQuality measurementQuality,
+                                final SignalTravelTimeModel signalTravelTimeModel, final AmbiguityCache cache) {
         // Call to super constructor
-        super(date, phase, sigma, baseWeight, local, remote);
+        super(date, phase, measurementQuality, signalTravelTimeModel, local, remote);
 
         // Initialize phase ambiguity driver
-        ambiguityDriver = cache.getAmbiguity(remote.getName(), local.getName(), wavelength);
+        this.ambiguityDriver = cache.getAmbiguity(remote.getName(), local.getName(), wavelength);
 
         // Add parameter drivers
         addParameterDriver(ambiguityDriver);
@@ -100,9 +118,10 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
     @Override
     protected EstimatedMeasurementBase<InterSatellitesPhase> theoreticalEvaluationWithoutDerivatives(final int iteration,
                                                                                                      final int evaluation,
-                                                                                                     final SpacecraftState[] states) {
+                                                                                                     final SpacecraftState[] states,
+                                                                                                     final boolean fillParticipants) {
 
-        final OnBoardCommonParametersWithoutDerivatives common = computeCommonParametersWithout(states, false);
+        final CommonParametersWithoutDerivatives common = computeCommonParametersWithout(states);
 
         // prepare the evaluation
         final EstimatedMeasurementBase<InterSatellitesPhase> estimatedPhase =
@@ -110,15 +129,15 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
                                                        new SpacecraftState[] {
                                                            common.getState(),
                                                            states[1]
-                                                       }, new TimeStampedPVCoordinates[] {
-                                                           common.getRemotePV(),
-                                                           common.getTransitPV()
-                                                       });
+                                                       }, fillParticipants ? new TimeStampedPVCoordinates[] {
+                                                           common.getRemotePV(), common.getTransitPV()
+                                                       } : new TimeStampedPVCoordinates[0]);
 
         // Phase value
         final double cOverLambda = Constants.SPEED_OF_LIGHT / wavelength;
-        final double ambiguity   = ambiguityDriver.getValue(common.getState().getDate());
-        final double phase       = (common.getTauD() + common.getLocalOffset() - common.getRemoteOffset()) * cOverLambda +
+        final double ambiguity   = ambiguityDriver.getValue();
+        final double phase       = (common.getTauD() + common.getLocalOffset().getBias() -
+                                    common.getRemoteOffset().getBias()) * cOverLambda +
                                    ambiguity;
 
         estimatedPhase.setEstimatedValue(phase);
@@ -134,7 +153,7 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
                                                                                final int evaluation,
                                                                                final SpacecraftState[] states) {
 
-        final OnBoardCommonParametersWithDerivatives common = computeCommonParametersWith(states, false);
+        final CommonParametersWithDerivatives common = computeCommonParametersWith(states);
 
        // prepare the evaluation
         final EstimatedMeasurement<InterSatellitesPhase> estimatedPhase =
@@ -149,9 +168,11 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
 
         // Phase value
         final double   cOverLambda = Constants.SPEED_OF_LIGHT / wavelength;
-        final Gradient ambiguity   = ambiguityDriver.getValue(common.getTauD().getFreeParameters(), common.getIndices(),
-                                                              common.getState().getDate());
-        final Gradient phase       = common.getTauD().add(common.getLocalOffset()).subtract(common.getRemoteOffset()).
+        final Gradient ambiguity   = ambiguityDriver.getValue(common.getTauD().getFreeParameters(),
+                                                              common.getIndices());
+        final Gradient phase       = common.getTauD().
+                                     add(common.getLocalOffset().getBias()).
+                                     subtract(common.getRemoteOffset().getBias()).
                                      multiply(cOverLambda).
                                      add(ambiguity);
 
@@ -164,12 +185,9 @@ public class InterSatellitesPhase extends AbstractInterSatellitesMeasurement<Int
 
         // Set first order derivatives with respect to parameters
         for (final ParameterDriver driver : getParametersDrivers()) {
-            for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                final Integer index = common.getIndices().get(span.getData());
-                if (index != null) {
-                    estimatedPhase.setParameterDerivatives(driver, span.getStart(), derivatives[index]);
-                }
+            final Integer index = common.getIndices().get(driver.getName());
+            if (index != null) {
+                estimatedPhase.setParameterDerivatives(driver, derivatives[index]);
             }
         }
 

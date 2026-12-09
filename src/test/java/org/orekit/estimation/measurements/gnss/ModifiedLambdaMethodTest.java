@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -52,7 +52,7 @@ public class ModifiedLambdaMethodTest extends AbstractLambdaMethodTest {
    @Test
    public void testReduction() {
 
-        RandomGenerator random = new Well19937a(0xf824c33093974ee5l);
+        RandomGenerator random = new Well19937a( 0xf824c33093974ee5L);
         for (int k = 0; k < 1000; ++k) {
             // generate random test data
             final int        n           = FastMath.max(2, 1 + random.nextInt(20));

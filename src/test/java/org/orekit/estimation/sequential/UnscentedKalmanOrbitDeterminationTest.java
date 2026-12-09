@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -46,16 +46,16 @@ import org.orekit.data.UnixCompressFilter;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.ObservedMeasurement;
-import org.orekit.estimation.measurements.Position;
+import org.orekit.estimation.measurements.PositionMeasurement;
 import org.orekit.files.ilrs.CPF;
 import org.orekit.files.ilrs.CPF.CPFCoordinate;
 import org.orekit.files.ilrs.CPF.CPFEphemeris;
-import org.orekit.files.rinex.HatanakaCompressFilter;
 import org.orekit.files.ilrs.CPFParser;
+import org.orekit.files.rinex.HatanakaCompressFilter;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.drag.DragForce;
 import org.orekit.forces.drag.DragSensitive;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.NewtonianAttraction;
 import org.orekit.forces.gravity.SolidTides;
@@ -84,8 +84,8 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class UnscentedKalmanOrbitDeterminationTest {
 
@@ -179,7 +179,7 @@ public class UnscentedKalmanOrbitDeterminationTest {
 
         // Verify the last estimated position
         final RealVector estimatedState = estimation.getPhysicalEstimatedState();
-        final Vector3D ref       = ((Position) measurements.get(measurements.size() - 1)).getPosition();
+        final Vector3D ref       = ((PositionMeasurement) measurements.getLast()).getPosition();
         final Vector3D estimated = new Vector3D(estimatedState.getEntry(0),
                                                 estimatedState.getEntry(1),
                                                 estimatedState.getEntry(2));
@@ -203,7 +203,7 @@ public class UnscentedKalmanOrbitDeterminationTest {
      * @throws IOException if observations file cannot be read properly
      * @throws URISyntaxException if URI syntax is wrong
      */
-    private CPFEphemeris initializeObservations(final String fileName) throws URISyntaxException, IOException {
+    private CPFEphemeris initializeObservations(final String fileName) throws URISyntaxException {
 
         // Input in tutorial resources directory
         final String inputPath = UnscentedKalmanOrbitDeterminationTest.class.getClassLoader().
@@ -322,7 +322,8 @@ public class UnscentedKalmanOrbitDeterminationTest {
         final PropagatorBuilder builder;
 
         // Initialize the numerical builder
-        final NumericalPropagatorBuilder propagator = new NumericalPropagatorBuilder(orbit, integrator, PositionAngleType.MEAN, 10.0);
+        final NumericalPropagatorBuilder propagator =
+            new NumericalPropagatorBuilder(orbit.factory(PositionAngleType.MEAN, 10.0), integrator);
 
         // Add force models to the numerical propagator
         addNumericalForceModels(propagator, orbit, centralBody, gravityField, convention, simpleEop, surface, useDrag, useSrp, useSun, useMoon, useTides);
@@ -380,7 +381,8 @@ public class UnscentedKalmanOrbitDeterminationTest {
 
             // Drag force
             // Assuming spherical satellite
-            final ForceModel drag = new DragForce(atmosphere, new IsotropicDrag(surface, 1.0));
+            final ForceModel drag = new DragForce(atmosphere,
+                                                  new IsotropicDragBuilder(surface).addDragCoeff(1.0).build());
             for (final ParameterDriver driver : drag.getParametersDrivers()) {
                 if (driver.getName().equals(DragSensitive.DRAG_COEFFICIENT)) {
                     driver.setSelected(true);
@@ -465,7 +467,7 @@ public class UnscentedKalmanOrbitDeterminationTest {
                                                               transformPosition(coordinate.getPosition());
 
             // Initialize measurement
-            final Position measurement = new Position(coordinate.getDate(), posInertial, sigma, 1.0, satellite);
+            final PositionMeasurement measurement = new PositionMeasurement(coordinate.getDate(), posInertial, sigma, 1.0, satellite);
 
             // Add the measurement to the list
             measurements.add(measurement);
@@ -479,11 +481,11 @@ public class UnscentedKalmanOrbitDeterminationTest {
 
     /**
      * Initialize the estimator used for the orbit determination and run the estimation.
-     * @param propagator orbit propagator
+     * @param propagatorBuilder orbit propagator builder
      * @param measurements list of measurements
      * @param provider covariance matrix provider
      */
-    private static Observer initializeEstimator(final PropagatorBuilder propagator,
+    private static Observer initializeEstimator(final PropagatorBuilder propagatorBuilder,
                                                 final List<ObservedMeasurement<?>> measurements,
                                                 final CovarianceMatrixProvider provider) {
 
@@ -491,10 +493,10 @@ public class UnscentedKalmanOrbitDeterminationTest {
         final UnscentedKalmanEstimatorBuilder builder = new UnscentedKalmanEstimatorBuilder();
 
         // Add the propagation configuration
-        builder.addPropagationConfiguration((NumericalPropagatorBuilder) propagator, provider);
+        builder.addPropagationConfiguration(propagatorBuilder, provider);
 
         // Unscented transform provider
-        builder.unscentedTransformProvider(new MerweUnscentedTransform(propagator.getSelectedNormalizedParameters().length));
+        builder.unscentedTransformProvider(new MerweUnscentedTransform(propagatorBuilder.getSelectedNormalizedParameters().length));
 
         // Build filter
         final UnscentedKalmanEstimator estimator = builder.build();
@@ -525,13 +527,13 @@ public class UnscentedKalmanOrbitDeterminationTest {
     public static class Observer implements KalmanObserver {
 
         /** Statistics on X position residuals. */
-        private StreamingStatistics statX;
+        private final StreamingStatistics statX;
 
         /** Statistics on Y position residuals. */
-        private StreamingStatistics statY;
+        private final StreamingStatistics statY;
 
         /** Statistics on Z position residuals. */
-        private StreamingStatistics statZ;
+        private final StreamingStatistics statZ;
 
         /** Kalman estimation. */
         private KalmanEstimation estimation;
@@ -561,7 +563,7 @@ public class UnscentedKalmanOrbitDeterminationTest {
             final EstimatedMeasurement<?> estimatedMeasurement = estimation.getCorrectedMeasurement();
 
             // Check
-            if (estimatedMeasurement.getObservedMeasurement() instanceof Position) {
+            if (estimatedMeasurement.getObservedMeasurement() instanceof PositionMeasurement) {
 
                 if (estimatedMeasurement.getStatus() == EstimatedMeasurement.Status.REJECTED) {
                     if (print) {

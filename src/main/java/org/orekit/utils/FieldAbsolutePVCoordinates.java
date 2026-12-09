@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -22,25 +22,30 @@ import org.hipparchus.Field;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.FieldDerivative;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
-import org.orekit.errors.OrekitException;
+import org.orekit.annotation.DefaultDataContext;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
-import org.orekit.frames.FieldStaticTransform;
 import org.orekit.frames.FieldTransform;
 import org.orekit.frames.Frame;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeStamped;
+import org.orekit.time.TimeOffset;
+import org.orekit.time.TimeScale;
+import org.orekit.time.TimeScalesFactory;
 
 /** Field implementation of AbsolutePVCoordinates.
  * @see AbsolutePVCoordinates
  * @author Vincent Mouraux
  * @param <T> type of the field elements
  */
-public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> extends TimeStampedFieldPVCoordinates<T>
-    implements FieldTimeStamped<T>, FieldPVCoordinatesProvider<T> {
+public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> implements FieldTimeStamped<T>,
+        ShiftableFieldPVCoordinatesHolder<T>, FieldPVCoordinatesProvider<T> {
 
     /** Frame in which are defined the coordinates. */
     private final Frame frame;
+
+    /** Position-velocity-acceleration vector. */
+    private final TimeStampedFieldPVCoordinates<T> timeStampedFieldPVCoordinates;
 
     /** Build from position, velocity, acceleration.
      * @param frame the frame in which the coordinates are defined
@@ -50,9 +55,9 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param acceleration the acceleration vector (m/sÂý)
      */
     public FieldAbsolutePVCoordinates(final Frame frame, final FieldAbsoluteDate<T> date,
-                                 final FieldVector3D<T> position, final FieldVector3D<T> velocity, final FieldVector3D<T> acceleration) {
-        super(date, position, velocity, acceleration);
-        this.frame = frame;
+                                      final FieldVector3D<T> position, final FieldVector3D<T> velocity,
+                                      final FieldVector3D<T> acceleration) {
+        this(frame, new TimeStampedFieldPVCoordinates<>(date, position, velocity, acceleration));
     }
 
     /** Build from position and velocity. Acceleration is set to zero.
@@ -62,8 +67,7 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param velocity the velocity vector (m/s)
      */
     public FieldAbsolutePVCoordinates(final Frame frame, final FieldAbsoluteDate<T> date,
-                                 final FieldVector3D<T> position,
-                                 final FieldVector3D<T> velocity) {
+                                      final FieldVector3D<T> position, final FieldVector3D<T> velocity) {
         this(frame, date, position, velocity, FieldVector3D.getZero(date.getField()));
     }
 
@@ -73,8 +77,7 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param pva TimeStampedPVCoordinates
      */
     public FieldAbsolutePVCoordinates(final Frame frame, final FieldAbsoluteDate<T> date, final FieldPVCoordinates<T> pva) {
-        super(date, pva);
-        this.frame = frame;
+        this(frame, new TimeStampedFieldPVCoordinates<>(date, pva));
     }
 
     /** Build from frame and TimeStampedFieldPVCoordinates.
@@ -82,7 +85,7 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param pva TimeStampedFieldPVCoordinates
      */
     public FieldAbsolutePVCoordinates(final Frame frame, final TimeStampedFieldPVCoordinates<T> pva) {
-        super(pva.getDate(), pva);
+        this.timeStampedFieldPVCoordinates = pva;
         this.frame = frame;
     }
 
@@ -91,23 +94,22 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param pva non-Field AbsolutePVCoordinates
      */
     public FieldAbsolutePVCoordinates(final Field<T> field, final AbsolutePVCoordinates pva) {
-        this(pva.getFrame(), new TimeStampedFieldPVCoordinates<>(field, pva));
+        this(pva.getFrame(), new TimeStampedFieldPVCoordinates<>(field, pva.getPVCoordinates()));
     }
 
-    /** Multiplicative constructor
+    /** Multiplicative constructor.
      * <p>Build a FieldAbsolutePVCoordinates from another one and a scale factor.</p>
      * <p>The TimeStampedFieldPVCoordinates built will be a * AbsPva</p>
      * @param date date of the built coordinates
      * @param a scale factor
-     * @param AbsPva base (unscaled) FieldAbsolutePVCoordinates
+     * @param absPva base (unscaled) FieldAbsolutePVCoordinates
      */
-    public FieldAbsolutePVCoordinates(final FieldAbsoluteDate<T> date,
-                                 final T a, final FieldAbsolutePVCoordinates<T> AbsPva) {
-        super(date, a, AbsPva);
-        this.frame = AbsPva.frame;
+    public FieldAbsolutePVCoordinates(final FieldAbsoluteDate<T> date, final T a,
+                                      final FieldAbsolutePVCoordinates<T> absPva) {
+        this(absPva.getFrame(), new TimeStampedFieldPVCoordinates<>(date, a, absPva.getPVCoordinates()));
     }
 
-    /** Subtractive constructor
+    /** Subtractive constructor.
      * <p>Build a relative FieldAbsolutePVCoordinates from a start and an end position.</p>
      * <p>The FieldAbsolutePVCoordinates built will be end - start.</p>
      * <p>In case start and end use two different pseudo-inertial frames,
@@ -116,14 +118,13 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param start Starting FieldAbsolutePVCoordinates
      * @param end ending FieldAbsolutePVCoordinates
      */
-    public FieldAbsolutePVCoordinates(final FieldAbsoluteDate<T> date,
-                                 final FieldAbsolutePVCoordinates<T> start, final FieldAbsolutePVCoordinates<T> end) {
-        super(date, start, end);
+    public FieldAbsolutePVCoordinates(final FieldAbsoluteDate<T> date, final FieldAbsolutePVCoordinates<T> start,
+                                      final FieldAbsolutePVCoordinates<T> end) {
+        this(start.getFrame(), new TimeStampedFieldPVCoordinates<>(date, start.getPVCoordinates(), end.getPVCoordinates()));
         ensureIdenticalFrames(start, end);
-        this.frame = start.frame;
     }
 
-    /** Linear constructor
+    /** Linear constructor.
      * <p>Build a FieldAbsolutePVCoordinates from two other ones and corresponding scale factors.</p>
      * <p>The FieldAbsolutePVCoordinates built will be a1 * u1 + a2 * u2</p>
      * <p>In case the FieldAbsolutePVCoordinates use different pseudo-inertial frames,
@@ -135,14 +136,13 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param absPv2 second base (unscaled) FieldAbsolutePVCoordinates
      */
     public FieldAbsolutePVCoordinates(final FieldAbsoluteDate<T> date,
-                                 final T a1, final FieldAbsolutePVCoordinates<T> absPv1,
-                                 final T a2, final FieldAbsolutePVCoordinates<T> absPv2) {
-        super(date, a1, absPv1.getPVCoordinates(), a2, absPv2.getPVCoordinates());
+                                      final T a1, final FieldAbsolutePVCoordinates<T> absPv1,
+                                      final T a2, final FieldAbsolutePVCoordinates<T> absPv2) {
+        this(absPv1.getFrame(), new TimeStampedFieldPVCoordinates<>(date, a1, absPv1.getPVCoordinates(), a2, absPv2.getPVCoordinates()));
         ensureIdenticalFrames(absPv1, absPv2);
-        this.frame = absPv1.getFrame();
     }
 
-    /** Linear constructor
+    /** Linear constructor.
      * <p>Build a FieldAbsolutePVCoordinates from three other ones and corresponding scale factors.</p>
      * <p>The FieldAbsolutePVCoordinates built will be a1 * u1 + a2 * u2 + a3 * u3</p>
      * <p>In case the FieldAbsolutePVCoordinates use different pseudo-inertial frames,
@@ -156,17 +156,17 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @param absPv3 third base (unscaled) FieldAbsolutePVCoordinates
      */
     public FieldAbsolutePVCoordinates(final FieldAbsoluteDate<T> date,
-                                 final T a1, final FieldAbsolutePVCoordinates<T> absPv1,
-                                 final T a2, final FieldAbsolutePVCoordinates<T> absPv2,
-                                 final T a3, final FieldAbsolutePVCoordinates<T> absPv3) {
-        super(date, a1, absPv1.getPVCoordinates(), a2, absPv2.getPVCoordinates(),
-                a3, absPv3.getPVCoordinates());
+                                      final T a1, final FieldAbsolutePVCoordinates<T> absPv1,
+                                      final T a2, final FieldAbsolutePVCoordinates<T> absPv2,
+                                      final T a3, final FieldAbsolutePVCoordinates<T> absPv3) {
+        this(absPv1.getFrame(), new TimeStampedFieldPVCoordinates<>(date, a1, absPv1.getPVCoordinates(), a2,
+                absPv2.getPVCoordinates(), a3, absPv3.getPVCoordinates()));
+
         ensureIdenticalFrames(absPv1, absPv2);
         ensureIdenticalFrames(absPv1, absPv3);
-        this.frame = absPv1.getFrame();
     }
 
-    /** Linear constructor
+    /** Linear constructor.
      * <p>Build a FieldAbsolutePVCoordinates from four other ones and corresponding scale factors.</p>
      * <p>The FieldAbsolutePVCoordinates built will be a1 * u1 + a2 * u2 + a3 * u3 + a4 * u4</p>
      * <p>In case the FieldAbsolutePVCoordinates use different pseudo-inertial frames,
@@ -186,12 +186,11 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
                                  final T a2, final FieldAbsolutePVCoordinates<T> absPv2,
                                  final T a3, final FieldAbsolutePVCoordinates<T> absPv3,
                                  final T a4, final FieldAbsolutePVCoordinates<T> absPv4) {
-        super(date, a1, absPv1.getPVCoordinates(), a2, absPv2.getPVCoordinates(),
-                a3, absPv3.getPVCoordinates(), a4, absPv4.getPVCoordinates());
+        this(absPv1.getFrame(), new TimeStampedFieldPVCoordinates<>(date, a1, absPv1.getPVCoordinates(), a2,
+                absPv2.getPVCoordinates(), a3, absPv3.getPVCoordinates(), a4, absPv4.getPVCoordinates()));
         ensureIdenticalFrames(absPv1, absPv2);
         ensureIdenticalFrames(absPv1, absPv3);
         ensureIdenticalFrames(absPv1, absPv4);
-        this.frame = absPv1.getFrame();
     }
 
     /** Builds a FieldAbsolutePVCoordinates triplet from  a {@link FieldVector3D}&lt;{@link DerivativeStructure}&gt;.
@@ -206,8 +205,7 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      */
     public <U extends FieldDerivative<T, U>> FieldAbsolutePVCoordinates(final Frame frame, final FieldAbsoluteDate<T> date,
                                                                         final FieldVector3D<U> p) {
-        super(date, p);
-        this.frame = frame;
+        this(frame, new TimeStampedFieldPVCoordinates<>(date, p));
     }
 
     /** Ensure that the frames from two FieldAbsolutePVCoordinates are identical.
@@ -236,7 +234,14 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      */
     @Override
     public FieldAbsolutePVCoordinates<T> shiftedBy(final T dt) {
-        final TimeStampedFieldPVCoordinates<T> spv = super.shiftedBy(dt);
+        final TimeStampedFieldPVCoordinates<T> spv = timeStampedFieldPVCoordinates.shiftedBy(dt);
+        return new FieldAbsolutePVCoordinates<>(frame, spv);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public FieldAbsolutePVCoordinates<T> shiftedBy(final TimeOffset dt) {
+        final TimeStampedFieldPVCoordinates<T> spv = timeStampedFieldPVCoordinates.shiftedBy(dt);
         return new FieldAbsolutePVCoordinates<>(frame, spv);
     }
 
@@ -252,7 +257,7 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      */
     @Override
     public FieldAbsolutePVCoordinates<T> shiftedBy(final double dt) {
-        final TimeStampedFieldPVCoordinates<T> spv = super.shiftedBy(dt);
+        final TimeStampedFieldPVCoordinates<T> spv = timeStampedFieldPVCoordinates.shiftedBy(dt);
         return new FieldAbsolutePVCoordinates<>(frame, spv);
     }
 
@@ -268,6 +273,12 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
         return this;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public FieldAbsoluteDate<T> getDate() {
+        return timeStampedFieldPVCoordinates.getDate();
+    }
+
     /** Get the frame in which the coordinates are defined.
      * @return frame in which the coordinates are defined
      */
@@ -279,31 +290,21 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @return TimeStampedFieldPVCoordinates
      */
     public TimeStampedFieldPVCoordinates<T> getPVCoordinates() {
-        return this;
+        return timeStampedFieldPVCoordinates;
     }
 
-    /** Get the position in a specified frame.
-     * @param outputFrame frame in which the position coordinates shall be computed
-     * @return position
-     * @see #getPVCoordinates(Frame)
-     * @since 12.0
-     */
-    public FieldVector3D<T> getPosition(final Frame outputFrame) {
-        // If output frame requested is the same as definition frame,
-        // Position vector is returned directly
-        if (outputFrame == frame) {
-            return getPosition();
-        }
-
-        // Else, position vector is transformed to output frame
-        final FieldStaticTransform<T> t = frame.getStaticTransformTo(outputFrame, getDate());
-        return t.transformPosition(getPosition());
+    /** {@inheritDoc} */
+    @Override
+    public TimeStampedFieldPVCoordinates<T> getPVCoordinates(final FieldAbsoluteDate<T> otherDate,
+                                                             final Frame otherFrame) {
+        final T pureFieldDateShit = otherDate.durationFrom(getDate()).getAddendum();
+        final TimeOffset nonFieldDateShift = otherDate.toAbsoluteDate().accurateDurationFrom(getDate().toAbsoluteDate());
+        return shiftedBy(pureFieldDateShit).shiftedBy(nonFieldDateShift).getPVCoordinates(otherFrame);
     }
 
-    /** Get the TimeStampedFieldPVCoordinates in a specified frame.
+    /** Get the {@link TimeStampedPVCoordinates} in a specified frame.
      * @param outputFrame frame in which the position/velocity coordinates shall be computed
-     * @return TimeStampedFieldPVCoordinates
-     * @exception OrekitException if transformation between frames cannot be computed
+     * @return FieldPVCoordinates in the specified output frame
      * @see #getPVCoordinates()
      */
     public TimeStampedFieldPVCoordinates<T> getPVCoordinates(final Frame outputFrame) {
@@ -318,11 +319,21 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
         return t.transformPVCoordinates(getPVCoordinates());
     }
 
+    /** Get the velocity in a specified frame.
+     * @param outputFrame frame in which the velocity coordinates shall be computed
+     * @return velocity in the specified output frame
+     * @see #getVelocity()
+     */
+    public FieldVector3D<T> getVelocity(final Frame outputFrame) {
+        return getVelocity(getDate(), outputFrame);
+    }
+
     /** {@inheritDoc} */
     @Override
     public FieldVector3D<T> getPosition(final FieldAbsoluteDate<T> otherDate, final Frame outputFrame) {
         final T duration = otherDate.durationFrom(getDate());
-        final FieldVector3D<T> position = getPosition().add((getVelocity().add(getAcceleration().scalarMultiply(duration.divide(2)))).scalarMultiply(duration));
+        final FieldVector3D<T> position = duration.isZero() ? getPosition() :
+                getPosition().add(getVelocity().add(getAcceleration().scalarMultiply(duration.divide(2))).scalarMultiply(duration));
 
         if (outputFrame == frame) {
             return position;
@@ -330,10 +341,13 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
         return frame.getStaticTransformTo(frame, otherDate).transformPosition(position);
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public TimeStampedFieldPVCoordinates<T> getPVCoordinates(final FieldAbsoluteDate<T> otherDate, final Frame outputFrame) {
-        return shiftedBy(otherDate.durationFrom(getDate())).getPVCoordinates(outputFrame);
+    /** Get the position in a specified frame.
+     * @param outputFrame frame in which the position coordinates shall be computed
+     * @return position in the specified output frame
+     * @see #getPosition()
+     */
+    public FieldVector3D<T> getPosition(final Frame outputFrame) {
+        return getPosition(getDate(), outputFrame);
     }
 
     /**
@@ -341,7 +355,23 @@ public class FieldAbsolutePVCoordinates<T extends CalculusFieldElement<T>> exten
      * @return AbsolutePVCoordinates with same properties
      */
     public AbsolutePVCoordinates toAbsolutePVCoordinates() {
-        return new AbsolutePVCoordinates(frame, this.getDate()
-            .toAbsoluteDate(), this.getPVCoordinates().toPVCoordinates());
+        return new AbsolutePVCoordinates(frame, timeStampedFieldPVCoordinates.toTimeStampedPVCoordinates());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @DefaultDataContext
+    public String toString() {
+        return timeStampedFieldPVCoordinates.toString(TimeScalesFactory.getUTC());
+    }
+
+    /**
+     * Return a string representation of this date, position, velocity, and acceleration.
+     *
+     * @param utc time scale used to print the date.
+     * @return string representation of this.
+     */
+    public String toString(final TimeScale utc) {
+        return timeStampedFieldPVCoordinates.toString(utc);
     }
 }

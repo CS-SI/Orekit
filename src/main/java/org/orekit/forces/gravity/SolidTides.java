@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -37,6 +37,7 @@ import org.orekit.utils.OrekitConfiguration;
 /** Solid tides force model.
  * @since 6.1
  * @author Luc Maisonobe
+ * @author Rafael Ayala
  */
 public class SolidTides implements ForceModelModifier {
 
@@ -54,7 +55,6 @@ public class SolidTides implements ForceModelModifier {
      * Zero frequency-dependent corrections function for bodies without
      * frequency-dependent tidal data.
      *
-     * @author Rafael Ayala
      * @since 13.1.7
      */
     private static final TimeVectorFunction ZERO_FREQUENCY_FUNCTION = new TimeVectorFunction() {
@@ -153,7 +153,6 @@ public class SolidTides implements ForceModelModifier {
      * @param nbPoints          number of points to use for interpolation, if less than 2
      *                          then no interpolation is performed (thus greatly increasing computation cost)
      * @param bodies            tide generating bodies (typically Sun and Moon)
-     * @author Rafael Ayala
      * @since 13.1.7
      */
     public SolidTides(final Frame centralBodyFrame, final double ae, final double mu,
@@ -184,7 +183,6 @@ public class SolidTides implements ForceModelModifier {
      * @see #DEFAULT_STEP
      * @see #DEFAULT_POINTS
      * @see #SolidTides(Frame, double, double, TideSystem, LoveNumbers, double, int, CelestialBody...)
-     * @author Rafael Ayala
      * @since 13.1.7
      */
     public SolidTides(final Frame centralBodyFrame, final double ae, final double mu,

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -30,9 +30,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.orekit.estimation.Context;
 import org.orekit.estimation.EstimationTestUtils;
+import org.orekit.estimation.measurements.modifiers.TurnAroundRangeIonosphericDelayModifier;
 import org.orekit.estimation.measurements.modifiers.TurnAroundRangeTroposphericDelayModifier;
+import org.orekit.gnss.PredefinedGnssSignal;
+import org.orekit.models.earth.ionosphere.IonosphericModel;
+import org.orekit.models.earth.ionosphere.KlobucharIonoModel;
 import org.orekit.models.earth.troposphere.ModifiedSaastamoinenModel;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -40,8 +44,8 @@ import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.Differentiation;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterFunction;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterFunction;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 public class TurnAroundRangeTest {
@@ -73,7 +77,8 @@ public class TurnAroundRangeTest {
             System.out.println("\nTest TAR State Derivatives - Finite Differences comparison\n");
         }
         // Run test
-        boolean isModifier = false;
+        boolean tropoModifier   = false;
+        boolean ionoModifier    = false;
         double refErrorsPMedian = 1.4e-6;
         double refErrorsPMean   = 1.4e-06;
         double refErrorsPMax    = 2.6e-06;
@@ -81,7 +86,7 @@ public class TurnAroundRangeTest {
         double refErrorsVMean   = 3.6e-04;
         double refErrorsVMax    = 1.4e-02;
 
-        this.genericTestStateDerivatives(isModifier, printResults,
+        this.genericTestStateDerivatives(tropoModifier, ionoModifier, printResults,
                                          refErrorsPMedian, refErrorsPMean, refErrorsPMax,
                                          refErrorsVMedian, refErrorsVMean, refErrorsVMax);
     }
@@ -98,15 +103,16 @@ public class TurnAroundRangeTest {
             System.out.println("\nTest TAR State Derivatives with Modifier - Finite Differences comparison\n");
         }
         // Run test
-        boolean isModifier = true;
-        double refErrorsPMedian = 1.4e-6;
-        double refErrorsPMean   = 1.4e-06;
-        double refErrorsPMax    = 2.6e-06;
-        double refErrorsVMedian = 8.2e-05;
-        double refErrorsVMean   = 3.6e-04;
+        boolean tropoModifier   = true;
+        boolean ionoModifier    = true;
+        double refErrorsPMedian = 1.2e-8;
+        double refErrorsPMean   = 4.4e-8;
+        double refErrorsPMax    = 6.2e-7;
+        double refErrorsVMedian = 8.0e-5;
+        double refErrorsVMean   = 3.4e-4;
         double refErrorsVMax    = 1.4e-2;
 
-        this.genericTestStateDerivatives(isModifier, printResults,
+        this.genericTestStateDerivatives(tropoModifier, ionoModifier, printResults,
                                          refErrorsPMedian, refErrorsPMean, refErrorsPMax,
                                          refErrorsVMedian, refErrorsVMean, refErrorsVMax);
     }
@@ -125,14 +131,15 @@ public class TurnAroundRangeTest {
             System.out.println("\nTest TAR Parameter Derivatives - Finite Differences comparison\n");
         }
         // Run test
-        boolean isModifier = false;
+        boolean tropoModifier   = false;
+        boolean ionoModifier    = false;
         double refErrorQMMedian = 2.6e-6;
         double refErrorQMMean   = 2.5e-6;
         double refErrorQMMax    = 5.6e-6;
         double refErrorQSMedian = 3.7e-7;
         double refErrorQSMean   = 3.6e-7;
         double refErrorQSMax    = 7.7e-7;
-        this.genericTestParameterDerivatives(isModifier, printResults,
+        this.genericTestParameterDerivatives(tropoModifier, ionoModifier, printResults,
                                              refErrorQMMedian, refErrorQMMean, refErrorQMMax,
                                              refErrorQSMedian, refErrorQSMean, refErrorQSMax);
 
@@ -152,14 +159,15 @@ public class TurnAroundRangeTest {
             System.out.println("\nTest TAR Parameter Derivatives with Modifier - Finite Differences comparison\n");
         }
         // Run test
-        boolean isModifier = true;
+        boolean tropoModifier   = true;
+        boolean ionoModifier    = true;
         double refErrorQMMedian = 1.3e-8;
         double refErrorQMMean   = 8.9e-8;
         double refErrorQMMax    = 5.1e-6;
-        double refErrorQSMedian = 3.4e-8;
-        double refErrorQSMean   = 1.9e-5;
-        double refErrorQSMax    = 2.2e-4;
-        this.genericTestParameterDerivatives(isModifier, printResults,
+        double refErrorQSMedian = 3.6e-8;
+        double refErrorQSMean   = 1.8e-5;
+        double refErrorQSMax    = 2.1e-4;
+        this.genericTestParameterDerivatives(tropoModifier, ionoModifier, printResults,
                                              refErrorQMMedian, refErrorQMMean, refErrorQMMax,
                                              refErrorQSMedian, refErrorQSMean, refErrorQSMax);
     }
@@ -174,7 +182,7 @@ public class TurnAroundRangeTest {
         //Context context = EstimationTestUtils.geoStationnaryContext();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createBuilder(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // create perfect range measurements
@@ -208,7 +216,7 @@ public class TurnAroundRangeTest {
 
             // Values of the TAR & errors
             final double TARobserved  = measurement.getObservedValue()[0];
-            final EstimatedMeasurementBase<?> estimated = measurement.estimateWithoutDerivatives(new SpacecraftState[] { state });
+            final EstimatedMeasurementBase<?> estimated = ((TurnAroundRange) measurement).theoreticalEvaluationWithoutDerivatives(0, 0, new SpacecraftState[] { state });
             final double TARestimated = estimated.getEstimatedValue()[0];
 
             final TimeStampedPVCoordinates[] participants = estimated.getParticipants();
@@ -225,8 +233,8 @@ public class TurnAroundRangeTest {
             if (printResults) {
                 final AbsoluteDate measurementDate = measurement.getDate();
 
-                String primaryStationName = ((TurnAroundRange) measurement).getPrimaryStation().getBaseFrame().getName();
-                String secondaryStationName = ((TurnAroundRange) measurement).getSecondaryStation().getBaseFrame().getName();
+                String primaryStationName = ((TurnAroundRange) measurement).getPrimaryObserver().getName();
+                String secondaryStationName = ((TurnAroundRange) measurement).getSecondaryObserver().getName();
                 System.out.format(Locale.US, "%-15s  %-15s  %-23s  %-23s  %17.6f  %17.6f  %13.6e %13.6e%n",
                                   primaryStationName, secondaryStationName, measurementDate, date,
                                  TARobserved, TARestimated,
@@ -261,10 +269,10 @@ public class TurnAroundRangeTest {
         Assertions.assertEquals(0.0, relErrorsMax , 2.9e-14);
         
         // Test measurement type
-        Assertions.assertEquals(TurnAroundRange.MEASUREMENT_TYPE, measurements.get(0).getMeasurementType());
+        Assertions.assertEquals(TurnAroundRange.MEASUREMENT_TYPE, measurements.getFirst().getMeasurementType());
     }
 
-    void genericTestStateDerivatives(final boolean isModifier, final boolean printResults,
+    void genericTestStateDerivatives(final boolean tropoModifier, final boolean ionoModifier, final boolean printResults,
                                      final double refErrorsPMedian, final double refErrorsPMean, final double refErrorsPMax,
                                      final double refErrorsVMedian, final double refErrorsVMean, final double refErrorsVMax) {
 
@@ -272,7 +280,7 @@ public class TurnAroundRangeTest {
         //Context context = EstimationTestUtils.geoStationnaryContext();
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createBuilder(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // create perfect range2 measurements
@@ -307,9 +315,18 @@ public class TurnAroundRangeTest {
         for (final ObservedMeasurement<?> measurement : measurements) {
 
             // Add modifiers if test implies it
-            final TurnAroundRangeTroposphericDelayModifier modifier =
-                            new TurnAroundRangeTroposphericDelayModifier(ModifiedSaastamoinenModel.getStandardModel());
-            if (isModifier) {
+            if (tropoModifier) {
+                final TurnAroundRangeTroposphericDelayModifier modifier =
+                    new TurnAroundRangeTroposphericDelayModifier(ModifiedSaastamoinenModel.getStandardModel());
+                ((TurnAroundRange) measurement).addModifier(modifier);
+            }
+            if (ionoModifier) {
+                final IonosphericModel klobuchar =
+                    new KlobucharIonoModel(context.earth,
+                                           new double[]{.3820e-07, .1490e-07, -.1790e-06, 0},
+                                           new double[]{.1430e+06, 0, -.3280e+06, .1130e+06});
+                final TurnAroundRangeIonosphericDelayModifier modifier =
+                    new TurnAroundRangeIonosphericDelayModifier(klobuchar, PredefinedGnssSignal.G01.getFrequency());
                 ((TurnAroundRange) measurement).addModifier(modifier);
             }
 
@@ -334,7 +351,7 @@ public class TurnAroundRangeTest {
                                                                 estimateWithoutDerivatives(new SpacecraftState[] { state1 }).
                                                                 getEstimatedValue(),
                                                         measurement.getDimension(), propagator.getAttitudeProvider(),
-                                                        OrbitType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(state);
+                                                        OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, 2.0, 3).value(state);
 
             Assertions.assertEquals(jacobianRef.length, jacobian.length);
             Assertions.assertEquals(jacobianRef[0].length, jacobian[0].length);
@@ -355,8 +372,8 @@ public class TurnAroundRangeTest {
             }
             // Print results on the console ? Print the Jacobian
             if (printResults) {
-                String primaryStationName = ((TurnAroundRange) measurement).getPrimaryStation().getBaseFrame().getName();
-                String secondaryStationName  = ((TurnAroundRange) measurement).getSecondaryStation().getBaseFrame().getName();
+                String primaryStationName = ((TurnAroundRange) measurement).getPrimaryObserver().getName();
+                String secondaryStationName  = ((TurnAroundRange) measurement).getSecondaryObserver().getName();
                 System.out.format(Locale.US, "%-15s  %-15s  %-23s  %-23s  " +
                                   "%10.3e  %10.3e  %10.3e  " +
                                   "%10.3e  %10.3e  %10.3e  " +
@@ -397,25 +414,25 @@ public class TurnAroundRangeTest {
     }
 
 
-    void genericTestParameterDerivatives(final boolean isModifier, final boolean printResults,
+    void genericTestParameterDerivatives(final boolean tropoModifier, final boolean ionoModifier, final boolean printResults,
                                          final double refErrorQMMedian, final double refErrorQMMean, final double refErrorQMMax,
                                          final double refErrorQSMedian, final double refErrorQSMean, final double refErrorQSMax) {
 
         Context context = EstimationTestUtils.eccentricContext("regular-data:potential:tides");
 
         final NumericalPropagatorBuilder propagatorBuilder =
-                        context.createBuilder(OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+                        context.createNumerical(OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                                               1.0e-6, 60.0, 0.001);
 
         // Create perfect TAR measurements
         for (Map.Entry<GroundStation, GroundStation> entry : context.TARstations.entrySet()) {
             final GroundStation    primaryStation = entry.getKey();
             final GroundStation    secondaryStation  = entry.getValue();
-            primaryStation.getClockOffsetDriver().setSelected(true);
+            primaryStation.getClockModel().getBiasDriver().setSelected(true);
             primaryStation.getEastOffsetDriver().setSelected(true);
             primaryStation.getNorthOffsetDriver().setSelected(true);
             primaryStation.getZenithOffsetDriver().setSelected(true);
-            secondaryStation.getClockOffsetDriver().setSelected(false);
+            secondaryStation.getClockModel().getBiasDriver().setSelected(false);
             secondaryStation.getEastOffsetDriver().setSelected(true);
             secondaryStation.getNorthOffsetDriver().setSelected(true);
             secondaryStation.getZenithOffsetDriver().setSelected(true);
@@ -452,16 +469,25 @@ public class TurnAroundRangeTest {
         // Loop on the measurements
         for (final ObservedMeasurement<?> measurement : measurements) {
 
-          // Add modifiers if test implies it
-          final TurnAroundRangeTroposphericDelayModifier modifier =
-              new TurnAroundRangeTroposphericDelayModifier(ModifiedSaastamoinenModel.getStandardModel());
-          if (isModifier) {
-              ((TurnAroundRange) measurement).addModifier(modifier);
-          }
+            // Add modifiers if test implies it
+            if (tropoModifier) {
+                final TurnAroundRangeTroposphericDelayModifier modifier =
+                    new TurnAroundRangeTroposphericDelayModifier(ModifiedSaastamoinenModel.getStandardModel());
+                ((TurnAroundRange) measurement).addModifier(modifier);
+            }
+            if (ionoModifier) {
+                final IonosphericModel klobuchar =
+                    new KlobucharIonoModel(context.earth,
+                                           new double[]{.3820e-07, .1490e-07, -.1790e-06, 0},
+                                           new double[]{.1430e+06, 0, -.3280e+06, .1130e+06});
+                final TurnAroundRangeIonosphericDelayModifier modifier =
+                      new TurnAroundRangeIonosphericDelayModifier(klobuchar, PredefinedGnssSignal.G01.getFrequency());
+                  ((TurnAroundRange) measurement).addModifier(modifier);
+            }
 
             // parameter corresponding to station position offset
-            final GroundStation primaryStationParameter = ((TurnAroundRange) measurement).getPrimaryStation();
-            final GroundStation secondaryStationParameter = ((TurnAroundRange) measurement).getSecondaryStation();
+            final GroundStation primaryStationParameter = (GroundStation) ((TurnAroundRange) measurement).getPrimaryObserver();
+            final GroundStation secondaryStationParameter = (GroundStation) ((TurnAroundRange) measurement).getSecondaryObserver();
 
             // We intentionally propagate to a date which is close to the
             // real spacecraft state but is *not* the accurate date, by
@@ -492,7 +518,7 @@ public class TurnAroundRangeTest {
 
             // Loop on the parameters
             for (int i = 0; i < 6; ++i) {
-                final double[] gradient  = measurement.estimate(0, 0, new SpacecraftState[] { state }).getParameterDerivatives(drivers[i], new AbsoluteDate());
+                final double[] gradient  = measurement.estimate(0, 0, new SpacecraftState[] { state }).getParameterDerivatives(drivers[i]);
                 Assertions.assertEquals(1, measurement.getDimension());
                 Assertions.assertEquals(1, gradient.length);
 

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -51,7 +51,7 @@ import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -67,7 +67,7 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
 
 class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
@@ -226,7 +226,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
         Assertions.assertEquals("", maneuver.getName());
         List<ParameterDriver> drivers = maneuver.getParametersDrivers();
         Assertions.assertEquals(6, drivers.size());
-        Assertions.assertEquals("thrust", drivers.get(0).getName());
+        Assertions.assertEquals("thrust", drivers.getFirst().getName());
         Assertions.assertEquals("flow rate", drivers.get(1).getName());
         EventDetector detector = maneuver.getEventDetectors().findFirst().get();
 
@@ -250,7 +250,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
                                        "1A-");
         List<ParameterDriver> drivers = maneuver.getParametersDrivers();
         Assertions.assertEquals(6, drivers.size());
-        Assertions.assertEquals("1A-thrust", drivers.get(0).getName());
+        Assertions.assertEquals("1A-thrust", drivers.getFirst().getName());
         Assertions.assertEquals("1A-flow rate", drivers.get(1).getName());
         EventDetector detector = maneuver.getEventDetectors().findFirst().get();
 
@@ -354,7 +354,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
 
         SpacecraftState iSR = initialState.toSpacecraftState();
 
-        final OrbitType type = OrbitType.KEPLERIAN;
+        final OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(FKO.toOrbit(), type);
 
 
@@ -365,12 +365,12 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         final ConstantThrustManeuver forceModel =  new ConstantThrustManeuver(J2000.toAbsoluteDate().shiftedBy(100), 100.0, 400.0, 300.0, Vector3D.PLUS_K);
@@ -416,7 +416,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
 
         SpacecraftState iSR = initialState.toSpacecraftState();
 
-        final OrbitType type = OrbitType.KEPLERIAN;
+        final OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(FKO.toOrbit(), type);
 
 
@@ -427,12 +427,12 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<Gradient> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(type);
+        NP.setOrbitParamsType(type);
         NP.setInitialState(iSR);
 
         final ConstantThrustManeuver forceModel =  new ConstantThrustManeuver(J2000.toAbsoluteDate().shiftedBy(100), 100.0, 400.0, 300.0, Vector3D.PLUS_K);
@@ -477,7 +477,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
 
         SpacecraftState iSR = initialState.toSpacecraftState();
 
-        final OrbitType type = OrbitType.KEPLERIAN;
+        final OrbitParamsType type = OrbitParamsType.KEPLERIAN;
         double[][] tolerance = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(FKO.toOrbit(), type);
 
 
@@ -488,8 +488,8 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(type);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(type);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
@@ -546,13 +546,13 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
         Assertions.assertEquals(f,   maneuver.getThrustMagnitude(), 1.0e-10);
         Assertions.assertEquals(isp, maneuver.getIsp(),    1.0e-10);
 
-        final OrbitType orbitType = OrbitType.KEPLERIAN;
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-5).getTolerances(orbit, orbitType);
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-5).getTolerances(orbit, orbitParamsType);
         AdaptiveStepsizeIntegrator integrator1 =
             new DormandPrince853Integrator(1.0e-5, 1000, tol[0], tol[1]);
         integrator1.setInitialStepSize(60);
         final NumericalPropagator propagator1 = new NumericalPropagator(integrator1);
-        propagator1.setOrbitType(orbitType);
+        propagator1.setOrbitParamsType(orbitParamsType);
         propagator1.setPositionAngleType(PositionAngleType.TRUE);
         propagator1.setInitialState(initialState);
         propagator1.setAttitudeProvider(law);
@@ -568,7 +568,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
                         new DormandPrince853Integrator(1.0e-5, 1000, tol[0], tol[1]);
         integrator2.setInitialStepSize(60);
         final NumericalPropagator propagator2 = new NumericalPropagator(integrator2);
-        propagator2.setOrbitType(orbitType);
+        propagator2.setOrbitParamsType(orbitParamsType);
         propagator2.setPositionAngleType(propagator1.getPositionAngleType());
         propagator2.setInitialState(finalState);
         propagator2.setAttitudeProvider(law);
@@ -670,7 +670,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
         // reference propagation:
         // propagator already uses inertial law
         // maneuver does not need to override it to get an inertial maneuver
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitType.KEPLERIAN);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitParamsType.KEPLERIAN);
         AdaptiveStepsizeIntegrator integrator1 =
             new DormandPrince853Integrator(0.001, 1000, tol[0], tol[1]);
         integrator1.setInitialStepSize(60);
@@ -771,7 +771,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
         // reference propagation:
         // propagator already uses inertial law
         // maneuver does not need to override it to get an inertial maneuver
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitType.KEPLERIAN);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1.).getTolerances(orbit, OrbitParamsType.KEPLERIAN);
         AdaptiveStepsizeIntegrator integrator1 =
             new DormandPrince853Integrator(0.001, 1000, tol[0], tol[1]);
         integrator1.setInitialStepSize(60);
@@ -791,7 +791,7 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
                             1.0e-9);
         Assertions.assertTrue(maneuver.isFiring(middleState.shiftedBy(3 * duration)));
         Assertions.assertEquals(0.186340263,
-                            maneuver.acceleration(middleState.shiftedBy(3 * duration), maneuver.getParameters()).getNorm(),
+                            maneuver.acceleration(middleState.withMassRate(0).shiftedBy(3 * duration), maneuver.getParameters()).getNorm(),
                             1.0e-9);
 
 
@@ -827,13 +827,13 @@ class ConstantThrustManeuverTest extends AbstractLegacyForceModelTest {
         final double maxStep = 3600;
 
         // Defining integrator
-        final double[][]          tolerances = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(cartesianOrbit, OrbitType.CARTESIAN);
+        final double[][]          tolerances = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(cartesianOrbit, OrbitParamsType.CARTESIAN);
         final ODEIntegrator       integrator = new DormandPrince853Integrator(minStep, maxStep, tolerances[0],
                 tolerances[1]);
         final NumericalPropagator numProp = new NumericalPropagator(integrator);
 
         // Configuring propagator
-        numProp.setOrbitType(OrbitType.CARTESIAN);
+        numProp.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         numProp.setInitialState(new SpacecraftState(cartesianOrbit).withMass(initialMass));
         numProp.addForceModel(nullDurationManeuver);
 

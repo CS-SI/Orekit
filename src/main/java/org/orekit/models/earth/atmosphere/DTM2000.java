@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -145,7 +145,7 @@ public class DTM2000 extends AbstractSunInfluencedAtmosphere {
     private static double[] tp   = null;
 
     /** External data container. */
-    private DTM2000InputParameters inputParams;
+    private final DTM2000InputParameters inputParams;
 
     /** Earth body shape. */
     private final BodyShape earth;
@@ -880,7 +880,7 @@ public class DTM2000 extends AbstractSunInfluencedAtmosphere {
     private static class FieldComputation<T extends CalculusFieldElement<T>> {
 
         /** Number of days in current year. */
-        private int day;
+        private final int day;
 
         /** Instant solar flux. f[1] = instantaneous flux; f[2] = 0. (not used). */
         private double[] f = new double[3];
@@ -975,7 +975,7 @@ public class DTM2000 extends AbstractSunInfluencedAtmosphere {
             p30 = c.multiply(c2.multiply(2.5).subtract(1.5));
             p40 = c4.multiply(4.375).subtract(c2.multiply(3.75)).add(0.375);
             p50 = c.multiply(c4.multiply(7.875).subtract(c2.multiply(8.75)).add(1.875));
-            p60 = (c.multiply(5.5).multiply(p50).subtract(p40.multiply(2.5))).divide(3.0);
+            p60 = c.multiply(5.5).multiply(p50).subtract(p40.multiply(2.5)).divide(3.0);
             p11 = s;
             p21 = c.multiply(3.0).multiply(s);
             p31 = s.multiply(c2.multiply(7.5).subtract(1.5));
@@ -1095,7 +1095,7 @@ public class DTM2000 extends AbstractSunInfluencedAtmosphere {
             for (int i = 1; i <= 6; i++) {
                 final T gamma = glb.multiply(MA[i]);
                 final T upapg = gamma.add(1.0 + ALEFA[i]);
-                final T fzI = (t120tz.log().multiply(upapg).subtract(sigzeta.multiply(gamma))).exp();
+                final T fzI = t120tz.log().multiply(upapg).subtract(sigzeta.multiply(gamma)).exp();
                 // concentrations of H, He, O, N2, O2, N (particles/cm³)
                 final T ccI = dbase[i].multiply(fzI);
                 // contribution of densities of H, He, O, N2, O2, N (g/cm³)

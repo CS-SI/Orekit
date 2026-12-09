@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -54,7 +54,7 @@ import org.orekit.forces.gravity.potential.NormalizedSphericalHarmonicsProvider;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
@@ -134,7 +134,7 @@ public class SecularAndHarmonicTest {
         final double SUN_PULSATION = 4.0 * FastMath.PI / Constants.JULIAN_YEAR; // Period = 6 months
 
         // Generate two random datasets
-        final RandomGenerator random = new Well19937a(0x8de2c5d0e210588dl);
+        final RandomGenerator random = new Well19937a( 0x8de2c5d0e210588dL);
         final AbsoluteDate t0 = AbsoluteDate.J2000_EPOCH;
         final double[][] data = new double[2][200];
         for (int iD = 0; iD < data[0].length; ++iD) {
@@ -329,7 +329,7 @@ public class SecularAndHarmonicTest {
     }
 
     private NumericalPropagator createPropagator(CircularOrbit orbit) {
-        OrbitType type = OrbitType.CIRCULAR;
+        OrbitParamsType type = OrbitParamsType.CIRCULAR;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(0.1).getTolerances(orbit, type);
         DormandPrince853Integrator integrator =
                 new DormandPrince853Integrator(1.0, 600, tolerances[0], tolerances[1]);
@@ -338,7 +338,7 @@ public class SecularAndHarmonicTest {
         propagator.addForceModel(new HolmesFeatherstoneAttractionModel(earth.getBodyFrame(), gravityField));
         propagator.addForceModel(new ThirdBodyAttraction(CelestialBodyFactory.getSun()));
         propagator.addForceModel(new ThirdBodyAttraction(CelestialBodyFactory.getMoon()));
-        propagator.setOrbitType(type);
+        propagator.setOrbitParamsType(type);
         propagator.resetInitialState(new SpacecraftState(orbit));
         return propagator;
     }

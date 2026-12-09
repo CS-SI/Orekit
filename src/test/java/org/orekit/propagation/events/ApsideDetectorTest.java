@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -27,11 +27,13 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
 import org.orekit.propagation.events.EventsLogger.LoggedEvent;
+import org.orekit.propagation.events.functions.EventFunction;
+import org.orekit.propagation.events.functions.EventFunctionModifier;
 import org.orekit.propagation.events.handlers.ContinueOnEvent;
 import org.orekit.propagation.events.intervals.AdaptableInterval;
 import org.orekit.propagation.events.intervals.ApsideDetectionAdaptableIntervalFactory;
@@ -64,7 +66,7 @@ class ApsideDetectorTest {
 
         Assertions.assertEquals(30, logger.getLoggedEvents().size());
         for (LoggedEvent e : logger.getLoggedEvents()) {
-            KeplerianOrbit o = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(e.getState().getOrbit());
+            KeplerianOrbit o = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(e.getState().getOrbit());
             double expected = e.isIncreasing() ? 0.0 : FastMath.PI;
             Assertions.assertEquals(expected, MathUtils.normalizeAngle(o.getMeanAnomaly(), expected), 4.0e-14);
         }
@@ -91,7 +93,7 @@ class ApsideDetectorTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         Utils.setDataRoot("regular-data");
         final TimeScale utc = TimeScalesFactory.getUTC();
         final Vector3D position = new Vector3D(-6142438.668, 3492467.56, -25767.257);
@@ -116,7 +118,7 @@ class ApsideDetectorTest {
 
         private final ApsideDetector detector;
         private int count;
-        
+
         public CountingApsideDetectorModifier(final AdaptableInterval maxCheck) {
             this.detector = new ApsideDetector(propagator.getInitialState().getOrbit()).
                   withMaxCheck(maxCheck).
@@ -136,11 +138,20 @@ class ApsideDetectorTest {
         }
 
         @Override
-        public double g(final SpacecraftState s) {
-            ++count;
-            return DetectorModifier.super.g(s);
-        }
+        public EventFunction getEventFunction() {
+            return new EventFunctionModifier() {
+                @Override
+                public EventFunction getBaseFunction() {
+                    return detector.getEventFunction();
+                }
 
+                @Override
+                public double value(SpacecraftState state) {
+                    count++;
+                    return EventFunctionModifier.super.value(state);
+                }
+            };
+        }
     }
 
 }

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -26,7 +26,7 @@ import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.propagation.conversion.DSSTPropagatorBuilder;
 import org.orekit.propagation.conversion.PropagatorBuilder;
-import org.orekit.utils.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 /** Builder for an Unscented Kalman filter estimator.
  * <p>
@@ -45,13 +45,13 @@ public class UnscentedKalmanEstimatorBuilder {
     private MatrixDecomposer decomposer;
 
     /** Builders for propagators. */
-    private List<PropagatorBuilder> propagatorBuilders;
+    private final List<PropagatorBuilder> propagatorBuilders;
 
     /** Estimated measurements parameters. */
     private ParameterDriversList estimatedMeasurementsParameters;
 
     /** Process noise matrix providers. */
-    private List<CovarianceMatrixProvider> processNoiseMatrixProviders;
+    private final List<CovarianceMatrixProvider> processNoiseMatrixProviders;
 
     /** Process noise matrix provider for measurement parameters. */
     private CovarianceMatrixProvider measurementProcessNoiseMatrix;
@@ -129,7 +129,7 @@ public class UnscentedKalmanEstimatorBuilder {
      * to the subset of propagation parameters that are estimated, in the
      * same order as propagatorBuilder.{@link
      * org.orekit.propagation.conversion.PropagatorBuilder#getPropagationParametersDrivers()
-     * getPropagationParametersDrivers()}.{@link org.orekit.utils.ParameterDriversList#getDrivers()
+     * getPropagationParametersDrivers()}.{@link ParameterDriversList#getDrivers()
      * getDrivers()} (but filtering out the non selected drivers).
      * </p>
      * @param builder The propagator builder to use in the Kalman filter.

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -159,8 +159,8 @@ public class FieldAuxiliaryElements<T extends CalculusFieldElement<T>> {
         final T qx2 = q.multiply(2.);
         final T pq2 = px2.multiply(q);
         f = new FieldVector3D<>(ooC, new FieldVector3D<>(p2.negate().add(1.).add(q2), pq2, px2.multiply(I).negate()));
-        g = new FieldVector3D<>(ooC, new FieldVector3D<>(pq2.multiply(I), (p2.add(1.).subtract(q2)).multiply(I), qx2));
-        w = new FieldVector3D<>(ooC, new FieldVector3D<>(px2, qx2.negate(), (p2.add(q2).negate().add(1.)).multiply(I)));
+        g = new FieldVector3D<>(ooC, new FieldVector3D<>(pq2.multiply(I), p2.add(1.).subtract(q2).multiply(I), qx2));
+        w = new FieldVector3D<>(ooC, new FieldVector3D<>(px2, qx2.negate(), p2.add(q2).negate().add(1.).multiply(I)));
     }
 
     /** Get the orbit.

@@ -29,7 +29,7 @@ class BrouwerLyddaneOrbitalStateTest {
                 -1.), FramesFactory.getGCRF(), provider);
         // WHEN
         final Orbit orbit = averagedState.toOsculatingOrbit();
-        final KeplerianOrbit keplerianOrbit = (KeplerianOrbit) averagedState.getOrbitType()
+        final KeplerianOrbit keplerianOrbit = (KeplerianOrbit) averagedState.getOrbitParamsType()
                 .convertType(orbit);
         // THEN
         Assertions.assertEquals(averagedState.getDate(), keplerianOrbit.getDate());
@@ -43,8 +43,8 @@ class BrouwerLyddaneOrbitalStateTest {
         Assertions.assertEquals(elements.getAveragedSemiMajorAxis(), keplerianOrbit.getA(), 1e4);
         Assertions.assertEquals(elements.getAveragedEccentricity(), keplerianOrbit.getE(), 1e-3);
         Assertions.assertEquals(elements.getAveragedInclination(), keplerianOrbit.getI(), 1e-3);
-        Assertions.assertEquals(elements.getAveragedPerigeeArgument(),
-                keplerianOrbit.getPerigeeArgument(), 1e-2);
+        Assertions.assertEquals(elements.getAveragedPeriapsisArgument(),
+                keplerianOrbit.getPeriapsisArgument(), 1e-2);
         Assertions.assertEquals(elements.getAveragedRightAscensionOfTheAscendingNode(),
                 keplerianOrbit.getRightAscensionOfAscendingNode(), 1e-3);
         Assertions.assertEquals(elements.getAveragedMeanAnomaly(),

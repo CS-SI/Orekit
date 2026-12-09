@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -30,7 +30,6 @@ import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.files.ccsds.definitions.CcsdsFrameMapper;
-import org.orekit.files.ccsds.definitions.OrekitCcsdsFrameMapper;
 import org.orekit.files.ccsds.ndm.ParsedUnitsBehavior;
 import org.orekit.files.ccsds.ndm.odm.OdmHeader;
 import org.orekit.files.ccsds.ndm.odm.OdmMetadataKey;
@@ -132,35 +131,6 @@ public class OcmParser extends OdmParser<Ocm, OcmParser> implements EphemerisFil
 
     /** Processor for global message structure. */
     private ProcessingState structureProcessor;
-
-    /**
-     * Complete constructor.
-     * <p>
-     * Calling this constructor directly is not recommended. Users should rather use
-     * {@link org.orekit.files.ccsds.ndm.ParserBuilder#buildOcmParser()
-     * parserBuilder.buildOcmParser()}.
-     * </p>
-     * @param conventions IERS Conventions
-     * @param equatorialRadius central body equatorial radius
-     * @param flattening central body flattening
-     * @param simpleEOP if true, tidal effects are ignored when interpolating EOP
-     * @param dataContext used to retrieve frames, time scales, etc.
-     * @param mu gravitational coefficient
-     * @param parsedUnitsBehavior behavior to adopt for handling parsed units
-     * @param filters filters to apply to parse tokens
-     * @since 12.0
-     * @deprecated in favor of {@link #OcmParser(IERSConventions, double, double, boolean,
-     * DataContext, double, ParsedUnitsBehavior, Function[], CcsdsFrameMapper)}.
-     */
-    @Deprecated
-    public OcmParser(final IERSConventions conventions,
-                     final double equatorialRadius, final double flattening,
-                     final boolean simpleEOP, final DataContext dataContext,
-                     final double mu, final ParsedUnitsBehavior parsedUnitsBehavior,
-                     final Function<ParseToken, List<ParseToken>>[] filters) {
-        this(conventions, equatorialRadius, flattening, simpleEOP, dataContext, mu,
-                parsedUnitsBehavior, filters, new OrekitCcsdsFrameMapper());
-    }
 
     /**
      * Complete constructor.
@@ -345,8 +315,8 @@ public class OcmParser extends OdmParser<Ocm, OcmParser> implements EphemerisFil
                                                  currentTrajectoryStateHistoryMetadata.getFrame()) :
                             null;
             anticipateNext(structureProcessor);
-            if (currentTrajectoryStateHistoryMetadata.getCenter().getBody() != null) {
-                setMuCreated(currentTrajectoryStateHistoryMetadata.getCenter().getBody().getGM());
+            if (currentTrajectoryStateHistoryMetadata.getCenter().getBody().isPresent()) {
+                setMuCreated(currentTrajectoryStateHistoryMetadata.getCenter().getBody().get().getGM());
             }
             // we temporarily set gravitational parameter to NaN,
             // as we may get a proper one in the perturbations section
@@ -438,7 +408,7 @@ public class OcmParser extends OdmParser<Ocm, OcmParser> implements EphemerisFil
         if (starting) {
             if (perturbationsBlock == null) {
                 // this is the first (and unique) perturbations parameters block, we need to allocate the container
-                perturbationsBlock = new Perturbations(context.getDataContext().getCelestialBodies());
+                perturbationsBlock = new Perturbations();
             }
             anticipateNext(this::processPerturbationToken);
         } else {
@@ -501,7 +471,7 @@ public class OcmParser extends OdmParser<Ocm, OcmParser> implements EphemerisFil
         } else {
             if (perturbationsBlock != null) {
                 // this may be Double.NaN, but it will be handled correctly
-                setMuParsed(perturbationsBlock.getGm());
+                setMuParsed(perturbationsBlock.getGm().orElse(Double.NaN));
             }
             mu = getSelectedMu();
         }
@@ -745,7 +715,8 @@ public class OcmParser extends OdmParser<Ocm, OcmParser> implements EphemerisFil
         }
         anticipateNext(this::processDataSubStructureToken);
         if ("COMMENT".equals(token.getName())) {
-            return token.getType() == TokenType.ENTRY ? userDefinedBlock.addComment(token.getContentAsNormalizedString()) : true;
+            return token.getType() != TokenType.ENTRY ||
+                   userDefinedBlock.addComment(token.getContentAsNormalizedString());
         } else if (token.getName().startsWith(UserDefined.USER_DEFINED_PREFIX)) {
             if (token.getType() == TokenType.ENTRY) {
                 userDefinedBlock.addEntry(token.getName().substring(UserDefined.USER_DEFINED_PREFIX.length()),

@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,9 @@
  */
 package org.orekit.time;
 
+import org.orekit.errors.OrekitException;
+import org.orekit.errors.OrekitMessages;
+
 /**
  * Interface representing a closed time interval i.e. [a, b], possibly of infinite length.
  *
@@ -24,6 +27,12 @@ package org.orekit.time;
  * @see AbsoluteDate
  */
 public interface TimeInterval {
+
+    /** Interval covering the entire timeline
+     * from {@link AbsoluteDate#PAST_INFINITY} to {@link AbsoluteDate#FUTURE_INFINITY}.
+     * @since 14.0
+     */
+    TimeInterval UNLIMITED = TimeInterval.of(AbsoluteDate.PAST_INFINITY, AbsoluteDate.FUTURE_INFINITY, true);
 
     /**
      * Getter for the left end of the interval.
@@ -61,7 +70,8 @@ public interface TimeInterval {
      * @return boolean on inclusion
      */
     default boolean contains(final TimeInterval interval) {
-        return (getEndDate().isAfterOrEqualTo(interval.getEndDate())) && (getStartDate().isBeforeOrEqualTo(interval.getStartDate()));
+        return getEndDate().isAfterOrEqualTo(interval.getEndDate()) &&
+               getStartDate().isBeforeOrEqualTo(interval.getStartDate());
     }
 
     /**
@@ -70,7 +80,58 @@ public interface TimeInterval {
      * @return boolean on intersection
      */
     default boolean intersects(final TimeInterval interval) {
-        return (getEndDate().isAfterOrEqualTo(interval.getStartDate())) && (getStartDate().isBeforeOrEqualTo(interval.getEndDate()));
+        return getEndDate().isAfterOrEqualTo(interval.getStartDate()) &&
+               getStartDate().isBeforeOrEqualTo(interval.getEndDate());
+    }
+
+    /**
+     * Create instance from two dates.
+     *
+     * @param date                  date
+     * @param otherDate             other date
+     * @param allowNonChronological if true, the two dates can be in arbitrary order,
+     *                              they will be sorted internally. If false and {@code otherDate}
+     *                              is before {@code date}, then an exception is triggered
+     * @return time interval
+     * @since 14.0
+     */
+    static TimeInterval of(final AbsoluteDate date, final AbsoluteDate otherDate,
+                           final boolean allowNonChronological) {
+
+        // check order
+        final AbsoluteDate start;
+        final AbsoluteDate end;
+        if (otherDate.isBefore(date)) {
+            if (allowNonChronological) {
+                // reorder dates
+                start = otherDate;
+                end   = date;
+            } else {
+                throw new OrekitException(OrekitMessages.NON_CHRONOLOGICALLY_SORTED_ENTRIES,
+                                          date, otherDate, date.durationFrom(otherDate));
+            }
+        } else {
+            start = date;
+            end   = otherDate;
+        }
+
+        // create instance
+        return new TimeInterval() {
+
+            /** {@inheritDoc} */
+            @Override
+            public AbsoluteDate getStartDate() {
+                return start;
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            public AbsoluteDate getEndDate() {
+                return end;
+            }
+
+        };
+
     }
 
     /**
@@ -80,20 +141,19 @@ public interface TimeInterval {
      * @return time interval
      */
     static TimeInterval of(final AbsoluteDate date, final AbsoluteDate otherDate) {
-        if (otherDate.isBefore(date)) {
-            return of(otherDate, date);
-        }
-        return new TimeInterval() {
-
-            @Override
-            public AbsoluteDate getStartDate() {
-                return date;
-            }
-
-            @Override
-            public AbsoluteDate getEndDate() {
-                return otherDate;
-            }
-        };
+        return of(date, otherDate, true);
     }
+
+    /**
+     * Create instance from two dates in arbitrary order.
+     * @param date start (or end) date
+     * @param duration duration, in seconds (if positive, time interval is from date to date + duration,
+     *                 if negative, the time interval will be from date - duration to date)
+     * @return time interval
+     * @since 14.0
+     */
+    static TimeInterval of(final AbsoluteDate date, final double duration) {
+        return of(date, date.shiftedBy(duration), true);
+    }
+
 }

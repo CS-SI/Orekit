@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -327,7 +327,7 @@ public class EllipticalFieldOfViewTest extends AbstractSmoothFieldOfViewTest {
         final double   a  = FastMath.max(fov.getHalfApertureAlongX(), fov.getHalfApertureAlongY());
 
         UnitSphereRandomVectorGenerator random =
-                        new UnitSphereRandomVectorGenerator(3, new Well19937a(0xc9383d990d45a111l));
+                        new UnitSphereRandomVectorGenerator(3, new Well19937a( 0xc9383d990d45a111L));
         for (int i = 0; i < 300; ++i) {
             final Vector3D los = new Vector3D(random.nextVector());
             final double   d1  = Vector3D.angle(los, f1);
@@ -377,7 +377,7 @@ public class EllipticalFieldOfViewTest extends AbstractSmoothFieldOfViewTest {
         doTestBoundary(new EllipticalFieldOfView(Vector3D.PLUS_I, Vector3D.PLUS_J,
                                                  FastMath.toRadians(10.0), FastMath.toRadians(40.0),
                                                  0.01),
-                       new Well19937a(0x5148b24d1bdf90cel),
+                       new Well19937a( 0x5148b24d1bdf90ceL),
                        2.0e-9);
     }
 

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 package org.orekit.forces.maneuvers.trigger;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
@@ -40,7 +43,7 @@ import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -55,9 +58,6 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 public abstract class AbstractManeuverTriggersTest<T extends AbstractManeuverTriggers> {
 
@@ -142,8 +142,8 @@ public abstract class AbstractManeuverTriggersTest<T extends AbstractManeuverTri
         Assertions.assertEquals(2.6872, FastMath.toDegrees(MathUtils.normalizeAngle(finalorb.getOrbit().getI(), FastMath.PI)), 1e-4);
         Assertions.assertEquals(28970, finalorb.getOrbit().getA()/1000, 1);
 
-        final List<EventDetector> list1 = maneuver.getManeuverTriggers().getEventDetectors().collect(Collectors.toList());
-        final List<EventDetector> list2 = maneuver.getManeuverTriggers().getEventDetectors().collect(Collectors.toList());
+        final List<EventDetector> list1 = maneuver.getManeuverTriggers().getEventDetectors().toList();
+        final List<EventDetector> list2 = maneuver.getManeuverTriggers().getEventDetectors().toList();
         Assertions.assertEquals(list1.size(), list2.size());
         for (int i = 0; i < list1.size(); ++i ) {
             Assertions.assertSame(list1.get(i), list2.get(i));
@@ -308,12 +308,12 @@ public abstract class AbstractManeuverTriggersTest<T extends AbstractManeuverTri
 
     private NumericalPropagator buildPropagator(final AttitudeProvider attitudeProvider, final SpacecraftState initialState,
                                                 final Maneuver maneuver) {
-        OrbitType orbitType = OrbitType.EQUINOCTIAL;
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-3).getTolerances(initialState.getOrbit(), orbitType);
+        OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-3).getTolerances(initialState.getOrbit(), orbitParamsType);
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(0.001, 1000, tol[0], tol[1]);
         integrator.setInitialStepSize(60);
         final NumericalPropagator propagator = new NumericalPropagator(integrator);
-        propagator.setOrbitType(orbitType);
+        propagator.setOrbitParamsType(orbitParamsType);
         propagator.setInitialState(initialState);
         propagator.setAttitudeProvider(attitudeProvider);
         propagator.addForceModel(maneuver);
@@ -324,12 +324,12 @@ public abstract class AbstractManeuverTriggersTest<T extends AbstractManeuverTri
                                                                                             final AttitudeProvider attitudeProvider,
                                                                                             final FieldSpacecraftState<S> initialState,
                                                                                             final Maneuver maneuver) {
-        OrbitType orbitType = OrbitType.EQUINOCTIAL;
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-3).getTolerances(initialState.getOrbit(), orbitType);
+        OrbitParamsType orbitParamsType = OrbitParamsType.EQUINOCTIAL;
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1e-3).getTolerances(initialState.getOrbit(), orbitParamsType);
         AdaptiveStepsizeFieldIntegrator<S> integrator = new DormandPrince853FieldIntegrator<>(field, 0.001, 1000, tol[0], tol[1]);
         integrator.setInitialStepSize(60);
-        final FieldNumericalPropagator<S> propagator = new FieldNumericalPropagator<>(field, integrator);
-        propagator.setOrbitType(orbitType);
+        final FieldNumericalPropagator<S> propagator = new FieldNumericalPropagator<>(integrator);
+        propagator.setOrbitParamsType(orbitParamsType);
         propagator.setInitialState(initialState);
         propagator.setAttitudeProvider(attitudeProvider);
         propagator.addForceModel(maneuver);

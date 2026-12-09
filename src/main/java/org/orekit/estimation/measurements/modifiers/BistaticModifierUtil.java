@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,21 +16,18 @@
  */
 package org.orekit.estimation.measurements.modifiers;
 
-import java.util.Arrays;
-
 import org.hipparchus.analysis.differentiation.Gradient;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.EstimationModifier;
-import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservedMeasurement;
+import org.orekit.estimation.measurements.Observer;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
-import org.orekit.propagation.integration.AbstractGradientConverter;
+import org.orekit.propagation.AbstractGradientConverter;
 import org.orekit.utils.Differentiation;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversProvider;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversProvider;
 
 /** Utility class for bistatic measurements.
  * @author Pascal Parraud
@@ -46,14 +43,14 @@ class BistaticModifierUtil {
     /** Apply a modifier to an estimated measurement.
      * @param <T> type of the measurement
      * @param estimated estimated measurement to modify
-     * @param emitter emitter station
-     * @param receiver receiver station
+     * @param emitter emitter object
+     * @param receiver receiver object
      * @param modelEffect model effect
      * @param modifier applied modifier
      * @since 12.1
      */
     public static <T extends ObservedMeasurement<T>> void modify(final EstimatedMeasurementBase<T> estimated,
-                                                                 final GroundStation emitter, final GroundStation receiver,
+                                                                 final Observer emitter, final Observer receiver,
                                                                  final ParametricModelEffect modelEffect,
                                                                  final EstimationModifier<T> modifier) {
 
@@ -70,8 +67,8 @@ class BistaticModifierUtil {
     /** Apply a modifier to an estimated measurement.
      * @param <T> type of the measurement
      * @param estimated estimated measurement to modify
-     * @param emitter emitter station
-     * @param receiver receiver station
+     * @param emitter emitter object
+     * @param receiver receiver object
      * @param converter gradient converter
      * @param parametricModel parametric modifier model
      * @param modelEffect model effect
@@ -82,7 +79,7 @@ class BistaticModifierUtil {
     public static <T extends ObservedMeasurement<T>> void modify(final EstimatedMeasurement<T> estimated,
                                                                  final ParameterDriversProvider parametricModel,
                                                                  final AbstractGradientConverter converter,
-                                                                 final GroundStation emitter, final GroundStation receiver,
+                                                                 final Observer emitter, final Observer receiver,
                                                                  final ParametricModelEffect modelEffect,
                                                                  final ParametricModelEffectGradient modelEffectGradient,
                                                                  final EstimationModifier<T> modifier) {
@@ -110,53 +107,38 @@ class BistaticModifierUtil {
         int index = 0;
         for (final ParameterDriver driver : parametricModel.getParametersDrivers()) {
             if (driver.isSelected()) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                    // update estimated derivatives with derivative of the modification wrt model parameters
-                    double parameterDerivative  = estimated.getParameterDerivatives(driver, span.getStart())[0];
-                    parameterDerivative += derivativesUp[index + converter.getFreeStateParameters()];
-                    parameterDerivative += derivativesDown[index + converter.getFreeStateParameters()];
-                    estimated.setParameterDerivatives(driver, span.getStart(), parameterDerivative);
-                    index++;
-                }
+                // update estimated derivatives with derivative of the modification wrt model parameters
+                double parameterDerivative  = estimated.getParameterDerivatives(driver)[0];
+                parameterDerivative += derivativesUp[index + converter.getFreeStateParameters()];
+                parameterDerivative += derivativesDown[index + converter.getFreeStateParameters()];
+                estimated.setParameterDerivatives(driver, parameterDerivative);
+                index++;
             }
 
         }
 
-        for (final ParameterDriver driver : Arrays.asList(emitter.getEastOffsetDriver(),
-                                                          emitter.getNorthOffsetDriver(),
-                                                          emitter.getZenithOffsetDriver())) {
-            if (driver.isSelected()) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
+        modifyParameterDerivatives(estimated, emitter, modelEffect, state);
 
-                    // update estimated derivatives with derivative of the modification wrt station parameters
-                    double parameterDerivative = estimated.getParameterDerivatives(driver, span.getStart())[0];
-                    parameterDerivative += Differentiation.differentiate((d, t) -> modelEffect.evaluate(emitter, state),
-                                                                         3, 10.0 * driver.getScale()).value(driver, state.getDate());
-                    estimated.setParameterDerivatives(driver, span.getStart(), parameterDerivative);
-                }
-            }
-        }
-
-        for (final ParameterDriver driver : Arrays.asList(receiver.getClockOffsetDriver(),
-                                                          receiver.getEastOffsetDriver(),
-                                                          receiver.getNorthOffsetDriver(),
-                                                          receiver.getZenithOffsetDriver())) {
-            if (driver.isSelected()) {
-                for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-
-                    // update estimated derivatives with derivative of the modification wrt station parameters
-                    double parameterDerivative = estimated.getParameterDerivatives(driver, span.getStart())[0];
-                    parameterDerivative += Differentiation.differentiate((d, t) -> modelEffect.evaluate(receiver, state),
-                                                                         3, 10.0 * driver.getScale()).value(driver, state.getDate());
-                    estimated.setParameterDerivatives(driver, span.getStart(), parameterDerivative);
-                }
-            }
-        }
+        modifyParameterDerivatives(estimated, receiver, modelEffect, state);
 
         // modify the value
         modify(estimated, emitter, receiver, modelEffect, modifier);
 
+    }
+
+    private static <T extends ObservedMeasurement<T>> void modifyParameterDerivatives(final EstimatedMeasurement<T> estimated,
+                                                                                      final Observer observer,
+                                                                                      final ParametricModelEffect modelEffect,
+                                                                                      final SpacecraftState state) {
+        for (final ParameterDriver driver : observer.getParametersDrivers()) {
+            if (driver.isSelected()) {
+                // update estimated derivatives with derivative of the modification wrt parameters
+                double parameterDerivative = estimated.getParameterDerivatives(driver)[0];
+                parameterDerivative += Differentiation.differentiate((d, t) -> modelEffect.evaluate(observer, state),
+                                                                      3, 10.0 * driver.getScale()).value(driver, state.getDate());
+                estimated.setParameterDerivatives(driver, parameterDerivative);
+            }
+        }
     }
 
 }

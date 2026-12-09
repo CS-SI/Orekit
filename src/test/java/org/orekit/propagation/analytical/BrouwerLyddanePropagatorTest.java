@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -41,7 +41,7 @@ import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.drag.DragForce;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.NormalizedSphericalHarmonicsProvider;
@@ -57,7 +57,7 @@ import org.orekit.orbits.CircularOrbit;
 import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.Propagator;
@@ -143,7 +143,7 @@ public class BrouwerLyddanePropagatorTest {
         // Error case from forum thread (nicksakva) : negative eccentricity when constructing
         final Frame eme2000 = FramesFactory.getEME2000();
 
-        final AbsoluteDate t = new AbsoluteDate(2023,06,26,12,0,0.0,TimeScalesFactory.getUTC());
+        final AbsoluteDate t = new AbsoluteDate(2023, 6, 26, 12, 0, 0.0,TimeScalesFactory.getUTC());
         final double x = 6313554.48504233;
         final double y = 2775620.8433687;
         final double z = -2111774.8221765;
@@ -302,7 +302,7 @@ public class BrouwerLyddanePropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.01; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lM = 0; // mean anomaly
         final Orbit initialOrbit = new KeplerianOrbit(a, e, i, omega, raan, lM, PositionAngleType.TRUE,
@@ -318,7 +318,7 @@ public class BrouwerLyddanePropagatorTest {
         final double minStep = 0.001;
         final double maxstep = 1000.0;
         final double positionTolerance = 10.0;
-        final OrbitType propagationType = OrbitType.KEPLERIAN;
+        final OrbitParamsType propagationType = OrbitParamsType.KEPLERIAN;
         final double[][] tolerances =
                 ToleranceProvider.getDefaultToleranceProvider(positionTolerance).getTolerances(initialOrbit, propagationType);
         final AdaptiveStepsizeIntegrator integrator =
@@ -326,7 +326,7 @@ public class BrouwerLyddanePropagatorTest {
 
         // Numerical Propagator
         final NumericalPropagator NumPropagator = new NumericalPropagator(integrator);
-        NumPropagator.setOrbitType(propagationType);
+        NumPropagator.setOrbitParamsType(propagationType);
 
         final ForceModel holmesFeatherstone =
                 new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true), provider);
@@ -337,7 +337,7 @@ public class BrouwerLyddanePropagatorTest {
 
         // Extrapolate from the initial to the final date
         final SpacecraftState NumFinalState = NumPropagator.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit NumOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(NumFinalState.getOrbit());
+        final KeplerianOrbit NumOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(NumFinalState.getOrbit());
 
         //_______________________________________________________________________________________________
         // SET UP A BROUWER LYDDANE PROPAGATION
@@ -347,13 +347,13 @@ public class BrouwerLyddanePropagatorTest {
                 new BrouwerLyddanePropagator(initialOrbit, GravityFieldFactory.getUnnormalizedProvider(provider), BrouwerLyddanePropagator.M2);
 
         SpacecraftState BLFinalState = BLextrapolator.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit BLOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState.getOrbit());
+        final KeplerianOrbit BLOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState.getOrbit());
 
         Assertions.assertEquals(NumOrbit.getA(), BLOrbit.getA(), 0.175);
         Assertions.assertEquals(NumOrbit.getE(), BLOrbit.getE(), 3.2e-6);
         Assertions.assertEquals(NumOrbit.getI(), BLOrbit.getI(), 6.9e-8);
-        Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getPerigeeArgument(), FastMath.PI),
-                MathUtils.normalizeAngle(BLOrbit.getPerigeeArgument(), FastMath.PI), 0.0053);
+        Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getPeriapsisArgument(), FastMath.PI),
+                MathUtils.normalizeAngle(BLOrbit.getPeriapsisArgument(), FastMath.PI), 0.0053);
         Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getRightAscensionOfAscendingNode(), FastMath.PI),
                 MathUtils.normalizeAngle(BLOrbit.getRightAscensionOfAscendingNode(), FastMath.PI), 1.2e-6);
         Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getTrueAnomaly(), FastMath.PI),
@@ -365,14 +365,14 @@ public class BrouwerLyddanePropagatorTest {
 
         final Frame inertialFrame = FramesFactory.getEME2000();
         final TimeScale utc = TimeScalesFactory.getUTC();
-        final AbsoluteDate initDate = new AbsoluteDate(2003, 1, 1, 00, 00, 00.000, utc);
+        final AbsoluteDate initDate = new AbsoluteDate(2003, 1, 1, 0, 0, 0.000, utc);
         double timeshift = 60000. ;
 
         // Initial orbit
         final double a = Constants.WGS84_EARTH_EQUATORIAL_RADIUS + 400e3; // semi major axis in meters
         final double e = 0.01; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lM = 0; // mean anomaly
         final Orbit initialOrbit = new KeplerianOrbit(a, e, i, omega, raan, lM, PositionAngleType.TRUE,
@@ -388,7 +388,7 @@ public class BrouwerLyddanePropagatorTest {
         final double minStep = 0.001;
         final double maxstep = 1000.0;
         final double positionTolerance = 10.0;
-        final OrbitType propagationType = OrbitType.KEPLERIAN;
+        final OrbitParamsType propagationType = OrbitParamsType.KEPLERIAN;
         final double[][] tolerances =
                 ToleranceProvider.getDefaultToleranceProvider(positionTolerance).getTolerances(initialOrbit, propagationType);
         final AdaptiveStepsizeIntegrator integrator =
@@ -396,7 +396,7 @@ public class BrouwerLyddanePropagatorTest {
 
         // Numerical Propagator
         final NumericalPropagator NumPropagator = new NumericalPropagator(integrator);
-        NumPropagator.setOrbitType(propagationType);
+        NumPropagator.setOrbitParamsType(propagationType);
 
         // Atmosphere
         final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS, Constants.WGS84_EARTH_FLATTENING,
@@ -409,7 +409,7 @@ public class BrouwerLyddanePropagatorTest {
         // Force model
         final ForceModel holmesFeatherstone =
                 new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true), provider);
-        final ForceModel drag = new DragForce(atmosphere, new IsotropicDrag(1.0, 1.0));
+        final ForceModel drag = new DragForce(atmosphere, new IsotropicDragBuilder(1.0).addDragCoeff(1.0).build());
         NumPropagator.addForceModel(holmesFeatherstone);
         NumPropagator.addForceModel(drag);
 
@@ -418,7 +418,7 @@ public class BrouwerLyddanePropagatorTest {
 
         // Extrapolate from the initial to the final date
         final SpacecraftState NumFinalState = NumPropagator.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit NumOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(NumFinalState.getOrbit());
+        final KeplerianOrbit NumOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(NumFinalState.getOrbit());
 
         //_______________________________________________________________________________________________
         // SET UP A BROUWER LYDDANE PROPAGATION WITHOUT DRAG
@@ -428,7 +428,7 @@ public class BrouwerLyddanePropagatorTest {
                         new BrouwerLyddanePropagator(initialOrbit, GravityFieldFactory.getUnnormalizedProvider(provider), BrouwerLyddanePropagator.M2);
 
         SpacecraftState BLFinalState = BLextrapolator.propagate(initDate.shiftedBy(timeshift));
-        KeplerianOrbit BLOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState.getOrbit());
+        KeplerianOrbit BLOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState.getOrbit());
 
         // Verify a and e differences without the drag effect on Brouwer-Lyddane
         final double deltaSmaBefore = 15.81;
@@ -443,7 +443,7 @@ public class BrouwerLyddanePropagatorTest {
         double M2 = 1.0e-14;
         BLextrapolator = new BrouwerLyddanePropagator(initialOrbit, GravityFieldFactory.getUnnormalizedProvider(provider), M2);
         BLFinalState = BLextrapolator.propagate(initDate.shiftedBy(timeshift));
-        BLOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState.getOrbit());
+        BLOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState.getOrbit());
 
         // Verify a and e differences without the drag effect on Brouwer-Lyddane
         final double deltaSmaAfter = 11.04;
@@ -467,7 +467,7 @@ public class BrouwerLyddanePropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.01; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lM = 0; // mean anomaly
         final Orbit initialOrbit = new KeplerianOrbit(a, e, i, omega, raan, lM, PositionAngleType.TRUE,
@@ -477,10 +477,10 @@ public class BrouwerLyddanePropagatorTest {
                 new BrouwerLyddanePropagator(initialOrbit, GravityFieldFactory.getUnnormalizedProvider(provider),
                                              PropagationType.MEAN, BrouwerLyddanePropagator.M2);
         SpacecraftState initialOsculatingState = BLextrapolator.propagate(initDate);
-        final KeplerianOrbit InitOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(initialOsculatingState.getOrbit());
+        final KeplerianOrbit InitOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(initialOsculatingState.getOrbit());
 
         SpacecraftState BLFinalState = BLextrapolator.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit BLOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState.getOrbit());
+        final KeplerianOrbit BLOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState.getOrbit());
 
         //_______________________________________________________________________________________________
         // SET UP A REFERENCE NUMERICAL PROPAGATION
@@ -490,7 +490,7 @@ public class BrouwerLyddanePropagatorTest {
         final double minStep = 0.001;
         final double maxstep = 1000.0;
         final double positionTolerance = 10.0;
-        final OrbitType propagationType = OrbitType.KEPLERIAN;
+        final OrbitParamsType propagationType = OrbitParamsType.KEPLERIAN;
         final double[][] tolerances =
                 ToleranceProvider.getDefaultToleranceProvider(positionTolerance).getTolerances(InitOrbit, propagationType);
         final AdaptiveStepsizeIntegrator integrator =
@@ -498,7 +498,7 @@ public class BrouwerLyddanePropagatorTest {
 
         // Numerical Propagator
         final NumericalPropagator NumPropagator = new NumericalPropagator(integrator);
-        NumPropagator.setOrbitType(propagationType);
+        NumPropagator.setOrbitParamsType(propagationType);
 
         final ForceModel holmesFeatherstone =
                 new HolmesFeatherstoneAttractionModel(FramesFactory.getITRF(IERSConventions.IERS_2010, true), provider);
@@ -509,14 +509,14 @@ public class BrouwerLyddanePropagatorTest {
 
         // Extrapolate from the initial to the final date
         final SpacecraftState NumFinalState = NumPropagator.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit NumOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(NumFinalState.getOrbit());
+        final KeplerianOrbit NumOrbit = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(NumFinalState.getOrbit());
 
         // Asserts
         Assertions.assertEquals(NumOrbit.getA(), BLOrbit.getA(), 0.174);
         Assertions.assertEquals(NumOrbit.getE(), BLOrbit.getE(), 3.2e-6);
         Assertions.assertEquals(NumOrbit.getI(), BLOrbit.getI(), 6.9e-8);
-        Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getPerigeeArgument(), FastMath.PI),
-                MathUtils.normalizeAngle(BLOrbit.getPerigeeArgument(), FastMath.PI), 0.0053);
+        Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getPeriapsisArgument(), FastMath.PI),
+                MathUtils.normalizeAngle(BLOrbit.getPeriapsisArgument(), FastMath.PI), 0.0053);
         Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getRightAscensionOfAscendingNode(), FastMath.PI),
                 MathUtils.normalizeAngle(BLOrbit.getRightAscensionOfAscendingNode(), FastMath.PI), 1.2e-6);
         Assertions.assertEquals(MathUtils.normalizeAngle(NumOrbit.getTrueAnomaly(), FastMath.PI),
@@ -534,7 +534,7 @@ public class BrouwerLyddanePropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.01; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lM = 0; // mean anomaly
         final Orbit initialOrbit = new KeplerianOrbit(a, e, i, omega, raan, lM, PositionAngleType.TRUE,
@@ -560,17 +560,17 @@ public class BrouwerLyddanePropagatorTest {
         BLextrapolator2.resetInitialState(initialState);
 
         SpacecraftState BLFinalState1 = BLextrapolator1.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit BLOrbit1 = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState1.getOrbit());
+        final KeplerianOrbit BLOrbit1 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState1.getOrbit());
         SpacecraftState BLFinalState2 = BLextrapolator2.propagate(initDate.shiftedBy(timeshift));
         BLextrapolator2.resetIntermediateState(BLFinalState1, true);
-        final KeplerianOrbit BLOrbit2 = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState2.getOrbit());
+        final KeplerianOrbit BLOrbit2 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState2.getOrbit());
 
         // Asserts
         Assertions.assertEquals(BLOrbit1.getA(), BLOrbit2.getA(), 0.0);
         Assertions.assertEquals(BLOrbit1.getE(), BLOrbit2.getE(), 0.0);
         Assertions.assertEquals(BLOrbit1.getI(), BLOrbit2.getI(), 0.0);
-        Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getPerigeeArgument(), FastMath.PI),
-                MathUtils.normalizeAngle(BLOrbit2.getPerigeeArgument(), FastMath.PI), 0.0);
+        Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getPeriapsisArgument(), FastMath.PI),
+                MathUtils.normalizeAngle(BLOrbit2.getPeriapsisArgument(), FastMath.PI), 0.0);
         Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getRightAscensionOfAscendingNode(), FastMath.PI),
                 MathUtils.normalizeAngle(BLOrbit2.getRightAscensionOfAscendingNode(), FastMath.PI), 0.0);
         Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getTrueAnomaly(), FastMath.PI),
@@ -588,7 +588,7 @@ public class BrouwerLyddanePropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.01; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lV = 0; // true anomaly
         final Orbit initialOrbit = new KeplerianOrbit(a, e, i, omega, raan, lV, PositionAngleType.TRUE,
@@ -602,18 +602,18 @@ public class BrouwerLyddanePropagatorTest {
                 provider.getAe(), provider.getMu(), -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7, BrouwerLyddanePropagator.M2);
 
         SpacecraftState BLFinalState1 = BLPropagator1.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit BLOrbit1 = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState1.getOrbit());
+        final KeplerianOrbit BLOrbit1 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState1.getOrbit());
         SpacecraftState BLFinalState2 = BLPropagator2.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit BLOrbit2 = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState2.getOrbit());
+        final KeplerianOrbit BLOrbit2 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState2.getOrbit());
         SpacecraftState BLFinalState3 = BLPropagator3.propagate(initDate.shiftedBy(timeshift));
-        final KeplerianOrbit BLOrbit3 = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(BLFinalState3.getOrbit());
+        final KeplerianOrbit BLOrbit3 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(BLFinalState3.getOrbit());
 
         // Asserts
         Assertions.assertEquals(BLOrbit1.getA(), BLOrbit2.getA(), 0.0);
         Assertions.assertEquals(BLOrbit1.getE(), BLOrbit2.getE(), 0.0);
         Assertions.assertEquals(BLOrbit1.getI(), BLOrbit2.getI(), 0.0);
-        Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getPerigeeArgument(), FastMath.PI),
-                MathUtils.normalizeAngle(BLOrbit2.getPerigeeArgument(), FastMath.PI), 0.0);
+        Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getPeriapsisArgument(), FastMath.PI),
+                MathUtils.normalizeAngle(BLOrbit2.getPeriapsisArgument(), FastMath.PI), 0.0);
         Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getRightAscensionOfAscendingNode(), FastMath.PI),
                 MathUtils.normalizeAngle(BLOrbit2.getRightAscensionOfAscendingNode(), FastMath.PI), 0.0);
         Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getTrueAnomaly(), FastMath.PI),
@@ -622,8 +622,8 @@ public class BrouwerLyddanePropagatorTest {
         Assertions.assertEquals(BLOrbit1.getA(), BLOrbit3.getA(), 0.0);
         Assertions.assertEquals(BLOrbit1.getE(), BLOrbit3.getE(), 0.0);
         Assertions.assertEquals(BLOrbit1.getI(), BLOrbit3.getI(), 0.0);
-        Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getPerigeeArgument(), FastMath.PI),
-                MathUtils.normalizeAngle(BLOrbit3.getPerigeeArgument(), FastMath.PI), 0.0);
+        Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getPeriapsisArgument(), FastMath.PI),
+                MathUtils.normalizeAngle(BLOrbit3.getPeriapsisArgument(), FastMath.PI), 0.0);
         Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getRightAscensionOfAscendingNode(), FastMath.PI),
                 MathUtils.normalizeAngle(BLOrbit3.getRightAscensionOfAscendingNode(), FastMath.PI), 0.0);
         Assertions.assertEquals(MathUtils.normalizeAngle(BLOrbit1.getTrueAnomaly(), FastMath.PI),
@@ -640,10 +640,10 @@ public class BrouwerLyddanePropagatorTest {
                 FramesFactory.getEME2000(), initDate, provider.getMu());
         // Extrapolator definition
         // -----------------------
-        OrekitException oe = Assertions.assertThrows(OrekitException.class, () -> {
-                new BrouwerLyddanePropagator(initialOrbit, DEFAULT_LAW, provider.getAe(), provider.getMu(),
-                        -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7, BrouwerLyddanePropagator.M2);
-        });
+        OrekitException oe =
+            Assertions.assertThrows(OrekitException.class,
+                                    () -> new BrouwerLyddanePropagator(initialOrbit, DEFAULT_LAW, provider.getAe(), provider.getMu(),
+                                                                       -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7, BrouwerLyddanePropagator.M2));
         Assertions.assertTrue(oe.getMessage().contains("trajectory inside the Brillouin sphere (r ="));
     }
 
@@ -657,10 +657,10 @@ public class BrouwerLyddanePropagatorTest {
                 initDate, provider.getMu());
         // Extrapolator definition
         // -----------------------
-        OrekitException oe = Assertions.assertThrows(OrekitException.class, () -> {
-                new BrouwerLyddanePropagator(initialOrbit, provider.getAe(), provider.getMu(),
-                        -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7, BrouwerLyddanePropagator.M2);
-              });
+        OrekitException oe =
+            Assertions.assertThrows(OrekitException.class,
+                                    () -> new BrouwerLyddanePropagator(initialOrbit, provider.getAe(), provider.getMu(),
+                                                                       -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7, BrouwerLyddanePropagator.M2));
         Assertions.assertTrue(oe.getMessage().contains("too large eccentricity for propagation model: e ="));
     }
 
@@ -673,7 +673,7 @@ public class BrouwerLyddanePropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.01; // eccentricity
         final double i = FastMath.acos(1.0 / FastMath.sqrt(5.0)); // critical inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lV = 0; // true anomaly
 
@@ -714,10 +714,10 @@ public class BrouwerLyddanePropagatorTest {
                                                       initDate, provider.getMu());
         // Extrapolator definition
         // -----------------------
-        OrekitIllegalArgumentException oe = Assertions.assertThrows(OrekitIllegalArgumentException.class, () -> {
-                new BrouwerLyddanePropagator(initialOrbit, Propagator.DEFAULT_MASS, provider.getAe(), provider.getMu(),
-                        -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7);
-        });
+        OrekitIllegalArgumentException oe =
+            Assertions.assertThrows(OrekitIllegalArgumentException.class,
+                                    () -> new BrouwerLyddanePropagator(initialOrbit, Propagator.DEFAULT_MASS, provider.getAe(), provider.getMu(),
+                                                                       -1.08263e-3, 2.54e-6, 1.62e-6, 2.3e-7));
         Assertions.assertTrue(oe.getMessage().contains("orbit should be either elliptic with a > 0 and e < 1 or hyperbolic with a < 0 and e > 1"));
     }
 
@@ -730,7 +730,7 @@ public class BrouwerLyddanePropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.9; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double pa = FastMath.toRadians(180); // perigee argument
+        final double pa = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascention of ascending node
         final double lM = FastMath.toRadians(0); // mean anomaly
         final Orbit orbit = new KeplerianOrbit(a, e, i, pa, raan, lM, PositionAngleType.MEAN,
@@ -741,10 +741,10 @@ public class BrouwerLyddanePropagatorTest {
         final UnnormalizedSphericalHarmonics uh = up.onDate(date);
         final double eps  = 1.e-13;
         final int maxIter = 10;
-        OrekitException oe = Assertions.assertThrows(OrekitException.class, () -> {
-            BrouwerLyddanePropagator.computeMeanOrbit(orbit, up, uh, BrouwerLyddanePropagator.M2,
-                                                      eps, maxIter);
-        });
+        OrekitException oe =
+            Assertions.assertThrows(OrekitException.class,
+                                    () -> BrouwerLyddanePropagator.computeMeanOrbit(orbit, up, uh, BrouwerLyddanePropagator.M2,
+                                                                                    eps, maxIter));
         Assertions.assertTrue(oe.getMessage().contains("unable to compute Brouwer-Lyddane mean parameters after"));
     }
 
@@ -759,14 +759,14 @@ public class BrouwerLyddanePropagatorTest {
 
         // set up a reference numerical propagator starting for the specified start orbit
         // using the same force models (i.e. the first few zonal terms)
-        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.1).getTolerances(initialOsculating, OrbitType.KEPLERIAN);
+        double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.1).getTolerances(initialOsculating, OrbitParamsType.KEPLERIAN);
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(0.001, 1000, tol[0], tol[1]);
         integrator.setInitialStepSize(60);
         NumericalPropagator num = new NumericalPropagator(integrator);
         Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
         num.addForceModel(new HolmesFeatherstoneAttractionModel(itrf, provider));
         num.setInitialState(new SpacecraftState(initialOsculating));
-        num.setOrbitType(OrbitType.KEPLERIAN);
+        num.setOrbitParamsType(OrbitParamsType.KEPLERIAN);
         num.setPositionAngleType(initialOsculating.getCachedPositionAngleType());
         final StorelessUnivariateStatistic oscMin  = new Min();
         final StorelessUnivariateStatistic oscMax  = new Max();
@@ -815,13 +815,13 @@ public class BrouwerLyddanePropagatorTest {
 
         // propagate
         final SpacecraftState state = bl.propagate(date.shiftedBy(Constants.JULIAN_DAY));
-        final KeplerianOrbit orbOsc = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(state.getOrbit());
+        final KeplerianOrbit orbOsc = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(state.getOrbit());
 
         // Check all elements are defined, i.e. no singularity
         Assertions.assertTrue(Double.isFinite(orbOsc.getA()));
         Assertions.assertTrue(Double.isFinite(orbOsc.getE()));
         Assertions.assertTrue(Double.isFinite(orbOsc.getI()));
-        Assertions.assertTrue(Double.isFinite(orbOsc.getPerigeeArgument()));
+        Assertions.assertTrue(Double.isFinite(orbOsc.getPeriapsisArgument()));
         Assertions.assertTrue(Double.isFinite(orbOsc.getRightAscensionOfAscendingNode()));
         Assertions.assertTrue(Double.isFinite(orbOsc.getTrueAnomaly()));
 
@@ -831,13 +831,13 @@ public class BrouwerLyddanePropagatorTest {
 
         // propagate
         final SpacecraftState state2 = bl2.propagate(date.shiftedBy(Constants.JULIAN_DAY));
-        final KeplerianOrbit orbOsc2 = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(state2.getOrbit());
+        final KeplerianOrbit orbOsc2 = (KeplerianOrbit) OrbitParamsType.KEPLERIAN.convertType(state2.getOrbit());
 
         // Check all elements are defined, i.e. no singularity
         Assertions.assertTrue(Double.isFinite(orbOsc2.getA()));
         Assertions.assertTrue(Double.isFinite(orbOsc2.getE()));
         Assertions.assertTrue(Double.isFinite(orbOsc2.getI()));
-        Assertions.assertTrue(Double.isFinite(orbOsc2.getPerigeeArgument()));
+        Assertions.assertTrue(Double.isFinite(orbOsc2.getPeriapsisArgument()));
         Assertions.assertTrue(Double.isFinite(orbOsc2.getRightAscensionOfAscendingNode()));
         Assertions.assertTrue(Double.isFinite(orbOsc2.getTrueAnomaly()));
     }

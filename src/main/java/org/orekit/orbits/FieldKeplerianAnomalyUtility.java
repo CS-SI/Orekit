@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -23,7 +23,7 @@ import org.hipparchus.util.FastMath;
 import org.hipparchus.util.FieldSinCos;
 import org.hipparchus.util.MathUtils;
 import org.hipparchus.util.Precision;
-import org.orekit.errors.OrekitInternalError;
+import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 
 /**
@@ -31,6 +31,7 @@ import org.orekit.errors.OrekitMessages;
  * @author Luc Maisonobe
  * @author Andrea Antolino
  * @author Andrew Goetz
+ * @author Alberto Fossa'
  */
 public class FieldKeplerianAnomalyUtility {
 
@@ -101,7 +102,7 @@ public class FieldKeplerianAnomalyUtility {
     public static <T extends CalculusFieldElement<T>> T ellipticTrueToEccentric(final T e, final T v) {
         final T beta = e.divide(e.square().negate().add(1).sqrt().add(1));
         final FieldSinCos<T> scv = FastMath.sinCos(v);
-        return v.subtract((beta.multiply(scv.sin()).divide(beta.multiply(scv.cos()).add(1))).atan().multiply(2));
+        return v.subtract(beta.multiply(scv.sin()).divide(beta.multiply(scv.cos()).add(1)).atan().multiply(2));
     }
 
     /**
@@ -131,7 +132,7 @@ public class FieldKeplerianAnomalyUtility {
                 E = reducedM;
             } else {
                 // this is the standard S12 starter
-                E = reducedM.add(e.multiply((reducedM.multiply(6).cbrt()).subtract(reducedM)));
+                E = reducedM.add(e.multiply(reducedM.multiply(6).cbrt().subtract(reducedM)));
             }
         } else {
             final T pi = e.getPi();
@@ -160,7 +161,7 @@ public class FieldKeplerianAnomalyUtility {
 
             if (noCancellationRisk) {
 
-                f = (E.subtract(fdd)).subtract(reducedM);
+                f = E.subtract(fdd).subtract(reducedM);
                 fd = fddd.negate().add(1);
             } else {
 
@@ -186,7 +187,7 @@ public class FieldKeplerianAnomalyUtility {
      * Accurate computation of E - e sin(E).
      * <p>
      * This method is used when E is close to 0 and e close to 1, i.e. near the
-     * perigee of almost parabolic orbits
+     * periapsis of almost parabolic orbits
      * </p>
      * @param <T> field type
      * @param e eccentricity
@@ -194,7 +195,7 @@ public class FieldKeplerianAnomalyUtility {
      * @return E - e sin(E)
      */
     private static <T extends CalculusFieldElement<T>> T eMeSinE(final T e, final T E) {
-        T x = (e.negate().add(1)).multiply(E.sin());
+        T x = e.negate().add(1).multiply(E.sin());
         final T mE2 = E.square().negate();
         T term = E;
         double d = 0;
@@ -387,65 +388,147 @@ public class FieldKeplerianAnomalyUtility {
      */
     public static <T extends CalculusFieldElement<T>> T convertAnomaly(final PositionAngleType oldType, final T anomaly,
                                                                        final T e, final PositionAngleType newType) {
-        if (oldType == newType) {
-            return anomaly;
+        return switch (newType) {
+            case MEAN -> getMeanAnomaly(e, anomaly, oldType);
+            case TRUE -> getTrueAnomaly(e, anomaly, oldType);
+            case ECCENTRIC -> getEccentricAnomaly(e, anomaly, oldType);
+        };
+    }
 
-        } else {
-            if (e.getReal() > 1) {
-                switch (newType) {
-                    case MEAN:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return FieldKeplerianAnomalyUtility.hyperbolicEccentricToMean(e, anomaly);
-                        } else {
-                            return FieldKeplerianAnomalyUtility.hyperbolicTrueToMean(e, anomaly);
-                        }
+    /** Get the true anomaly.
+     * @param <T> field type
+     * @param e eccentricity
+     * @param anomaly anomaly (rad)
+     * @param positionAngleType anomaly type
+     * @return true anomaly (rad)
+     * @since 14.0
+     */
+    private static <T extends CalculusFieldElement<T>> T getTrueAnomaly(final T e, final T anomaly,
+                                                                        final PositionAngleType positionAngleType) {
+        return switch (positionAngleType) {
+            case MEAN -> (e.getReal() > 1.) ? hyperbolicMeanToTrue(e, anomaly) : ellipticMeanToTrue(e, anomaly);
+            case TRUE -> anomaly;
+            case ECCENTRIC -> (e.getReal() > 1.) ? hyperbolicEccentricToTrue(e, anomaly) : ellipticEccentricToTrue(e, anomaly);
+        };
+    }
 
-                    case ECCENTRIC:
-                        if (oldType == PositionAngleType.MEAN) {
-                            return FieldKeplerianAnomalyUtility.hyperbolicMeanToEccentric(e, anomaly);
-                        } else {
-                            return FieldKeplerianAnomalyUtility.hyperbolicTrueToEccentric(e, anomaly);
-                        }
+    /** Get the eccentric anomaly.
+     * @param <T> field type
+     * @param e eccentricity
+     * @param anomaly anomaly (rad)
+     * @param positionAngleType anomaly type
+     * @return eccentric anomaly (rad)
+     * @since 14.0
+     */
+    private static <T extends CalculusFieldElement<T>> T getEccentricAnomaly(final T e, final T anomaly,
+                                                                             final PositionAngleType positionAngleType) {
+        return switch (positionAngleType) {
+            case MEAN -> (e.getReal() > 1.) ? hyperbolicMeanToEccentric(e, anomaly) : ellipticMeanToEccentric(e, anomaly);
+            case TRUE -> (e.getReal() > 1.) ? hyperbolicTrueToEccentric(e, anomaly) : ellipticTrueToEccentric(e, anomaly);
+            case ECCENTRIC -> anomaly;
+        };
+    }
 
-                    case TRUE:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return FieldKeplerianAnomalyUtility.hyperbolicEccentricToTrue(e, anomaly);
-                        } else {
-                            return FieldKeplerianAnomalyUtility.hyperbolicMeanToTrue(e, anomaly);
-                        }
+    /** Get the mean anomaly.
+     * @param <T> field type
+     * @param e eccentricity
+     * @param anomaly anomaly (rad)
+     * @param positionAngleType anomaly type
+     * @return mean anomaly (rad)
+     * @since 14.0
+     */
+    private static <T extends CalculusFieldElement<T>> T getMeanAnomaly(final T e, final T anomaly,
+                                                                        final PositionAngleType positionAngleType) {
+        return switch (positionAngleType) {
+            case MEAN -> anomaly;
+            case TRUE -> (e.getReal() > 1.) ? hyperbolicTrueToMean(e, anomaly) : ellipticTrueToMean(e, anomaly);
+            case ECCENTRIC -> (e.getReal() > 1.) ? hyperbolicEccentricToMean(e, anomaly) : ellipticEccentricToMean(e, anomaly);
+        };
+    }
 
-                    default:
-                        break;
-                }
+    /**
+     * Computes the difference in elliptic eccentric anomaly given that in elliptic mean anomaly.
+     * <p>This function solves Eq. 4.43 in Battin (1999).</p>
+     * @param s0 intermediate quantity {@code s0}
+     * @param c0 intermediate quantity {@code c0}
+     * @param deltaM difference in elliptic mean anomaly
+     * @return difference in elliptic eccentric anomaly
+     * @param <T> field type
+     * @since 14.0
+     */
+    public static <T extends CalculusFieldElement<T>> T ellipticMeanToEccentricDifference(final T s0,
+                                                                                          final T c0,
+                                                                                          final T deltaM) {
+        T deltaE = deltaM;
+        T delta;
+        boolean hasConverged;
+        int iter = 0;
 
-            } else {
-                switch (newType) {
-                    case MEAN:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return FieldKeplerianAnomalyUtility.ellipticEccentricToMean(e, anomaly);
-                        } else {
-                            return FieldKeplerianAnomalyUtility.ellipticTrueToMean(e, anomaly);
-                        }
+        do {
+            final FieldSinCos<T> scE = deltaE.sinCos();
+            final T f = deltaE
+                    .add(s0.multiply(scE.cos().negate().add(1.0)))
+                    .subtract(c0.multiply(scE.sin()))
+                    .subtract(deltaM);
+            final T df = s0.multiply(scE.sin()).subtract(c0.multiply(scE.cos())).add(1.0);
 
-                    case ECCENTRIC:
-                        if (oldType == PositionAngleType.MEAN) {
-                            return FieldKeplerianAnomalyUtility.ellipticMeanToEccentric(e, anomaly);
-                        } else {
-                            return FieldKeplerianAnomalyUtility.ellipticTrueToEccentric(e, anomaly);
-                        }
+            delta = f.divide(df);
+            deltaE = deltaE.subtract(delta);
+            hasConverged = delta.norm() <= KeplerianAnomalyUtility.CONVERGENCE_THRESHOLD ||
+                           delta.isSmall(deltaE, KeplerianAnomalyUtility.RELATIVE_CONVERGENCE_THRESHOLD);
+        } while (++iter < KeplerianAnomalyUtility.MAXIMUM_ITERATIONS && !hasConverged);
 
-                    case TRUE:
-                        if (oldType == PositionAngleType.ECCENTRIC) {
-                            return FieldKeplerianAnomalyUtility.ellipticEccentricToTrue(e, anomaly);
-                        } else {
-                            return FieldKeplerianAnomalyUtility.ellipticMeanToTrue(e, anomaly);
-                        }
-
-                    default:
-                        break;
-                }
-            }
-            throw new OrekitInternalError(null);
+        if (!hasConverged) {
+            throw new OrekitException(OrekitMessages.UNABLE_TO_COMPUTE_ELLIPTIC_ECCENTRIC_ANOMALY, iter);
         }
+
+        return deltaE;
+    }
+
+    /**
+     * Computes the difference in hyperbolic eccentric anomaly given that in hyperbolic mean anomaly.
+     * <p>This function solves Eq. 4.64 in Battin (1999).</p>
+     * @param s0 intermediate quantity {@code s0}
+     * @param c0 intermediate quantity {@code c0}
+     * @param deltaN difference in hyperbolic mean anomaly
+     * @return difference in hyperbolic eccentric anomaly
+     * @param <T> field type
+     * @since 14.0
+     */
+    public static <T extends CalculusFieldElement<T>> T hyperbolicMeanToEccentricDifference(final T s0,
+                                                                                            final T c0,
+                                                                                            final T deltaN) {
+
+        T shH = deltaN.sinh();
+        if (FastMath.abs(shH.getReal()) > KeplerianAnomalyUtility.MAXIMUM_INITIAL_HYPERBOLIC_SINE) {
+            shH = deltaN.getField().getZero()
+                    .add(KeplerianAnomalyUtility.MAXIMUM_INITIAL_HYPERBOLIC_SINE * FastMath.signum(deltaN.getReal()));
+        }
+
+        T delta;
+        boolean hasConverged;
+        int iter = 0;
+
+        do {
+            final T deltaH = shH.asinh();
+            final T chH = shH.multiply(shH).add(1.0).sqrt();
+
+            final T f = deltaH
+                    .add(s0.multiply(chH.negate().add(1.0)))
+                    .subtract(c0.multiply(shH))
+                    .add(deltaN);
+            final T df = chH.reciprocal().subtract(s0.multiply(shH).divide(chH)).subtract(c0);
+
+            delta = f.divide(df);
+            shH = shH.subtract(delta);
+            hasConverged = delta.norm() <= KeplerianAnomalyUtility.CONVERGENCE_THRESHOLD ||
+                           delta.isSmall(shH, KeplerianAnomalyUtility.RELATIVE_CONVERGENCE_THRESHOLD);
+        } while (++iter < KeplerianAnomalyUtility.MAXIMUM_ITERATIONS && !hasConverged);
+
+        if (!hasConverged) {
+            throw new OrekitException(OrekitMessages.UNABLE_TO_COMPUTE_HYPERBOLIC_ECCENTRIC_ANOMALY, iter);
+        }
+
+        return shH.asinh();
     }
 }

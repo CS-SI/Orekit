@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -58,7 +58,7 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
      * @param interpolationPoints number of interpolation points
      * @param extrapolationThreshold extrapolation threshold beyond which the propagation will fail
      */
-    public AbstractTimeInterpolator(final int interpolationPoints, final double extrapolationThreshold) {
+    protected AbstractTimeInterpolator(final int interpolationPoints, final double extrapolationThreshold) {
         this.interpolationPoints    = interpolationPoints;
         this.extrapolationThreshold = extrapolationThreshold;
     }
@@ -74,8 +74,8 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
             final int sampleSize) {
 
         // Retrieve all sub-interpolators (or a singleton list with given interpolator if there are no sub-interpolators)
-        final List<TimeInterpolator<? extends TimeStamped>> subInterpolators = interpolator.getSubInterpolators();
-        for (final TimeInterpolator<? extends TimeStamped> subInterpolator : subInterpolators) {
+        for (final TimeInterpolator<?> subInterpolator :
+                interpolator.getSubInterpolators()) {
             if (sampleSize < subInterpolator.getNbInterpolationPoints()) {
                 throw new OrekitIllegalArgumentException(OrekitMessages.NOT_ENOUGH_DATA, sampleSize);
             }
@@ -88,7 +88,8 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
      * The stream must hold elements in chronological order.
      */
     @Override
-    public T interpolate(final AbsoluteDate interpolationDate, final Stream<T> sample) {
+    public T interpolate(final AbsoluteDate interpolationDate,
+                         final Stream<? extends T> sample) {
         return interpolate(interpolationDate, sample.collect(Collectors.toList()));
     }
 
@@ -100,7 +101,8 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
      * {@link org.orekit.errors.TimeStampedCacheException}.
      */
     @Override
-    public T interpolate(final AbsoluteDate interpolationDate, final Collection<T> sample) {
+    public T interpolate(final AbsoluteDate interpolationDate,
+                         final Collection<? extends T> sample) {
         final InterpolationData interpolationData = new InterpolationData(interpolationDate, sample);
         return interpolate(interpolationData);
     }
@@ -155,7 +157,7 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
     }
 
     /** {@inheritDoc} */
-    public List<TimeInterpolator<? extends TimeStamped>> getSubInterpolators() {
+    public List<TimeInterpolator<?>> getSubInterpolators() {
         return Collections.singletonList(this);
     }
 
@@ -163,7 +165,7 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
     public int getNbInterpolationPoints() {
         final List<TimeInterpolator<? extends TimeStamped>> subInterpolators = getSubInterpolators();
         // In case the interpolator does not have sub interpolators
-        if (subInterpolators.size() == 1 && subInterpolators.get(0) == this) {
+        if (subInterpolators.size() == 1 && subInterpolators.getFirst() == this) {
             return interpolationPoints;
         }
         // Otherwise find maximum number of interpolation points among sub interpolators
@@ -256,8 +258,8 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
          * @param interpolationDate interpolation date
          * @param sample            time stamped sample (chronologically sorted)
          */
-        protected InterpolationData(final AbsoluteDate interpolationDate, final Collection<T> sample) {
-            this(interpolationDate, (sample instanceof List) ? (List<T>) sample : new ArrayList<>(sample));
+        protected InterpolationData(final AbsoluteDate interpolationDate, final Collection<? extends T> sample) {
+            this(interpolationDate, (sample instanceof List) ? (List<? extends T>) sample : new ArrayList<>(sample));
         }
 
         /**
@@ -271,7 +273,8 @@ public abstract class AbstractTimeInterpolator<T extends TimeStamped> implements
          * @param interpolationDate interpolation date
          * @param sample            time stamped sample (chronologically sorted)
          */
-        protected InterpolationData(final AbsoluteDate interpolationDate, final List<T> sample) {
+        protected InterpolationData(final AbsoluteDate interpolationDate,
+                                    final List<? extends T> sample) {
 
             // Check if there is enough sample points
             final int nbInterpolationPoints = getNbInterpolationPoints();

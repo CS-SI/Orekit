@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 package org.orekit.models.earth.ionosphere;
+
+import java.util.List;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
@@ -41,7 +43,7 @@ import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.FieldOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -51,27 +53,32 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-
-import java.util.List;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
 
 public class EstimatedIonosphericModelTest {
+    
+    /** Earth model. */
+    private OneAxisEllipsoid earthBodyShape;
 
     @BeforeEach
     public void setUp() throws Exception {
         Utils.setDataRoot("regular-data");
+        earthBodyShape  = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                                               Constants.WGS84_EARTH_FLATTENING,
+                                               FramesFactory.getITRF(IERSConventions.IERS_2010, 
+                                               true));
     }
 
     @Test
     public void testL1GPS() {
         // Model
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction(0.0);
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 1.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 1.0);
         // Delay
         final double delay = model.pathDelay(0.5 * FastMath.PI,
                                              PredefinedGnssSignal.G01.getFrequency(),
-                                             model.getParameters(new AbsoluteDate()));
+                                             model.getParameters());
         // Verify
         Assertions.assertEquals(0.162, delay, 0.001);
     }
@@ -86,7 +93,7 @@ public class EstimatedIonosphericModelTest {
         final T zero = field.getZero();
         // Model
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction(0.0);
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 1.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 1.0);
         // Delay
         final T delay = model.pathDelay(zero.add(0.5 * FastMath.PI),
                                         PredefinedGnssSignal.G01.getFrequency(),
@@ -100,7 +107,7 @@ public class EstimatedIonosphericModelTest {
         final double elevation = 70.;
 
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 50.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 50.0);
         
         // the pamater driver has no validity period, so only 1 values estimated over
         // the all period, that is why getParameters is called with no argument
@@ -121,7 +128,7 @@ public class EstimatedIonosphericModelTest {
         final double elevation = 70.;
 
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 50.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 50.0);
         T zero = field.getZero();
         T delayMeters = model.pathDelay(zero.add(FastMath.toRadians(elevation)),
                                              PredefinedGnssSignal.G01.getFrequency(),
@@ -139,16 +146,12 @@ public class EstimatedIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(45.0), FastMath.toRadians(45.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
         // Topocentric frame
-        final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
+        final TopocentricFrame baseFrame = new TopocentricFrame(earthBodyShape, point, "topo");
 
         // Ionospheric model
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 10.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 10.0);
 
         // Spacecraft state
         final AbsoluteDate    date    = AbsoluteDate.J2000_EPOCH;
@@ -176,16 +179,12 @@ public class EstimatedIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(45.0), FastMath.toRadians(45.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
         // Topocentric frame
-        final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
+        final TopocentricFrame baseFrame = new TopocentricFrame(earthBodyShape, point, "topo");
 
         // Ionospheric model
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 10.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 10.0);
 
         // Spacecraft state
         final FieldAbsoluteDate<T>    date    = FieldAbsoluteDate.getJ2000Epoch(field);
@@ -209,7 +208,7 @@ public class EstimatedIonosphericModelTest {
         final double elevation = 70.;
 
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 50.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 50.0);
         T zero = field.getZero();
         T delayMetersF = model.pathDelay(zero.add(FastMath.toRadians(elevation)),
                                              PredefinedGnssSignal.G01.getFrequency(),
@@ -231,19 +230,16 @@ public class EstimatedIonosphericModelTest {
         // Geodetic point
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(FastMath.toRadians(0.0), FastMath.toRadians(0.0), height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
         // Topocentric frame
-        final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
+        final TopocentricFrame baseFrame = new TopocentricFrame(earthBodyShape, point, "topo");
 
         // Station
         final GroundStation station = new GroundStation(baseFrame);
 
         // Ionospheric model
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 10.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 10.0);
 
         // Derivative Structure
         final DSFactory factory = new DSFactory(6, 1);
@@ -291,61 +287,61 @@ public class EstimatedIonosphericModelTest {
 
         // Finite differences for reference values
         final double[][] refDeriv = new double[1][6];
-        final OrbitType orbitType = OrbitType.KEPLERIAN;
+        final OrbitParamsType orbitParamsType = OrbitParamsType.KEPLERIAN;
         final PositionAngleType angleType = PositionAngleType.MEAN;
         double dP = 0.001;
-        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitType)[0];
+        double[] steps = ToleranceProvider.getDefaultToleranceProvider(1000000 * dP).getTolerances(orbit, orbitParamsType)[0];
         for (int i = 0; i < 6; i++) {
-            SpacecraftState stateM4 = shiftState(state, orbitType, angleType, -4 * steps[i], i);
+            SpacecraftState stateM4 = shiftState(state, orbitParamsType, angleType, -4 * steps[i], i);
             final Vector3D positionM4 = stateM4.getPosition();
             final double elevationM4  = station.getBaseFrame().
                                         getTrackingCoordinates(positionM4, stateM4.getFrame(), stateM4.getDate()).
                                         getElevation();
             double  delayM4 = model.pathDelay(elevationM4, frequency, model.getParameters());
             
-            SpacecraftState stateM3 = shiftState(state, orbitType, angleType, -3 * steps[i], i);
+            SpacecraftState stateM3 = shiftState(state, orbitParamsType, angleType, -3 * steps[i], i);
             final Vector3D positionM3 = stateM3.getPosition();
             final double elevationM3  = station.getBaseFrame().
                                         getTrackingCoordinates(positionM3, stateM3.getFrame(), stateM3.getDate()).
                                         getElevation();
             double  delayM3 = model.pathDelay(elevationM3, frequency, model.getParameters());
             
-            SpacecraftState stateM2 = shiftState(state, orbitType, angleType, -2 * steps[i], i);
+            SpacecraftState stateM2 = shiftState(state, orbitParamsType, angleType, -2 * steps[i], i);
             final Vector3D positionM2 = stateM2.getPosition();
             final double elevationM2  = station.getBaseFrame().
                                         getTrackingCoordinates(positionM2, stateM2.getFrame(), stateM2.getDate()).
                                         getElevation();
             double  delayM2 = model.pathDelay(elevationM2, frequency, model.getParameters());
  
-            SpacecraftState stateM1 = shiftState(state, orbitType, angleType, -1 * steps[i], i);
+            SpacecraftState stateM1 = shiftState(state, orbitParamsType, angleType, -1 * steps[i], i);
             final Vector3D positionM1 = stateM1.getPosition();
             final double elevationM1  = station.getBaseFrame().
                                         getTrackingCoordinates(positionM1, stateM1.getFrame(), stateM1.getDate()).
                                         getElevation();
             double  delayM1 = model.pathDelay(elevationM1, frequency, model.getParameters());
            
-            SpacecraftState stateP1 = shiftState(state, orbitType, angleType, 1 * steps[i], i);
+            SpacecraftState stateP1 = shiftState(state, orbitParamsType, angleType, 1 * steps[i], i);
             final Vector3D positionP1 = stateP1.getPosition();
             final double elevationP1  = station.getBaseFrame().
                                         getTrackingCoordinates(positionP1, stateP1.getFrame(), stateP1.getDate()).
                                         getElevation();
             double  delayP1 = model.pathDelay(elevationP1, frequency, model.getParameters());
             
-            SpacecraftState stateP2 = shiftState(state, orbitType, angleType, 2 * steps[i], i);
+            SpacecraftState stateP2 = shiftState(state, orbitParamsType, angleType, 2 * steps[i], i);
             final Vector3D positionP2 = stateP2.getPosition();
             final double elevationP2  = station.getBaseFrame().
                                         getTrackingCoordinates(positionP2, stateP2.getFrame(), stateP2.getDate()).
                                         getElevation();
             double  delayP2 = model.pathDelay(elevationP2, frequency, model.getParameters());
             
-            SpacecraftState stateP3 = shiftState(state, orbitType, angleType, 3 * steps[i], i);
+            SpacecraftState stateP3 = shiftState(state, orbitParamsType, angleType, 3 * steps[i], i);
             final Vector3D positionP3 = stateP3.getPosition();
             final double elevationP3  = station.getBaseFrame().
                                         getTrackingCoordinates(positionP3, stateP3.getFrame(), stateP3.getDate()).
                                         getElevation();
             double  delayP3 = model.pathDelay(elevationP3, frequency, model.getParameters());
             
-            SpacecraftState stateP4 = shiftState(state, orbitType, angleType, 4 * steps[i], i);
+            SpacecraftState stateP4 = shiftState(state, orbitParamsType, angleType, 4 * steps[i], i);
             final Vector3D positionP4 = stateP4.getPosition();
             final double elevationP4  = station.getBaseFrame().
                                         getTrackingCoordinates(positionP4, stateP4.getFrame(), stateP4.getDate()).
@@ -362,13 +358,13 @@ public class EstimatedIonosphericModelTest {
         }
     }
 
-    private SpacecraftState shiftState(SpacecraftState state, OrbitType orbitType, PositionAngleType angleType,
+    private SpacecraftState shiftState(SpacecraftState state, OrbitParamsType orbitParamsType, PositionAngleType angleType,
                                        double delta, int column) {
 
-        double[][] array = stateToArray(state, orbitType, angleType, true);
+        double[][] array = stateToArray(state, orbitParamsType, angleType, true);
         array[0][column] += delta;
 
-        return arrayToState(array, orbitType, angleType, state.getFrame(), state.getDate(),
+        return arrayToState(array, orbitParamsType, angleType, state.getFrame(), state.getDate(),
                             state.getOrbit().getMu(), state.getAttitude());
 
     }
@@ -384,16 +380,13 @@ public class EstimatedIonosphericModelTest {
         final double longitude    = FastMath.toRadians(45.0);
         final double height       = 0.0;
         final GeodeticPoint point = new GeodeticPoint(latitude, longitude, height);
-        // Body: earth
-        final OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                                                            Constants.WGS84_EARTH_FLATTENING,
-                                                            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
         // Topocentric frame
-        final TopocentricFrame baseFrame = new TopocentricFrame(earth, point, "topo");
+        final TopocentricFrame baseFrame = new TopocentricFrame(earthBodyShape, point, "topo");
 
         // Ionospheric model
         final IonosphericMappingFunction mapping = new SingleLayerModelMappingFunction();
-        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(mapping, 50.0);
+        final EstimatedIonosphericModel model = new EstimatedIonosphericModel(earthBodyShape, mapping, 50.0);
 
         // Set Parameter Driver
         for (final ParameterDriver driver : model.getParametersDrivers()) {
@@ -471,7 +464,7 @@ public class EstimatedIonosphericModelTest {
                 driver.setSelected(false);
             }
         }
-        ParameterDriver selected = bound.getDrivers().get(0);
+        ParameterDriver selected = bound.getDrivers().getFirst();
         double p0 = selected.getReferenceValue();
         double h  = selected.getScale();
 
@@ -507,20 +500,20 @@ public class EstimatedIonosphericModelTest {
 
     }
 
-    private double[][] stateToArray(SpacecraftState state, OrbitType orbitType, PositionAngleType angleType,
-                                  boolean withMass) {
+    private double[][] stateToArray(SpacecraftState state, OrbitParamsType orbitParamsType, PositionAngleType angleType,
+                                    boolean withMass) {
         double[][] array = new double[2][withMass ? 7 : 6];
-        orbitType.mapOrbitToArray(state.getOrbit(), angleType, array[0], array[1]);
+        orbitParamsType.mapOrbitToArray(state.getOrbit(), angleType, array[0], array[1]);
         if (withMass) {
             array[0][6] = state.getMass();
         }
         return array;
     }
 
-    private SpacecraftState arrayToState(double[][] array, OrbitType orbitType, PositionAngleType angleType,
+    private SpacecraftState arrayToState(double[][] array, OrbitParamsType orbitParamsType, PositionAngleType angleType,
                                          Frame frame, AbsoluteDate date, double mu,
                                          Attitude attitude) {
-        Orbit orbit = orbitType.mapArrayToOrbit(array[0], array[1], angleType, date, mu, frame);
+        Orbit orbit = orbitParamsType.mapArrayToOrbit(array[0], array[1], angleType, date, mu, frame);
         return (array.length > 6) ?
                new SpacecraftState(orbit, attitude) :
                new SpacecraftState(orbit, attitude).withMass(array[0][6]);

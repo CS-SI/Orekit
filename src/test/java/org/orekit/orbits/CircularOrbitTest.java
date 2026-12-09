@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,6 +17,7 @@
 package org.orekit.orbits;
 
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.hamcrest.MatcherAssert;
 import org.hipparchus.analysis.UnivariateFunction;
@@ -33,7 +34,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.orekit.Utils;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.errors.OrekitMessages;
@@ -86,7 +89,7 @@ class CircularOrbitTest {
                 Vector3D.MINUS_K.scalarMultiply(0.1), new Vector3D(0, 1));
         final CartesianOrbit cartesianOrbit = new CartesianOrbit(pvCoordinates, FramesFactory.getEME2000(),
                 AbsoluteDate.ARBITRARY_EPOCH, 1.);
-        final CircularOrbit circularOrbit = (CircularOrbit) OrbitType.CIRCULAR.convertType(cartesianOrbit);
+        final CircularOrbit circularOrbit = (CircularOrbit) OrbitParamsType.CIRCULAR.convertType(cartesianOrbit);
         // WHEN
         final Vector3D nonKeplerianAcceleration = circularOrbit.nonKeplerianAcceleration();
         // THEN
@@ -260,9 +263,9 @@ class CircularOrbitTest {
         Assertions.assertEquals(0.110283316961361e-03, kep.getE(), Utils.epsilonE * FastMath.abs(kep.getE()));
         Assertions.assertEquals(0.166901168553917e-03, kep.getI(),
                 Utils.epsilonAngle * FastMath.abs(kep.getI()));
-        Assertions.assertEquals(MathUtils.normalizeAngle(-3.87224326008837, kep.getPerigeeArgument()),
-                kep.getPerigeeArgument(),
-                Utils.epsilonTest * FastMath.abs(kep.getPerigeeArgument()));
+        Assertions.assertEquals(MathUtils.normalizeAngle(-3.87224326008837, kep.getPeriapsisArgument()),
+                kep.getPeriapsisArgument(),
+                Utils.epsilonTest * FastMath.abs(kep.getPeriapsisArgument()));
         Assertions.assertEquals(MathUtils.normalizeAngle(5.51473467358854, kep.getRightAscensionOfAscendingNode()),
                 kep.getRightAscensionOfAscendingNode(),
                 Utils.epsilonTest * FastMath.abs(kep.getRightAscensionOfAscendingNode()));
@@ -310,7 +313,7 @@ class CircularOrbitTest {
         double e       = p.getE();
         double eRatio  = FastMath.sqrt((1 - e) / (1 + e));
         double raan    = kep.getRightAscensionOfAscendingNode();
-        double paPraan = kep.getPerigeeArgument() + raan;
+        double paPraan = kep.getPeriapsisArgument() + raan;
 
         double lv = 1.1;
         // formulations for elliptic case
@@ -499,18 +502,18 @@ class CircularOrbitTest {
         Vector3D velocity = p.getVelocity();
         Vector3D momentum = p.getPVCoordinates().getMomentum().normalize();
 
-        double apogeeRadius  = p.getA() * (1 + p.getE());
-        double perigeeRadius = p.getA() * (1 - p.getE());
+        double apoapsisRadius  = p.getA() * (1 + p.getE());
+        double periapsisRadius = p.getA() * (1 - p.getE());
 
         for (double alphaV = 0; alphaV <= 2 * FastMath.PI; alphaV += 2 * FastMath.PI/100.) {
             p = new CircularOrbit(p.getA() , p.getCircularEx(), p.getCircularEy(), p.getI(),
                     p.getRightAscensionOfAscendingNode(),
                     alphaV, PositionAngleType.TRUE, p.getFrame(), date, mu);
             position = p.getPosition();
-            // test if the norm of the position is in the range [perigee radius, apogee radius]
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm() - apogeeRadius)  <= (  apogeeRadius * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm() - perigeeRadius) >= (- perigeeRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - apoapsisRadius)  <= (  apoapsisRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - periapsisRadius) >= (- periapsisRadius * Utils.epsilonTest));
 
             position= position.normalize();
             velocity = p.getVelocity();
@@ -543,10 +546,10 @@ class CircularOrbitTest {
         Vector3D velocity = pCirEqua.getVelocity();
         Vector3D momentum = pCirEqua.getPVCoordinates().getMomentum().normalize();
 
-        double apogeeRadius  = pCirEqua.getA() * (1 + pCirEqua.getE());
-        double perigeeRadius = pCirEqua.getA() * (1 - pCirEqua.getE());
-        // test if apogee equals perigee
-        Assertions.assertEquals(perigeeRadius, apogeeRadius, 1.e+4 * Utils.epsilonTest * apogeeRadius);
+        double apoapsisRadius  = pCirEqua.getA() * (1 + pCirEqua.getE());
+        double periapsisRadius = pCirEqua.getA() * (1 - pCirEqua.getE());
+        // test if apoapsis equals periapsis
+        Assertions.assertEquals(periapsisRadius, apoapsisRadius, 1.e+4 * Utils.epsilonTest * apoapsisRadius);
 
         for (double alphaV = 0; alphaV <= 2 * FastMath.PI; alphaV += 2 * FastMath.PI/100.) {
             pCirEqua = new CircularOrbit(pCirEqua.getA() , pCirEqua.getCircularEx(), pCirEqua.getCircularEy(), pCirEqua.getI(),
@@ -554,9 +557,9 @@ class CircularOrbitTest {
                     alphaV, PositionAngleType.TRUE, pCirEqua.getFrame(), date, mu);
             position = pCirEqua.getPosition();
 
-            // test if the norm pf the position is in the range [perigee radius, apogee radius]
-            Assertions.assertTrue((position.getNorm() - apogeeRadius)  <= (  apogeeRadius * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm() - perigeeRadius) >= (- perigeeRadius * Utils.epsilonTest));
+            // test if the norm pf the position is in the range [periapsis radius, apoapsis radius]
+            Assertions.assertTrue((position.getNorm() - apoapsisRadius)  <= (  apoapsisRadius * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm() - periapsisRadius) >= (- periapsisRadius * Utils.epsilonTest));
 
             position= position.normalize();
             velocity = pCirEqua.getVelocity();
@@ -762,7 +765,7 @@ class CircularOrbitTest {
         // we use this to compute a velocity step size from the position step size
         Vector3D p = orbit.getPosition();
         Vector3D v = orbit.getVelocity();
-        double hV = orbit.getMu() * hP / (v.getNorm() * p.getNormSq());
+        double hV = orbit.getMu() * hP / (v.getNorm() * p.getNorm2Sq());
 
         double h;
         Vector3D dP = Vector3D.ZERO;
@@ -856,9 +859,9 @@ class CircularOrbitTest {
         final double[] actualRates = actualElements.clone();
         final double[] expectedElements = new double[6];
         final double[] expectedRates = expectedElements.clone();
-        final OrbitType orbitType = expected.getType();
-        orbitType.mapOrbitToArray(expected, expected.getCachedPositionAngleType(), expectedElements, expectedRates);
-        orbitType.mapOrbitToArray(actual, actual.getCachedPositionAngleType(), actualElements, actualRates);
+        final OrbitParamsType orbitParamsType = expected.getType();
+        orbitParamsType.mapOrbitToArray(expected, expected.getCachedPositionAngleType(), expectedElements, expectedRates);
+        orbitParamsType.mapOrbitToArray(actual, actual.getCachedPositionAngleType(), actualElements, actualRates);
         Assertions.assertArrayEquals(expectedElements, actualElements, 1e-7);
         Assertions.assertArrayEquals(expectedRates, actualRates, 1e-10);
     }
@@ -989,7 +992,7 @@ class CircularOrbitTest {
     void testEquatorialRetrograde() {
         Vector3D position = new Vector3D(10000000.0, 0.0, 0.0);
         Vector3D velocity = new Vector3D(0.0, -6500.0, 1.0e-10);
-        double r2 = position.getNormSq();
+        double r2 = position.getNorm2Sq();
         double r  = FastMath.sqrt(r2);
         Vector3D acceleration = new Vector3D(-mu / (r * r2), position,
                 1, new Vector3D(-0.1, 0.2, 0.3));
@@ -1017,15 +1020,15 @@ class CircularOrbitTest {
         CircularOrbit orbit = new CircularOrbit(pvCoordinates, FramesFactory.getEME2000(),
                 date, Constants.EIGEN5C_EARTH_MU);
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        double r2 = position.getNormSq();
+        double r2 = position.getNorm2Sq();
         double r  = FastMath.sqrt(r2);
         Vector3D keplerianAcceleration = new Vector3D(-orbit.getMu() / (r2 * r), position);
         Assertions.assertEquals(0.0101, Vector3D.distance(keplerianAcceleration, acceleration), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             Orbit converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            CircularOrbit rebuilt = (CircularOrbit) OrbitType.CIRCULAR.convertType(converted);
+            CircularOrbit rebuilt = (CircularOrbit) OrbitParamsType.CIRCULAR.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(orbit.getADot(),                             rebuilt.getADot(),                             3.0e-13);
             Assertions.assertEquals(orbit.getCircularExDot(),                    rebuilt.getCircularExDot(),                    1.0e-15);
@@ -1107,6 +1110,38 @@ class CircularOrbitTest {
     }
 
     @Test
+    void testKeplerianShiftedBy() {
+        // GIVEN
+        final CircularOrbit circOrbit = new CircularOrbit(42166712.0, 0.005, -0.025, 0.17, 0.34,
+                0.4, PositionAngleType.MEAN, FramesFactory.getEME2000(), date, mu);
+        final double dt = 1000;
+        // WHEN
+        final CircularOrbit actual = circOrbit.keplerianShiftedBy(dt);
+        // THEN
+        final CircularOrbit expected = circOrbit.shiftedBy(dt);
+        Assertions.assertEquals(expected.getDate(), actual.getDate());
+        Assertions.assertEquals(expected.getFrame(), actual.getFrame());
+        Assertions.assertEquals(expected.getMu(), actual.getMu());
+        Assertions.assertEquals(expected.getType(), actual.getType());
+        Assertions.assertEquals(expected.getCircularParameters(), actual.getCircularParameters());
+    }
+
+    @Test
+    void testGetPosition() {
+        // GIVEN
+        final CircularOrbit circOrbit = new CircularOrbit(42166712.0, 0.005, -0.025, 0.17, 0.34,
+                0.4, PositionAngleType.MEAN, FramesFactory.getEME2000(), date, mu);
+        final double dt = 1000;
+        final Frame frame = FramesFactory.getGTOD(true);
+        final AbsoluteDate shifted = circOrbit.getDate().shiftedBy(dt);
+        // WHEN
+        final Vector3D actual = circOrbit.getPosition(shifted, frame);
+        // THEN
+        final Vector3D expected = circOrbit.keplerianShiftedBy(dt).getPosition(shifted, frame);
+        Assertions.assertArrayEquals(expected.toArray(), actual.toArray(), 1.0e-10);
+    }
+
+    @Test
     void testNormalize() {
         CircularOrbit withoutDerivatives =
                 new CircularOrbit(42166712.0, 0.005, -0.025, 1.6,
@@ -1117,7 +1152,7 @@ class CircularOrbitTest {
                         -6.28, 6.28, PositionAngleType.MEAN,
                         FramesFactory.getEME2000(), date, mu);
 
-        CircularOrbit normalized1 = (CircularOrbit) OrbitType.CIRCULAR.normalize(withoutDerivatives, ref);
+        CircularOrbit normalized1 = (CircularOrbit) OrbitParamsType.CIRCULAR.normalize(withoutDerivatives, ref);
         Assertions.assertFalse(normalized1.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized1.getA()          - withoutDerivatives.getA(),          1.0e-6);
         Assertions.assertEquals(0.0, normalized1.getCircularEx() - withoutDerivatives.getCircularEx(), 1.0e-10);
@@ -1133,14 +1168,14 @@ class CircularOrbitTest {
         Assertions.assertEquals(withoutDerivatives.getAlphaVDot(), normalized1.getAlphaVDot());
 
         double[] p = new double[6];
-        OrbitType.CIRCULAR.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
-        CircularOrbit withDerivatives = (CircularOrbit) OrbitType.CIRCULAR.mapArrayToOrbit(p,
+        OrbitParamsType.CIRCULAR.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
+        CircularOrbit withDerivatives = (CircularOrbit) OrbitParamsType.CIRCULAR.mapArrayToOrbit(p,
                 new double[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 },
                 PositionAngleType.TRUE,
                 withoutDerivatives.getDate(),
                 withoutDerivatives.getMu(),
                 withoutDerivatives.getFrame());
-        CircularOrbit normalized2 = (CircularOrbit) OrbitType.CIRCULAR.normalize(withDerivatives, ref);
+        CircularOrbit normalized2 = (CircularOrbit) OrbitParamsType.CIRCULAR.normalize(withDerivatives, ref);
         Assertions.assertTrue(normalized2.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized2.getA()          - withDerivatives.getA(),          1.0e-6);
         Assertions.assertEquals(0.0, normalized2.getCircularEx() - withDerivatives.getCircularEx(), 1.0e-10);
@@ -1197,6 +1232,42 @@ class CircularOrbitTest {
                 Assertions.assertEquals(expectedAlpha, circularOrbit.getAlphaE());
             }
         }
+    }
+
+    /** Elliptical orbits with reference apsides radii (m), computed once with 50-digit arithmetic
+     *  from the eccentricity vector and angular momentum of the position/velocity.
+     * @return arguments: a, ex, ey, i, raan, alpha, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.0, 0.0, 0.122138, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         24464560.0, 24464560.0),
+            Arguments.of(7200000.0, 0.001, -0.002, 1.0, 0.3, 2.0, PositionAngleType.TRUE,
+                         7183900.310562014, 7216099.689437999),
+            Arguments.of(42166712.0, 0.5, 0.6, 0.2, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         9233457.126795074, 75099966.87320492));
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsis(final double a, final double ex, final double ey,
+                       final double i, final double raan, final double alpha,
+                       final PositionAngleType type,
+                       final double periapsis, final double apoapsis) {
+        final Orbit orbit = new CircularOrbit(a, ex, ey, i, raan, alpha, type,
+                                                  FramesFactory.getEME2000(), date, mu);
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsis(final double a, final double ex, final double ey,
+                      final double i, final double raan, final double alpha,
+                      final PositionAngleType type,
+                      final double periapsis, final double apoapsis) {
+        final Orbit orbit = new CircularOrbit(a, ex, ey, i, raan, alpha, type,
+                                                  FramesFactory.getEME2000(), date, mu);
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius(), 1.0e-11 * apoapsis);
     }
 
     @BeforeEach

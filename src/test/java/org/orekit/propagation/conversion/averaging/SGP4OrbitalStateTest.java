@@ -26,7 +26,7 @@ class SGP4OrbitalStateTest {
                 new AveragedKeplerianWithMeanAngle(1e7, 0.1, 1., 2., 3., -1.));
         // WHEN
         final Orbit orbit = averagedState.toOsculatingOrbit();
-        final KeplerianOrbit keplerianOrbit = (KeplerianOrbit) averagedState.getOrbitType().convertType(orbit);
+        final KeplerianOrbit keplerianOrbit = (KeplerianOrbit) averagedState.getOrbitParamsType().convertType(orbit);
         // THEN
         Assertions.assertEquals(averagedState.getDate(), keplerianOrbit.getDate());
         Assertions.assertEquals(averagedState.getFrame(), keplerianOrbit.getFrame());
@@ -40,8 +40,8 @@ class SGP4OrbitalStateTest {
         Assertions.assertEquals(elements.getAveragedSemiMajorAxis(), keplerianOrbit.getA(), 1e3);
         Assertions.assertEquals(elements.getAveragedEccentricity(), keplerianOrbit.getE(), 1e-3);
         Assertions.assertEquals(elements.getAveragedInclination(), keplerianOrbit.getI(), 1e-3);
-        Assertions.assertEquals(elements.getAveragedPerigeeArgument(),
-                keplerianOrbit.getPerigeeArgument(), 1e-2);
+        Assertions.assertEquals(elements.getAveragedPeriapsisArgument(),
+                keplerianOrbit.getPeriapsisArgument(), 1e-2);
         Assertions.assertEquals(elements.getAveragedRightAscensionOfTheAscendingNode(),
                 keplerianOrbit.getRightAscensionOfAscendingNode(), 1e-3);
         Assertions.assertEquals(elements.getAveragedMeanAnomaly(),
@@ -62,7 +62,7 @@ class SGP4OrbitalStateTest {
         Assertions.assertEquals(tle.getE(), elements.getAveragedEccentricity());
         Assertions.assertEquals(tle.getI(), elements.getAveragedInclination());
         Assertions.assertEquals(tle.getRaan(), elements.getAveragedRightAscensionOfTheAscendingNode());
-        Assertions.assertEquals(tle.getPerigeeArgument(), elements.getAveragedPerigeeArgument());
+        Assertions.assertEquals(tle.getPerigeeArgument(), elements.getAveragedPeriapsisArgument());
         Assertions.assertEquals(tle.getMeanAnomaly(), elements.getAveragedMeanAnomaly());
     }
 

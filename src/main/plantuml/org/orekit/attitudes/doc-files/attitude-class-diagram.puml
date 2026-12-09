@@ -1,0 +1,229 @@
+' Copyright 2002-2026 CS GROUP
+' Licensed to CS GROUP (CS) under one or more
+' contributor license agreements.  See the NOTICE file distributed with
+' this work for additional information regarding copyright ownership.
+' CS licenses this file to You under the Apache License, Version 2.0
+' (the "License"); you may not use this file except in compliance with
+' the License.  You may obtain a copy of the License at
+'
+'   http://www.apache.org/licenses/LICENSE-2.0
+'
+' Unless required by applicable law or agreed to in writing, software
+' distributed under the License is distributed on an "AS IS" BASIS,
+' WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+' See the License for the specific language governing permissions and
+' limitations under the License.
+
+@startuml
+
+  skinparam svek                  true
+  skinparam ClassBackgroundColor  #F3EFEB/CCC9C5
+  skinparam ClassArrowColor       #691616
+  skinparam ClassBorderColor      #691616
+  skinparam NoteBackgroundColor   #F3EFEB
+  skinparam NoteBorderColor       #691616
+  skinparam NoteFontColor         #691616
+  skinparam ClassFontSize         11
+  skinparam PackageFontSize       12
+  skinparam linetype              ortho
+
+  package org.orekit #ECEBD8 {
+
+    package frames #DDEBD8 {
+      class Frame
+    }
+
+    package time #DDEBD8 {
+      interface TimeStamped
+      interface "TimeShiftable<T>" as TimeShiftable_T_
+    }
+
+    package utils #DDEBD8 {
+      class "TimeSpanMap<T>" as TimeSpanMap_T_ {
+        +T get(AbsoluteDate date)
+        +addValidAfter(T entry, AbsoluteDate date, boolean erasesLater)
+        +addValidBefore(T entry, AbsoluteDate date, boolean erasesEarlier)
+      }
+    }
+
+    package attitudes #DDEBD8 {
+
+      class Attitude {
+        +Attitude withReferenceFrame(Frame frame)
+        +Frame getReferenceFrame()
+        +Rotation getRotation()
+        +Vector3D getSpin()
+        +Vector3D getRotationAcceleration()
+      }
+
+      interface AttitudeRotationModel {
+        +Rotation getAttitudeRotation(pvProv, date, frame)
+      }
+
+      interface AttitudeProvider {
+        +Attitude getAttitude(pvProv, date, frame)
+      }
+
+      interface BoundedAttitudeProvider {
+        +AbsoluteDate getMinDate()
+        +AbsoluteDate getMaxDate()
+      }
+
+      interface AttitudeProviderModifier {
+        +AttitudeProvider getUnderlyingAttitudeProvider()
+      }
+
+      abstract class GroundPointing {
+        #TimeStampedPVCoordinates getTargetPV(pvProv, date, frame)
+        #Vector3D getTargetPosition(pvProv, date, frame)
+      }
+
+      abstract class GroundPointingAttitudeModifier {
+        +GroundPointing getUnderlyingAttitudeProvider()
+        +Attitude getBaseState(pvProv, date, frame)
+      }
+
+      class FixedRate {
+        +Attitude getReferenceAttitude()
+      }
+
+      interface TargetProvider {
+        +Vector3D getTargetDirection(sun, earth, pv, frame)
+      }
+
+      enum PredefinedTarget {
+        +SUN
+        +EARTH
+        +NADIR
+        +NORTH
+        +EAST
+        +VELOCITY
+        +MOMENTUM
+      }
+
+      class GroundPointTarget
+
+      abstract class AbstractSwitchingAttitudeProvider <<package-private>> {
+        +void resetActiveProvider(AttitudeProvider provider)
+        #TimeSpanMap<AttitudeProvider> getActivated()
+      }
+
+      abstract class AbstractAttitudeSwitch <<package-private, nested>> {
+        +EventDetector getDetector()
+        #AttitudeProvider getPast()
+        #AttitudeProvider getFuture()
+        #AttitudeSwitchHandler getSwitchHandler()
+      }
+
+      class AttitudesSwitcher {
+        +addSwitchingCondition(past, future, event, onIncrease, onDecrease, handler)
+      }
+
+      class AttitudesSequence {
+        +addSwitchingCondition(past, future, event, onIncrease, onDecrease, transitionModel, handler)
+        +addSwitchingCondition(past, future, event, onIncrease, onDecrease, transitionDuration, filter, handler)  // deprecated //
+        +List<Switch> getSwitches()
+      }
+
+      class "AttitudesSequence.Switch" as Switch
+
+      interface AttitudeSwitchHandler {
+        +void switchOccurred(preceding, following, state)
+      }
+
+      interface AttitudeBuilder
+      class FixedFrameBuilder
+      class AttitudeInterpolator
+      class Inertia
+      class InertiaAxis
+
+      package transitions #E3EDDC {
+
+        interface AttitudeTransitionModel {
+          +AttitudeTransitionProvider withBoundaries(past, future, state, forward)
+        }
+
+        interface FixedDurationTransitionModel {
+          +double getTransitionDuration()
+        }
+
+        abstract class "AbstractFixedDurationTransitionModel<M>" as AbstractFixedDurationTransitionModel
+
+        class TanyginTransitionModel
+
+        interface AttitudeTransitionProvider {
+          +Attitude getStartAttitude()
+          +Attitude getEndAttitude()
+        }
+
+
+      }
+
+      Frame            <-up- "1" Attitude
+      Attitude         <-up- AttitudeProvider : create
+      TimeStamped      <|.. Attitude
+      TimeShiftable_T_ <|.. Attitude
+
+      AttitudeRotationModel <|-- AttitudeProvider
+      AttitudeProvider <|-- BoundedAttitudeProvider
+      AttitudeProvider <|-- AttitudeProviderModifier
+
+      AttitudeProvider <|.. FixedRate
+      AttitudeProvider <|.. CelestialBodyPointed
+      AttitudeProvider <|.. FrameAlignedProvider
+      AttitudeProvider <|.. LofOffset
+      AttitudeProvider <|.. TorqueFree
+      AttitudeProvider <|.. AlignedAndConstrained
+      TargetProvider "2" <--* AlignedAndConstrained
+      PredefinedTarget ..|> TargetProvider
+      GroundPointTarget ..|> TargetProvider
+
+      AttitudeProvider <|.. GroundPointing
+      GroundPointing <|-- BodyCenterPointing
+      GroundPointing <|-- NadirPointing
+      GroundPointing <|-- TargetPointing
+      GroundPointing <|-- LofOffsetPointing
+      AttitudeProvider "1" <--* LofOffsetPointing
+      GroundPointing <|-- GroundPointingAttitudeModifier
+      AttitudeProviderModifier <|.. GroundPointingAttitudeModifier
+      GroundPointingAttitudeModifier "1" o--> GroundPointing : underlying law
+      GroundPointingAttitudeModifier <|-- YawCompensation
+      GroundPointingAttitudeModifier <|-- YawSteering
+      AttitudeProviderModifier <|.. SpinStabilized
+
+      BoundedAttitudeProvider <|.. TabulatedProvider
+      BoundedAttitudeProvider <|.. TabulatedLofOffset
+      BoundedAttitudeProvider <|.. AggregateBoundedAttitudeProvider
+      AggregateBoundedAttitudeProvider "*" o--> BoundedAttitudeProvider
+      TabulatedProvider o--> AttitudeBuilder
+      AttitudeBuilder <|.. FixedFrameBuilder
+      Inertia "3" *--> InertiaAxis
+
+      AttitudeProvider <|.. AbstractSwitchingAttitudeProvider
+      AbstractSwitchingAttitudeProvider <|-- AttitudesSequence
+      AbstractSwitchingAttitudeProvider <|-- AttitudesSwitcher
+      AbstractSwitchingAttitudeProvider o--> TimeSpanMap_T_ : activated providers
+      AttitudesSequence "*" o--> Switch
+      AttitudesSwitcher "*" o--> AbstractAttitudeSwitch
+      AbstractAttitudeSwitch <|-- Switch
+      AbstractAttitudeSwitch "2" o--> AttitudeProvider : past, future
+      AbstractAttitudeSwitch o--> AttitudeSwitchHandler
+
+      Switch "1" o--> AttitudeTransitionModel
+      AttitudeTransitionModel ..> AttitudeTransitionProvider : withBoundaries
+      BoundedAttitudeProvider <|-- AttitudeTransitionProvider
+      AttitudeTransitionModel <|-- FixedDurationTransitionModel
+      FixedDurationTransitionModel <|.. AbstractFixedDurationTransitionModel
+      AbstractFixedDurationTransitionModel <|-- TanyginTransitionModel
+
+      note bottom of AttitudeInterpolator
+        Field counterparts (FieldAttitude, FieldAttitudeInterpolator,
+        FieldInertia, FieldInertiaAxis) are not shown. The transitions
+        packages are detailed in their own class diagrams.
+      end note
+
+    }
+
+  }
+
+@enduml

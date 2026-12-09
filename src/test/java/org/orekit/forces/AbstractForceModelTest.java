@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 package org.orekit.forces;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
@@ -40,7 +43,7 @@ import org.orekit.attitudes.FieldAttitude;
 import org.orekit.orbits.FieldCartesianOrbit;
 import org.orekit.orbits.FieldKeplerianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.MatricesHarvester;
@@ -56,12 +59,9 @@ import org.orekit.utils.Differentiation;
 import org.orekit.utils.FieldAbsolutePVCoordinates;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldAngularCoordinates;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
-
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 
 public abstract class AbstractForceModelTest {
@@ -72,14 +72,14 @@ public abstract class AbstractForceModelTest {
 
         final DSFactory factory11 = new DSFactory(1, 1);
         final Field<DerivativeStructure> field = factory11.getDerivativeField();
-        final FieldSpacecraftState<DerivativeStructure> stateF = new FieldSpacecraftState<DerivativeStructure>(field, state);
+        final FieldSpacecraftState<DerivativeStructure> stateF = new FieldSpacecraftState<>(field, state);
         final List<ParameterDriver> drivers = forceModel.getParametersDrivers();
         final DerivativeStructure[] parametersDS = new DerivativeStructure[drivers.size()];
         for (int i = 0; i < parametersDS.length; ++i) {
             if (drivers.get(i).getName().equals(name)) {
-                parametersDS[i] = factory11.variable(0, drivers.get(i).getValue(state.getDate()));
+                parametersDS[i] = factory11.variable(0, drivers.get(i).getValue());
             } else {
-                parametersDS[i] = factory11.constant(drivers.get(i).getValue(state.getDate()));
+                parametersDS[i] = factory11.constant(drivers.get(i).getValue());
             }
         }
         FieldVector3D<DerivativeStructure> accDer = forceModel.acceleration(stateF, parametersDS);
@@ -90,22 +90,22 @@ public abstract class AbstractForceModelTest {
         int selected = -1;
         final double[] parameters = new double[drivers.size()];
         for (int i = 0; i < drivers.size(); ++i) {
-            parameters[i] = drivers.get(i).getValue(state.getDate());
+            parameters[i] = drivers.get(i).getValue();
             if (drivers.get(i).getName().equals(name)) {
                 selected = i;
             }
         }
         double p0 = parameters[selected];
         double hParam = hFactor * p0;
-        drivers.get(selected).setValue(p0 - 1 * hParam, state.getDate());
-        parameters[selected] = drivers.get(selected).getValue(state.getDate());
+        drivers.get(selected).setValue(p0 - 1 * hParam);
+        parameters[selected] = drivers.get(selected).getValue();
         Assertions.assertEquals(p0 - 1 * hParam, parameters[selected], 1.0e-10);
         final Vector3D gammaM1h = forceModel.acceleration(state, parameters);
-        drivers.get(selected).setValue(p0 + 1 * hParam, state.getDate());
-        parameters[selected] = drivers.get(selected).getValue(state.getDate());
+        drivers.get(selected).setValue(p0 + 1 * hParam);
+        parameters[selected] = drivers.get(selected).getValue();
         Assertions.assertEquals(p0 + 1 * hParam, parameters[selected], 1.0e-10);
         final Vector3D gammaP1h = forceModel.acceleration(state, parameters);
-        drivers.get(selected).setValue(p0, state.getDate());
+        drivers.get(selected).setValue(p0);
 
         final Vector3D reference = new Vector3D(  1 / (2 * hParam), gammaP1h.subtract(gammaM1h));
         final Vector3D delta = derivative.subtract(reference);
@@ -124,9 +124,9 @@ public abstract class AbstractForceModelTest {
         final Gradient[] parametersDS = new Gradient[drivers.size()];
         for (int i = 0; i < parametersDS.length; ++i) {
             if (drivers.get(i).getName().equals(name)) {
-                parametersDS[i] = Gradient.variable(freeParameters, 0, drivers.get(i).getValue(state.getDate()));
+                parametersDS[i] = Gradient.variable(freeParameters, 0, drivers.get(i).getValue());
             } else {
-                parametersDS[i] = Gradient.constant(freeParameters, drivers.get(i).getValue(state.getDate()));
+                parametersDS[i] = Gradient.constant(freeParameters, drivers.get(i).getValue());
             }
         }
         FieldVector3D<Gradient> accDer = forceModel.acceleration(stateF, parametersDS);
@@ -137,22 +137,22 @@ public abstract class AbstractForceModelTest {
         int selected = -1;
         final double[] parameters = new double[drivers.size()];
         for (int i = 0; i < drivers.size(); ++i) {
-            parameters[i] = drivers.get(i).getValue(state.getDate());
+            parameters[i] = drivers.get(i).getValue();
             if (drivers.get(i).getName().equals(name)) {
                 selected = i;
             }
         }
         double p0 = parameters[selected];
         double hParam = hFactor * p0;
-        drivers.get(selected).setValue(p0 - 1 * hParam, state.getDate());
-        parameters[selected] = drivers.get(selected).getValue(state.getDate());
+        drivers.get(selected).setValue(p0 - 1 * hParam);
+        parameters[selected] = drivers.get(selected).getValue();
         Assertions.assertEquals(p0 - 1 * hParam, parameters[selected], 1.0e-10);
         final Vector3D gammaM1h = forceModel.acceleration(state, parameters);
-        drivers.get(selected).setValue(p0 + 1 * hParam, state.getDate());
-        parameters[selected] = drivers.get(selected).getValue(state.getDate());
+        drivers.get(selected).setValue(p0 + 1 * hParam);
+        parameters[selected] = drivers.get(selected).getValue();
         Assertions.assertEquals(p0 + 1 * hParam, parameters[selected], 1.0e-10);
         final Vector3D gammaP1h = forceModel.acceleration(state, parameters);
-        drivers.get(selected).setValue(p0, state.getDate());
+        drivers.get(selected).setValue(p0);
 
         final Vector3D reference = new Vector3D(  1 / (2 * hParam), gammaP1h.subtract(gammaM1h));
         final Vector3D delta = derivative.subtract(reference);
@@ -243,8 +243,8 @@ public abstract class AbstractForceModelTest {
                                                          final double checkTolerance, final boolean print) {
 
         double[][] finiteDifferencesJacobian =
-                        Differentiation.differentiate(state -> forceModel.acceleration(state, forceModel.getParameters(state0.getDate())).toArray(),
-                                                      3, provider, OrbitType.CARTESIAN, PositionAngleType.MEAN,
+                        Differentiation.differentiate(state -> forceModel.acceleration(state, forceModel.getParameters()).toArray(),
+                                                      3, provider, OrbitParamsType.CARTESIAN, PositionAngleType.MEAN,
                                                       dP, 5).
                         value(state0);
 
@@ -275,7 +275,7 @@ public abstract class AbstractForceModelTest {
                                                    new FieldAttitude<>(state0.getFrame(), fAC)).withMass(
                                                    field.getZero().add(state0.getMass()));
         FieldVector3D<DerivativeStructure> dsJacobian = forceModel.acceleration(fState,
-                                                                                forceModel.getParameters(fState.getDate().getField(), fState.getDate()));
+                                                                                forceModel.getParameters(fState.getDate().getField()));
 
         Vector3D dFdPXRef = new Vector3D(finiteDifferencesJacobian[0][0],
                                          finiteDifferencesJacobian[1][0],
@@ -340,8 +340,8 @@ public abstract class AbstractForceModelTest {
                                                                  final double checkTolerance, final boolean print) {
 
         double[][] finiteDifferencesJacobian =
-                        Differentiation.differentiate(state -> forceModel.acceleration(state, forceModel.getParameters(state0.getDate())).toArray(),
-                                                      3, provider, OrbitType.CARTESIAN, PositionAngleType.MEAN,
+                        Differentiation.differentiate(state -> forceModel.acceleration(state, forceModel.getParameters()).toArray(),
+                                                      3, provider, OrbitParamsType.CARTESIAN, PositionAngleType.MEAN,
                                                       dP, 5).
                         value(state0);
 
@@ -372,7 +372,7 @@ public abstract class AbstractForceModelTest {
                                                    new FieldAttitude<>(state0.getFrame(), fAC)).withMass(
                                                    field.getZero().add(state0.getMass()));
         FieldVector3D<Gradient> gJacobian = forceModel.acceleration(fState,
-                                                                     forceModel.getParameters(fState.getDate().getField(), fState.getDate()));
+                                                                     forceModel.getParameters(fState.getDate().getField()));
 
         Vector3D dFdPXRef = new Vector3D(finiteDifferencesJacobian[0][0],
                                          finiteDifferencesJacobian[1][0],
@@ -561,7 +561,7 @@ public abstract class AbstractForceModelTest {
         double a_R = initialOrbit.getA().getReal();
         double e_R = initialOrbit.getE().getReal();
         double i_R = initialOrbit.getI().getReal();
-        double R_R = initialOrbit.getPerigeeArgument().getReal();
+        double R_R = initialOrbit.getPeriapsisArgument().getReal();
         double O_R = initialOrbit.getRightAscensionOfAscendingNode().getReal();
         double n_R = initialOrbit.getAnomaly(positionAngleType).getReal();
 
@@ -738,7 +738,7 @@ public abstract class AbstractForceModelTest {
         double a_R = initialOrbit.getA().getReal();
         double e_R = initialOrbit.getE().getReal();
         double i_R = initialOrbit.getI().getReal();
-        double R_R = initialOrbit.getPerigeeArgument().getReal();
+        double R_R = initialOrbit.getPeriapsisArgument().getReal();
         double O_R = initialOrbit.getRightAscensionOfAscendingNode().getReal();
         double n_R = initialOrbit.getAnomaly(positionAngleType).getReal();
 
@@ -861,18 +861,18 @@ public abstract class AbstractForceModelTest {
                                            final SpacecraftState state0,
                                            final AbsoluteDate targetDate,
                                            final int index, final double h) {
-        OrbitType orbitType = propagator.getOrbitType();
+        OrbitParamsType orbitParamsType = propagator.getOrbitParamsType();
         PositionAngleType angleType = propagator.getPositionAngleType();
         double[] a = new double[6];
         double[] aDot = new double[6];
-        orbitType.mapOrbitToArray(state0.getOrbit(), angleType, a, aDot);
+        orbitParamsType.mapOrbitToArray(state0.getOrbit(), angleType, a, aDot);
         a[index] += h;
-        SpacecraftState shiftedState = new SpacecraftState(orbitType.mapArrayToOrbit(a, aDot, angleType, state0.getDate(),
+        SpacecraftState shiftedState = new SpacecraftState(orbitParamsType.mapArrayToOrbit(a, aDot, angleType, state0.getDate(),
                                                                                      state0.getOrbit().getMu(), state0.getFrame()),
                                                            state0.getAttitude()).withMass(state0.getMass());
         propagator.setInitialState(shiftedState);
         SpacecraftState integratedState = propagator.propagate(targetDate);
-        orbitType.mapOrbitToArray(integratedState.getOrbit(), angleType, a, null);
+        orbitParamsType.mapOrbitToArray(integratedState.getOrbit(), angleType, a, null);
         return a;
     }
 

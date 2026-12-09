@@ -18,6 +18,7 @@ package org.orekit.frames;
 
 import org.hipparchus.util.FastMath;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 /** Earth Orientation Parameters fitter for {@link PredictedEOPHistory EOP prediction}.
@@ -29,6 +30,7 @@ import java.io.Serializable;
 public class EOPFitter implements Serializable {
 
     /** Serializable UID. */
+    @Serial
     private static final long serialVersionUID = 20230309L;
 
     /** Fitter for dut1 and LOD. */

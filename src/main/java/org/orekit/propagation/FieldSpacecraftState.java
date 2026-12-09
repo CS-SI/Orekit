@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -93,11 +93,14 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
     /** Trajectory state, when it is not an orbit. */
     private final FieldAbsolutePVCoordinates<T> absPva;
 
-    /** FieldAttitude<T>. */
+    /** Field attitude. */
     private final FieldAttitude<T> attitude;
 
     /** Current mass (kg). */
     private final T mass;
+
+    /** Current mass rate (kg/s). */
+    private final T massRate;
 
     /** Additional data, can be any object (String, T[], etc.). */
     private final FieldDataDictionary<T> additional;
@@ -130,34 +133,6 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
         checkConsistency(orbit, attitude);
     }
 
-    /** Create a new instance from orbit and mass.
-     * <p>FieldAttitude law is set to an unspecified default attitude.</p>
-     * @param orbit the orbit
-     * @param mass the mass (kg)
-     * @deprecated since 13.0, use withXXX
-     */
-    @Deprecated
-    public FieldSpacecraftState(final FieldOrbit<T> orbit, final T mass) {
-        this(orbit, SpacecraftState.getDefaultAttitudeProvider(orbit.getFrame())
-                        .getAttitude(orbit, orbit.getDate(), orbit.getFrame()),
-             mass, null, null);
-    }
-
-    /** Build a spacecraft state from orbit, attitude and mass.
-     * @param orbit the orbit
-     * @param attitude attitude
-     * @param mass the mass (kg)
-     * @exception IllegalArgumentException if orbit and attitude dates
-     * or frames are not equal
-     * @deprecated since 13.0, use withXXX
-     */
-    @Deprecated
-    public FieldSpacecraftState(final FieldOrbit<T> orbit, final FieldAttitude<T> attitude, final T mass)
-        throws IllegalArgumentException {
-        this(orbit, attitude, mass, null, null);
-        checkConsistency(orbit, attitude);
-    }
-
     /** Build a spacecraft state from orbit, attitude, mass, additional states and derivatives.
      * @param orbit the orbit
      * @param attitude attitude
@@ -172,7 +147,25 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
                                 final FieldDataDictionary<T> additional,
                                 final FieldArrayDictionary<T> additionalDot)
         throws IllegalArgumentException {
-        this(orbit, null, attitude, mass, additional, additionalDot, true);
+        this(orbit, null, attitude, mass, mass.getField().getZero(), additional, additionalDot, true);
+    }
+
+    /** Build a spacecraft state from orbit, attitude, mass, additional states and derivatives.
+     * @param orbit the orbit
+     * @param attitude attitude
+     * @param mass the mass (kg)
+     * @param massRate the mass rate (kg/s)
+     * @param additional additional states (may be null if no additional states are available)
+     * @param additionalDot additional states derivatives(may be null if no additional states derivative sare available)
+     * @exception IllegalArgumentException if orbit and attitude dates
+     * or frames are not equal
+     * @since 14.0
+     */
+    public FieldSpacecraftState(final FieldOrbit<T> orbit, final FieldAttitude<T> attitude, final T mass,
+                                final T massRate, final FieldDataDictionary<T> additional,
+                                final FieldArrayDictionary<T> additionalDot)
+            throws IllegalArgumentException {
+        this(orbit, null, attitude, mass, massRate, additional, additionalDot, true);
         checkConsistency(orbit, attitude);
     }
 
@@ -201,6 +194,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
 
         this.attitude = new FieldAttitude<>(field, state.getAttitude());
         this.mass     = field.getZero().newInstance(state.getMass());
+        this.massRate = this.mass.newInstance(state.getMassRate());
 
         final DataDictionary additionalD = state.getAdditionalDataValues();
         if (additionalD.size() == 0) {
@@ -208,8 +202,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
         } else {
             this.additional = new FieldDataDictionary<>(field, additionalD.size());
             for (final DataDictionary.Entry entry : additionalD.getData()) {
-                if (entry.getValue() instanceof double[]) {
-                    final double[] realValues = (double[]) entry.getValue();
+                if (entry.getValue() instanceof final double[] realValues) {
                     final T[] fieldArray = MathArrays.buildArray(field, realValues.length);
                     for (int i = 0; i < fieldArray.length; i++) {
                         fieldArray[i] = field.getZero().add(realValues[i]);
@@ -232,7 +225,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
 
     }
 
-    /** Build a spacecraft state from orbit only.
+    /** Build a spacecraft state from absolute coordinates only.
      * <p>Attitude and mass are set to unspecified non-null arbitrary values.</p>
      * @param absPva position-velocity-acceleration
      */
@@ -243,7 +236,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
              absPva.getDate().getField().getZero().newInstance(DEFAULT_MASS), null, null);
     }
 
-    /** Build a spacecraft state from orbit and attitude. Kept for performance.
+    /** Build a spacecraft state from absolute coordinates and attitude. Kept for performance.
      * <p>Mass is set to an unspecified non-null arbitrary value.</p>
      * @param absPva position-velocity-acceleration
      * @param attitude attitude
@@ -256,35 +249,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
         checkConsistency(absPva, attitude);
     }
 
-    /** Create a new instance from orbit and mass.
-     * <p>Attitude law is set to an unspecified default attitude.</p>
-     * @param absPva position-velocity-acceleration
-     * @param mass the mass (kg)
-     * @deprecated since 13.0, use withXXX
-     */
-    @Deprecated
-    public FieldSpacecraftState(final FieldAbsolutePVCoordinates<T> absPva, final T mass) {
-        this(absPva, SpacecraftState.getDefaultAttitudeProvider(absPva.getFrame())
-                        .getAttitude(absPva, absPva.getDate(), absPva.getFrame()),
-             mass, null, null);
-    }
-
-    /** Build a spacecraft state from orbit, attitude and mass.
-     * @param absPva position-velocity-acceleration
-     * @param attitude attitude
-     * @param mass the mass (kg)
-     * @exception IllegalArgumentException if orbit and attitude dates
-     * or frames are not equal
-     * @deprecated since 13.0, use withXXX
-     */
-    @Deprecated
-    public FieldSpacecraftState(final FieldAbsolutePVCoordinates<T> absPva, final FieldAttitude<T> attitude, final T mass)
-        throws IllegalArgumentException {
-        this(absPva, attitude, mass, null, null);
-        checkConsistency(absPva, attitude);
-    }
-
-    /** Build a spacecraft state from orbit, attitude and mass.
+    /** Build a spacecraft state from absolute coordinates, attitude and mass.
      * @param absPva position-velocity-acceleration
      * @param attitude attitude
      * @param mass the mass (kg)
@@ -297,7 +262,26 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
     public FieldSpacecraftState(final FieldAbsolutePVCoordinates<T> absPva, final FieldAttitude<T> attitude, final T mass,
                                 final FieldDataDictionary<T> additional, final FieldArrayDictionary<T> additionalDot)
         throws IllegalArgumentException {
-        this(null, absPva, attitude, mass, additional, additionalDot, true);
+        this(absPva, attitude, mass, mass.getField().getZero(), additional, additionalDot);
+        checkConsistency(absPva, attitude);
+    }
+
+    /** Build a spacecraft state from absolute coordinates, attitude, mass and mass rate.
+     * @param absPva position-velocity-acceleration
+     * @param attitude attitude
+     * @param mass the mass (kg)
+     * @param massRate mass rate (kg/s)
+     * @param additional additional states (may be null if no additional states are available)
+     * @param additionalDot additional states derivatives(may be null if no additional states derivatives are available)
+     * @exception IllegalArgumentException if orbit and attitude dates or frames are not equal
+     * @since 14.0
+     */
+    public FieldSpacecraftState(final FieldAbsolutePVCoordinates<T> absPva, final FieldAttitude<T> attitude,
+                                final T mass, final T massRate,
+                                final FieldDataDictionary<T> additional, final FieldArrayDictionary<T> additionalDot)
+            throws IllegalArgumentException {
+        this(null, absPva, attitude, mass, massRate, additional, additionalDot, true);
+        checkConsistency(absPva, attitude);
     }
 
     /** Full, private constructor.
@@ -305,6 +289,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * @param absPva absolute position-velocity
      * @param attitude attitude
      * @param mass the mass (kg)
+     * @param massRate the mass rate (kg/s)
      * @param additional additional data (may be null if no additional states are available)
      * @param additionalDot additional states derivatives (may be null if no additional states derivatives are available)
      * @param deepCopy flag to copy dictionaries (additional data and derivatives)
@@ -313,7 +298,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * @since 13.1.1
      */
     private FieldSpacecraftState(final FieldOrbit<T> orbit, final FieldAbsolutePVCoordinates<T> absPva,
-                                 final FieldAttitude<T> attitude, final T mass,
+                                 final FieldAttitude<T> attitude, final T mass, final T massRate,
                                  final FieldDataDictionary<T> additional, final FieldArrayDictionary<T> additionalDot,
                                  final boolean deepCopy)
             throws IllegalArgumentException {
@@ -321,6 +306,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
         this.absPva     = absPva;
         this.attitude   = attitude;
         this.mass       = mass;
+        this.massRate   = massRate;
         if (deepCopy) {
             this.additional = additional == null ? new FieldDataDictionary<>(mass.getField()) : new FieldDataDictionary<>(additional);
             this.additionalDot = additionalDot == null ? new FieldArrayDictionary<>(mass.getField()) : new FieldArrayDictionary<>(additionalDot);
@@ -337,7 +323,17 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * @since 13.0
      */
     public FieldSpacecraftState<T> withMass(final T newMass) {
-        return new FieldSpacecraftState<>(orbit, absPva, attitude, newMass, additional, additionalDot, false);
+        return new FieldSpacecraftState<>(orbit, absPva, attitude, newMass, massRate, additional, additionalDot, false);
+    }
+
+    /**
+     * Create a new instance with input mass.
+     * @param newMassRate mass rate
+     * @return new state
+     * @since 14.0
+     */
+    public FieldSpacecraftState<T> withMassRate(final T newMassRate) {
+        return new FieldSpacecraftState<>(orbit, absPva, attitude, mass, newMassRate, additional, additionalDot, false);
     }
 
     /**
@@ -352,7 +348,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
         } else {
             checkConsistency(absPva, newAttitude);
         }
-        return new FieldSpacecraftState<>(orbit, absPva, newAttitude, mass, additional, additionalDot, false);
+        return new FieldSpacecraftState<>(orbit, absPva, newAttitude, mass, massRate, additional, additionalDot, false);
     }
 
     /**
@@ -362,7 +358,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * @since 13.0
      */
     public FieldSpacecraftState<T> withAdditionalData(final FieldDataDictionary<T> newAdditional) {
-        return new FieldSpacecraftState<>(orbit, absPva, attitude, mass, newAdditional, additionalDot, false);
+        return new FieldSpacecraftState<>(orbit, absPva, attitude, mass, massRate, newAdditional, additionalDot, false);
     }
 
     /**
@@ -372,7 +368,7 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * @since 13.0
      */
     public FieldSpacecraftState<T> withAdditionalStatesDerivatives(final FieldArrayDictionary<T> newAdditionalDot) {
-        return new FieldSpacecraftState<>(orbit, absPva, attitude, mass, additional, newAdditionalDot, false);
+        return new FieldSpacecraftState<>(orbit, absPva, attitude, mass, massRate, additional, newAdditionalDot, false);
     }
 
     /** Add an additional data.
@@ -494,9 +490,10 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
     /** Get a time-shifted state.
      * <p>
      * The state can be slightly shifted to close dates. This shift is based on
-     * a simple Keplerian model for orbit, a linear extrapolation for attitude
-     * taking the spin rate into account and neither mass nor additional states
-     * changes. It is <em>not</em> intended as a replacement for proper orbit
+     * a simple Keplerian model for orbit and Taylor series for absolute position-velocity.
+     * A linear extrapolation for attitude is used, taking the spin rate into account.
+     * The mass is changed linearly, as well as additional states
+     * if their derivatives are available. It is <em>not</em> intended as a replacement for proper orbit
      * and attitude propagation but should be sufficient for small time shifts
      * or coarse accuracy.
      * </p>
@@ -520,25 +517,25 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * </table>
      * @param dt time shift in seconds
      * @return a new state, shifted with respect to the instance (which is immutable)
-     * except for the mass which stay unchanged
      */
     @Override
     public FieldSpacecraftState<T> shiftedBy(final double dt) {
         if (isOrbitDefined()) {
-            return new FieldSpacecraftState<>(orbit.shiftedBy(dt), null, attitude.shiftedBy(dt),
-                                              mass, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
+            return new FieldSpacecraftState<>(orbit.shiftedBy(dt), null, attitude.shiftedBy(dt), mass.add(massRate.multiply(dt)),
+                                              massRate, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
         } else {
-            return new FieldSpacecraftState<>(null, absPva.shiftedBy(dt), attitude.shiftedBy(dt),
-                                              mass, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
+            return new FieldSpacecraftState<>(null, absPva.shiftedBy(dt), attitude.shiftedBy(dt), mass.add(massRate.multiply(dt)),
+                                              massRate, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
         }
     }
 
     /** Get a time-shifted state.
      * <p>
      * The state can be slightly shifted to close dates. This shift is based on
-     * a simple Keplerian model for orbit, a linear extrapolation for attitude
-     * taking the spin rate into account and neither mass nor additional states
-     * changes. It is <em>not</em> intended as a replacement for proper orbit
+     * a simple Keplerian model for orbit and Taylor series for absolute position-velocity.
+     * A linear extrapolation for attitude is used, taking the spin rate into account.
+     * The mass is changed linearly, as well as additional states
+     * if their derivatives are available. It is <em>not</em> intended as a replacement for proper orbit
      * and attitude propagation but should be sufficient for small time shifts
      * or coarse accuracy.
      * </p>
@@ -562,16 +559,15 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
      * </table>
      * @param dt time shift in seconds
      * @return a new state, shifted with respect to the instance (which is immutable)
-     * except for the mass which stay unchanged
      */
     @Override
     public FieldSpacecraftState<T> shiftedBy(final T dt) {
         if (isOrbitDefined()) {
-            return new FieldSpacecraftState<>(orbit.shiftedBy(dt), null, attitude.shiftedBy(dt),
-                                              mass, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
+            return new FieldSpacecraftState<>(orbit.shiftedBy(dt), null, attitude.shiftedBy(dt), mass.add(massRate.multiply(dt)),
+                                              massRate, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
         } else {
-            return new FieldSpacecraftState<>(null, absPva.shiftedBy(dt), attitude.shiftedBy(dt),
-                                              mass, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
+            return new FieldSpacecraftState<>(null, absPva.shiftedBy(dt), attitude.shiftedBy(dt), mass.add(massRate.multiply(dt)),
+                                              massRate, shiftAdditional(dt), new FieldArrayDictionary<>(additionalDot), false);
         }
     }
 
@@ -933,6 +929,14 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
         return mass;
     }
 
+    /** Gets the current mass rate.
+     * @return the mass (kg/S)
+     * @since 14.0
+     */
+    public T getMassRate() {
+        return massRate;
+    }
+
     /**To convert a FieldSpacecraftState instance into a SpacecraftState instance.
      *
      * @return SpacecraftState instance with the same properties
@@ -984,8 +988,10 @@ public class FieldSpacecraftState <T extends CalculusFieldElement<T>>
     public String toString() {
         return "FieldSpacecraftState{" +
                 "orbit=" + orbit +
+                ", absPva=" + absPva +
                 ", attitude=" + attitude +
                 ", mass=" + mass +
+                ", massRate=" + massRate +
                 ", additional=" + additional +
                 ", additionalDot=" + additionalDot +
                 '}';

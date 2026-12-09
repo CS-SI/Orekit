@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -493,7 +493,7 @@ public class KeplerianPropagatorTest {
     }
 
     @Test
-    public void perigee() {
+    public void periapsis() {
         final KeplerianOrbit orbit =
             new KeplerianOrbit(7.8e6, 0.032, 0.4, 0.1, 0.2, 0.3, PositionAngleType.TRUE,
                                FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, 3.986004415e14);
@@ -775,13 +775,13 @@ public class KeplerianPropagatorTest {
 
     @Test
     public void testNoDerivatives() {
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
 
             // create an initial orbit with non-Keplerian acceleration
             final AbsoluteDate date         = new AbsoluteDate(2003, 9, 16, TimeScalesFactory.getUTC());
             final Vector3D     position     = new Vector3D(-6142438.668, 3492467.56, -25767.257);
             final Vector3D     velocity     = new Vector3D(505.848, 942.781, 7435.922);
-            final Vector3D     keplerAcceleration = new Vector3D(-mu / position.getNormSq(), position.normalize());
+            final Vector3D     keplerAcceleration = new Vector3D(-mu / position.getNorm2Sq(), position.normalize());
             final Vector3D     nonKeplerAcceleration = new Vector3D(0.001, 0.002, 0.003);
             final Vector3D     acceleration = keplerAcceleration.add(nonKeplerAcceleration);
             final TimeStampedPVCoordinates pva = new TimeStampedPVCoordinates(date, position, velocity, acceleration);

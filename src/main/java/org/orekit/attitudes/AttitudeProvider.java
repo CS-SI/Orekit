@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -30,7 +30,7 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 
 /** This interface represents an attitude provider model set.
  * <p>An attitude provider provides a way to compute an {@link Attitude Attitude}
- * from an date and position-velocity local provider.</p>
+ * from a date and position-velocity local provider.</p>
  * @author V&eacute;ronique Pommier-Maurussane
  */
 public interface AttitudeProvider extends EventDetectorsProvider, AttitudeRotationModel {

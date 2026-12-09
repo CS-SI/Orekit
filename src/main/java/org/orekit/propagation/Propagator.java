@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -27,6 +27,7 @@ import org.orekit.attitudes.FrameAlignedProvider;
 import org.orekit.frames.Frame;
 import org.orekit.frames.Frames;
 import org.orekit.frames.KinematicTransform;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.events.EventDetector;
 import org.orekit.propagation.sampling.OrekitFixedStepHandler;
@@ -156,13 +157,25 @@ public interface Propagator extends PVCoordinatesProvider {
      */
     EphemerisGenerator getEphemerisGenerator();
 
+    /** Get the base initial state without additional data.
+     * @return base initial state without additional data
+     * @see #getInitialState()
+     * @since 14.0
+     */
+    SpacecraftState getBaseInitialState();
+
     /** Get the propagator initial state.
-     * @return initial state
+     * <p>
+     * If additional data has been {@link #addAdditionalDataProvider(AdditionalDataProvider) added}
+     * to the propagator, the initial state returned here includes it.
+     * </p>
+     * @return initial state, ultimately with additional data
+     * @see #getBaseInitialState()
      */
     SpacecraftState getInitialState();
 
     /** Reset the propagator initial state.
-     * @param state new initial state to consider
+     * @param state new initial state to consider (without additional data)
      */
     void resetInitialState(SpacecraftState state);
 
@@ -252,11 +265,8 @@ public interface Propagator extends PVCoordinatesProvider {
      * computed, and the harvester will allow to retrieve them.
      * </p>
      * <p>
-     * The arguments for initial matrices <em>must</em> be compatible with the {@link org.orekit.orbits.OrbitType
+     * The arguments for initial matrices <em>must</em> be compatible with the {@link OrbitParamsType
      * orbit type} and {@link PositionAngleType position angle} that will be used by the propagator.
-     * </p>
-     * <p>
-     * The default implementation throws an exception as the method is not supported by all propagators.
      * </p>
      * @param stmName State Transition Matrix state name
      * @param initialStm initial State Transition Matrix ∂Y/∂Y₀,
@@ -267,10 +277,8 @@ public interface Propagator extends PVCoordinatesProvider {
      * @return harvester to retrieve computed matrices during and after propagation
      * @since 11.1
      */
-    default MatricesHarvester setupMatricesComputation(final String stmName, final RealMatrix initialStm,
-                                                       final DoubleArrayDictionary initialJacobianColumns) {
-        throw new UnsupportedOperationException();
-    }
+    MatricesHarvester setupMatricesComputation(String stmName, RealMatrix initialStm,
+                                               DoubleArrayDictionary initialJacobianColumns);
 
     /** Propagate towards a target date.
      * <p>Simple propagators use only the target date as the specification for

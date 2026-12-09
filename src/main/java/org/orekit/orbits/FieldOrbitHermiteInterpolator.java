@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,9 @@
  */
 package org.orekit.orbits;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
 import org.hipparchus.analysis.interpolation.FieldHermiteInterpolator;
@@ -28,9 +31,6 @@ import org.orekit.time.FieldTimeInterpolator;
 import org.orekit.utils.CartesianDerivativesFilter;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 import org.orekit.utils.TimeStampedFieldPVCoordinatesHermiteInterpolator;
-
-import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Class using a Hermite interpolator to interpolate orbits.
@@ -173,8 +173,8 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
 
         // Get information for interpolation
         final FieldAbsoluteDate<KK> interpolationDate = interpolationData.getInterpolationDate();
-        final FieldOrbit<KK>        firstEntry        = sample.get(0);
-        final OrbitType             orbitType         = firstEntry.getType();
+        final FieldOrbit<KK>        firstEntry        = sample.getFirst();
+        final OrbitParamsType orbitParamsType = firstEntry.getType();
         final Frame                 inputFrame        = firstEntry.getFrame();
         final Frame                 outputFrame       = getOutputInertialFrame();
 
@@ -184,12 +184,12 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
         this.one   = field.getOne();
 
         final FieldOrbit<KK> interpolated;
-        if (orbitType == OrbitType.CARTESIAN) {
+        if (orbitParamsType == OrbitParamsType.CARTESIAN) {
             interpolated = interpolateCartesian(interpolationDate, inputFrame, sample);
         }
         else {
             // Interpolate in input frame
-            interpolated = interpolateCommon(interpolationDate, inputFrame, sample, orbitType);
+            interpolated = interpolateCommon(interpolationDate, inputFrame, sample, orbitParamsType);
         }
 
         // Return interpolated if input and output frame are the same
@@ -231,7 +231,7 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
                 interpolator.interpolate(interpolationDate, sampleTimeStampedPV);
 
         // Use first entry gravitational parameter
-        final KK mu = sample.get(0).getMu();
+        final KK mu = sample.getFirst().getMu();
 
         return new FieldCartesianOrbit<>(interpolated, inputFrame, interpolationDate, mu);
     }
@@ -242,14 +242,14 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
      * @param interpolationDate interpolation date
      * @param inputFrame input frame
      * @param orbits orbits sample
-     * @param orbitType interpolation method to use
+     * @param orbitParamsType interpolation method to use
      *
      * @return interpolated orbit
      */
     private FieldOrbit<KK> interpolateCommon(final FieldAbsoluteDate<KK> interpolationDate,
                                              final Frame inputFrame,
                                              final List<FieldOrbit<KK>> orbits,
-                                             final OrbitType orbitType) {
+                                             final OrbitParamsType orbitParamsType) {
 
         // First pass to check if derivatives are available throughout the sample
         boolean useDerivatives = true;
@@ -258,11 +258,11 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
         }
 
         // Use first entry gravitational parameter
-        final KK mu = orbits.get(0).getMu();
+        final KK mu = orbits.getFirst().getMu();
 
         // Interpolate and build a new instance
         final KK[][] interpolated;
-        switch (orbitType) {
+        switch (orbitParamsType) {
             case CIRCULAR:
                 interpolated = interpolateCircular(interpolationDate, orbits, useDerivatives);
                 return new FieldCircularOrbit<>(interpolated[0][0], interpolated[0][1], interpolated[0][2],
@@ -311,7 +311,7 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
         KK                    previousRAAN   = zero.add(Double.NaN);
         KK                    previousAlphaM = zero.add(Double.NaN);
         for (final FieldOrbit<KK> orbit : orbits) {
-            final FieldCircularOrbit<KK> circ = (FieldCircularOrbit<KK>) OrbitType.CIRCULAR.convertType(orbit);
+            final FieldCircularOrbit<KK> circ = (FieldCircularOrbit<KK>) OrbitParamsType.CIRCULAR.convertType(orbit);
             final KK                     continuousRAAN;
             final KK                     continuousAlphaM;
             if (previousDate == null) {
@@ -375,19 +375,19 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
         KK                    previousRAAN = zero.add(Double.NaN);
         KK                    previousM    = zero.add(Double.NaN);
         for (final FieldOrbit<KK> orbit : orbits) {
-            final FieldKeplerianOrbit<KK> kep = (FieldKeplerianOrbit<KK>) OrbitType.KEPLERIAN.convertType(orbit);
+            final FieldKeplerianOrbit<KK> kep = (FieldKeplerianOrbit<KK>) OrbitParamsType.KEPLERIAN.convertType(orbit);
             final KK                      continuousPA;
             final KK                      continuousRAAN;
             final KK                      continuousM;
             if (previousDate == null) {
-                continuousPA   = kep.getPerigeeArgument();
+                continuousPA   = kep.getPeriapsisArgument();
                 continuousRAAN = kep.getRightAscensionOfAscendingNode();
                 continuousM    = kep.getMeanAnomaly();
             }
             else {
                 final KK dt      = kep.getDate().durationFrom(previousDate);
                 final KK keplerM = previousM.add(kep.getKeplerianMeanMotion().multiply(dt));
-                continuousPA   = MathUtils.normalizeAngle(kep.getPerigeeArgument(), previousPA);
+                continuousPA   = MathUtils.normalizeAngle(kep.getPeriapsisArgument(), previousPA);
                 continuousRAAN = MathUtils.normalizeAngle(kep.getRightAscensionOfAscendingNode(), previousRAAN);
                 continuousM    = MathUtils.normalizeAngle(kep.getMeanAnomaly(), keplerM);
             }
@@ -407,7 +407,7 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
                 toAddDot[0] = kep.getADot();
                 toAddDot[1] = kep.getEDot();
                 toAddDot[2] = kep.getIDot();
-                toAddDot[3] = kep.getPerigeeArgumentDot();
+                toAddDot[3] = kep.getPeriapsisArgumentDot();
                 toAddDot[4] = kep.getRightAscensionOfAscendingNodeDot();
                 toAddDot[5] = kep.getMeanAnomalyDot();
                 interpolator.addSamplePoint(kep.getDate().durationFrom(interpolationDate),
@@ -441,7 +441,7 @@ public class FieldOrbitHermiteInterpolator<KK extends CalculusFieldElement<KK>> 
         FieldAbsoluteDate<KK> previousDate = null;
         KK                    previousLm   = zero.add(Double.NaN);
         for (final FieldOrbit<KK> orbit : orbits) {
-            final FieldEquinoctialOrbit<KK> equi = (FieldEquinoctialOrbit<KK>) OrbitType.EQUINOCTIAL.convertType(orbit);
+            final FieldEquinoctialOrbit<KK> equi = (FieldEquinoctialOrbit<KK>) OrbitParamsType.EQUINOCTIAL.convertType(orbit);
             final KK                        continuousLm;
             if (previousDate == null) {
                 continuousLm = equi.getLM();

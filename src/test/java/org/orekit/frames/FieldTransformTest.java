@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,10 @@
  */
 package org.orekit.frames;
 
+import java.lang.reflect.Array;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
 import org.hipparchus.complex.Complex;
@@ -24,9 +28,9 @@ import org.hipparchus.geometry.euclidean.threed.FieldLine;
 import org.hipparchus.geometry.euclidean.threed.FieldRotation;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.geometry.euclidean.threed.Line;
+import org.hipparchus.geometry.euclidean.threed.Rotation;
 import org.hipparchus.geometry.euclidean.threed.RotationConvention;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
-import org.hipparchus.geometry.euclidean.threed.Rotation;
 import org.hipparchus.linear.FieldMatrix;
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.random.RandomGenerator;
@@ -40,13 +44,16 @@ import org.junit.jupiter.api.Test;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.FieldTimeInterpolator;
-import org.orekit.utils.*;
+import org.orekit.utils.AngularCoordinates;
+import org.orekit.utils.CartesianDerivativesFilter;
+import org.orekit.utils.Constants;
+import org.orekit.utils.FieldPVCoordinates;
+import org.orekit.utils.PVCoordinates;
+import org.orekit.utils.TimeStampedFieldPVCoordinates;
+import org.orekit.utils.TimeStampedFieldPVCoordinatesHermiteInterpolator;
+import org.orekit.utils.TimeStampedPVCoordinates;
 
-import java.lang.reflect.Array;
-import java.util.ArrayList;
-import java.util.List;
-
-public class FieldTransformTest {
+class FieldTransformTest {
 
     @Test
     void testIdentityTransformVector() {
@@ -77,7 +84,7 @@ public class FieldTransformTest {
         // WHEN
         final FieldPVCoordinates<Binary64> transformed = identity.transformPVCoordinates(pvCoordinates);
         // THEN
-        final FieldPVCoordinates<Binary64> fieldPVCoordinates = new FieldPVCoordinates<Binary64>(field, pvCoordinates);
+        final FieldPVCoordinates<Binary64> fieldPVCoordinates = new FieldPVCoordinates<>(field, pvCoordinates);
         Assertions.assertEquals(position, transformed.getPosition().toVector3D());
         Assertions.assertEquals(velocity, transformed.getVelocity().toVector3D());
         Assertions.assertEquals(acceleration, transformed.getAcceleration().toVector3D());
@@ -166,32 +173,32 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testIdentityTranslation() {
+    void testIdentityTranslation() {
         doTestIdentityTranslation(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestIdentityTranslation(Field<T> field) {
         checkNoTransform(FieldTransform.getIdentity(field).shiftedBy(12345.0),
-                         new Well19937a(0xfd118eac6b5ec136l));
+                         new Well19937a( 0xfd118eac6b5ec136L));
     }
 
     @Test
-    public void testIdentityRotation() {
+    void testIdentityRotation() {
         doTestIdentityRotation(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestIdentityRotation(Field<T> field) {
         checkNoTransform(FieldTransform.getIdentity(field),
-                         new Well19937a(0xfd118eac6b5ec136l));
+                         new Well19937a( 0xfd118eac6b5ec136L));
     }
 
     @Test
-    public void testIdentityLine() {
+    void testIdentityLine() {
         doTestIdentityLine(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestIdentityLine(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x98603025df70db7cl);
+        RandomGenerator random = new Well19937a( 0x98603025df70db7cL);
         FieldVector3D<T> p1 = randomVector(field, 100.0, random);
         FieldVector3D<T> p2 = randomVector(field, 100.0, random);
         FieldLine<T> line = new FieldLine<>(p1, p2, 1.0e-6);
@@ -200,7 +207,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testSimpleComposition() {
+    void testSimpleComposition() {
         doTestSimpleComposition(Binary64Field.getInstance());
     }
 
@@ -218,7 +225,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testAcceleration() {
+    void testAcceleration() {
         doTestAcceleration(Binary64Field.getInstance());
     }
 
@@ -232,7 +239,7 @@ public class FieldTransformTest {
             FieldPVCoordinates<T> transformedPV = evolvingTransform(FieldAbsoluteDate.getJ2000Epoch(field), dt).transformPVCoordinates(basePV);
 
             // rebuild transformed acceleration, relying only on transformed position and velocity
-            List<TimeStampedFieldPVCoordinates<T>> sample = new ArrayList<TimeStampedFieldPVCoordinates<T>>();
+            List<TimeStampedFieldPVCoordinates<T>> sample = new ArrayList<>();
             double h = 1.0e-2;
             for (int i = -3; i < 4; ++i) {
                 FieldTransform<T> t = evolvingTransform(FieldAbsoluteDate.getJ2000Epoch(field), dt + i * h);
@@ -256,12 +263,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testAccelerationComposition() {
+    void testAccelerationComposition() {
         doTestAccelerationComposition(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestAccelerationComposition(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x41fdd07d6c9e9f65l);
+        RandomGenerator random = new Well19937a( 0x41fdd07d6c9e9f65L);
 
         FieldVector3D<T>  p1 = randomVector(field, 1.0e3,  random);
         FieldVector3D<T>  v1 = randomVector(field, 1.0,    random);
@@ -310,13 +317,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testRandomComposition() {
+    void testRandomComposition() {
         doTestRandomComposition(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestRandomComposition(Field<T> field) {
 
-        RandomGenerator random = new Well19937a(0x171c79e323a1123l);
+        RandomGenerator random = new Well19937a( 0x171c79e323a1123L);
         for (int i = 0; i < 20; ++i) {
 
             // build a complex transform by composing primitive ones
@@ -360,12 +367,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testReverse() {
+    void testReverse() {
         doTestReverse(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestReverse(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x9f82ba2b2c98dac5l);
+        RandomGenerator random = new Well19937a( 0x9f82ba2b2c98dac5L);
         for (int i = 0; i < 20; ++i) {
             FieldTransform<T> combined = randomTransform(field, random);
 
@@ -376,7 +383,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testIdentityJacobianP() {
+    void testIdentityJacobianP() {
         doTestIdentityJacobianP(Binary64Field.getInstance());
     }
 
@@ -385,7 +392,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testIdentityJacobianPV() {
+    void testIdentityJacobianPV() {
         doTestIdentityJacobianPV(Binary64Field.getInstance());
     }
 
@@ -394,7 +401,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testIdentityJacobianPVA() {
+    void testIdentityJacobianPVA() {
         doTestIdentityJacobianPVA(Binary64Field.getInstance());
     }
 
@@ -413,12 +420,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testDecomposeAndRebuild() {
+    void testDecomposeAndRebuild() {
         doTestDecomposeAndRebuild(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestDecomposeAndRebuild(Field<T> field) {
-        RandomGenerator random = new Well19937a(0xb8ee9da1b05198c9l);
+        RandomGenerator random = new Well19937a( 0xb8ee9da1b05198c9L);
         for (int i = 0; i < 20; ++i) {
             FieldTransform<T> combined = randomTransform(field, random);
             FieldTransform<T> rebuilt  = new FieldTransform<>(combined.getFieldDate(),
@@ -434,12 +441,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testTranslation() {
+    void testTranslation() {
         doTestTranslation(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestTranslation(Field<T> field) {
-        RandomGenerator rnd = new Well19937a(0x7e9d737ba4147787l);
+        RandomGenerator rnd = new Well19937a( 0x7e9d737ba4147787L);
         for (int i = 0; i < 10; ++i) {
             FieldVector3D<T> delta = randomVector(field, 1.0e3, rnd);
             FieldTransform<T> transform = new FieldTransform<>(FieldAbsoluteDate.getJ2000Epoch(field), delta);
@@ -456,12 +463,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testTranslationDouble() {
+    void testTranslationDouble() {
         doTestTranslationDouble(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestTranslationDouble(Field<T> field) {
-        RandomGenerator rnd = new Well19937a(0x7e9d737ba4147787l);
+        RandomGenerator rnd = new Well19937a( 0x7e9d737ba4147787L);
         for (int i = 0; i < 10; ++i) {
             FieldVector3D<T> delta = randomVector(field, 1.0e3, rnd);
             FieldTransform<T> transform = new FieldTransform<>(FieldAbsoluteDate.getJ2000Epoch(field), delta);
@@ -478,7 +485,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testRoughTransPV() {
+    void testRoughTransPV() {
         doTestRoughTransPV(Binary64Field.getInstance());
     }
 
@@ -570,13 +577,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testRotPV() {
+    void testRotPV() {
         doTestRotPV(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestRotPV(Field<T> field) {
 
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
 
         // Instant Rotation only
 
@@ -617,13 +624,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testTransPV() {
+    void testTransPV() {
         doTestTransPV(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestTransPV(Field<T> field) {
 
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
 
         // translation velocity only :
 
@@ -661,13 +668,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testTransPVDouble() {
+    void testTransPVDouble() {
         doTestTransPVDouble(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestTransPVDouble(Field<T> field) {
 
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
 
         // translation velocity only :
 
@@ -705,12 +712,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testRotation() {
+    void testRotation() {
         doTestRotation(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestRotation(Field<T> field) {
-        RandomGenerator rnd = new Well19937a(0x73d5554d99427af0l);
+        RandomGenerator rnd = new Well19937a( 0x73d5554d99427af0L);
         for (int i = 0; i < 10; ++i) {
 
             FieldRotation<T> r    = randomRotation(field, rnd);
@@ -733,7 +740,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testJacobianP() {
+    void testJacobianP() {
         doTestJacobianP(Binary64Field.getInstance());
     }
 
@@ -742,12 +749,12 @@ public class FieldTransformTest {
         // base directions for finite differences
         @SuppressWarnings("unchecked")
         FieldPVCoordinates<T>[] directions = (FieldPVCoordinates<T>[]) Array.newInstance(FieldPVCoordinates.class, 3);
-        directions[0] = new FieldPVCoordinates<>(FieldVector3D.getPlusI(field), FieldVector3D.getZero(field), FieldVector3D.getZero(field));
-        directions[1] = new FieldPVCoordinates<>(FieldVector3D.getPlusJ(field), FieldVector3D.getZero(field), FieldVector3D.getZero(field));
-        directions[2] = new FieldPVCoordinates<>(FieldVector3D.getPlusK(field), FieldVector3D.getZero(field), FieldVector3D.getZero(field));
+        directions[0] = new FieldPVCoordinates<>(FieldVector3D.getPlusI(field), FieldVector3D.getZero(field));
+        directions[1] = new FieldPVCoordinates<>(FieldVector3D.getPlusJ(field), FieldVector3D.getZero(field));
+        directions[2] = new FieldPVCoordinates<>(FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
         double h = 0.01;
 
-        RandomGenerator random = new Well19937a(0x47fd0d6809f4b173l);
+        RandomGenerator random = new Well19937a( 0x47fd0d6809f4b173L);
         for (int i = 0; i < 20; ++i) {
 
             // generate a random transform
@@ -812,7 +819,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testJacobianPV() {
+    void testJacobianPV() {
         doTestJacobianPV(Binary64Field.getInstance());
     }
 
@@ -821,7 +828,7 @@ public class FieldTransformTest {
         // base directions for finite differences
         @SuppressWarnings("unchecked")
         FieldPVCoordinates<T>[] directions = (FieldPVCoordinates<T>[]) Array.newInstance(FieldPVCoordinates.class, 6);
-        directions[0] = new FieldPVCoordinates<>(FieldVector3D.getPlusI(field), FieldVector3D.getZero(field),  FieldVector3D.getZero(field));
+        directions[0] = new FieldPVCoordinates<>(FieldVector3D.getPlusI(field), FieldVector3D.getZero(field));
         directions[1] = new FieldPVCoordinates<>(FieldVector3D.getPlusJ(field), FieldVector3D.getZero(field),  FieldVector3D.getZero(field));
         directions[2] = new FieldPVCoordinates<>(FieldVector3D.getPlusK(field), FieldVector3D.getZero(field),  FieldVector3D.getZero(field));
         directions[3] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusI(field), FieldVector3D.getZero(field));
@@ -829,7 +836,7 @@ public class FieldTransformTest {
         directions[5] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
         double h = 0.01;
 
-        RandomGenerator random = new Well19937a(0xce2bfddfbb9796bel);
+        RandomGenerator random = new Well19937a( 0xce2bfddfbb9796beL);
         for (int i = 0; i < 20; ++i) {
 
             // generate a random transform
@@ -898,7 +905,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testJacobianPVA() {
+    void testJacobianPVA() {
         doTestJacobianPVA(Binary64Field.getInstance());
     }
 
@@ -907,18 +914,18 @@ public class FieldTransformTest {
         // base directions for finite differences
         @SuppressWarnings("unchecked")
         FieldPVCoordinates<T>[] directions = (FieldPVCoordinates<T>[]) Array.newInstance(FieldPVCoordinates.class, 9);
-        directions[0] = new FieldPVCoordinates<>(FieldVector3D.getPlusI(field), FieldVector3D.getZero(field),  FieldVector3D.getZero(field));
-        directions[1] = new FieldPVCoordinates<>(FieldVector3D.getPlusJ(field), FieldVector3D.getZero(field),  FieldVector3D.getZero(field));
-        directions[2] = new FieldPVCoordinates<>(FieldVector3D.getPlusK(field), FieldVector3D.getZero(field),  FieldVector3D.getZero(field));
-        directions[3] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusI(field), FieldVector3D.getZero(field));
-        directions[4] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusJ(field), FieldVector3D.getZero(field));
-        directions[5] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
+        directions[0] = new FieldPVCoordinates<>(FieldVector3D.getPlusI(field), FieldVector3D.getZero(field));
+        directions[1] = new FieldPVCoordinates<>(FieldVector3D.getPlusJ(field), FieldVector3D.getZero(field));
+        directions[2] = new FieldPVCoordinates<>(FieldVector3D.getPlusK(field), FieldVector3D.getZero(field));
+        directions[3] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusI(field));
+        directions[4] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusJ(field));
+        directions[5] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field));
         directions[6] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getZero(field),  FieldVector3D.getPlusI(field));
         directions[7] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getZero(field),  FieldVector3D.getPlusJ(field));
         directions[8] = new FieldPVCoordinates<>(FieldVector3D.getZero(field),  FieldVector3D.getZero(field),  FieldVector3D.getPlusK(field));
         double h = 0.01;
 
-        RandomGenerator random = new Well19937a(0xd223e88b6232198fl);
+        RandomGenerator random = new Well19937a( 0xd223e88b6232198fL);
         for (int i = 0; i < 20; ++i) {
 
             // generate a random transform
@@ -979,12 +986,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testLine() {
+    void testLine() {
         doTestLine(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestLine(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x4a5ff67426c5731fl);
+        RandomGenerator random = new Well19937a( 0x4a5ff67426c5731fL);
         for (int i = 0; i < 100; ++i) {
             FieldTransform<T> transform = randomTransform(field, random);
             for (int j = 0; j < 20; ++j) {
@@ -1001,12 +1008,12 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testLineDouble() {
+    void testLineDouble() {
         doTestLineDouble(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestLineDouble(Field<T> field) {
-        RandomGenerator random = new Well19937a(0x4a5ff67426c5731fl);
+        RandomGenerator random = new Well19937a( 0x4a5ff67426c5731fL);
         for (int i = 0; i < 100; ++i) {
             FieldTransform<T> transform = randomTransform(field, random);
             for (int j = 0; j < 20; ++j) {
@@ -1023,13 +1030,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testLinear() {
+    void testLinear() {
         doTestLinear(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestLinear(final Field<T> field) {
 
-        RandomGenerator random = new Well19937a(0x14f6411217b148d8l);
+        RandomGenerator random = new Well19937a( 0x14f6411217b148d8L);
         for (int n = 0; n < 100; ++n) {
             FieldTransform<T> t = randomTransform(field, random);
 
@@ -1099,7 +1106,7 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testShift() {
+    void testShift() {
         doTestShift(Binary64Field.getInstance());
     }
 
@@ -1159,13 +1166,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testShiftDerivatives() {
+    void testShiftDerivatives() {
         doTestShiftDerivatives(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestShiftDerivatives(Field<T> field) {
 
-        RandomGenerator random = new Well19937a(0x5acda4f605aadce7l);
+        RandomGenerator random = new Well19937a( 0x5acda4f605aadce7L);
         for (int i = 0; i < 10; ++i) {
             FieldTransform<T> t = randomTransform(field, random);
 
@@ -1315,13 +1322,13 @@ public class FieldTransformTest {
     }
 
     @Test
-    public void testInterpolation() {
+    void testInterpolation() {
         doTestInterpolation(Binary64Field.getInstance());
     }
 
     private <T extends CalculusFieldElement<T>> void doTestInterpolation(Field<T> field) {
         FieldAbsoluteDate<T> t0 = FieldAbsoluteDate.getGalileoEpoch(field);
-        List<FieldTransform<T>> sample = new ArrayList<FieldTransform<T>>();
+        List<FieldTransform<T>> sample = new ArrayList<>();
         for (int i = 0; i < 5; ++i) {
             sample.add(evolvingTransform(t0, i * 0.8));
         }

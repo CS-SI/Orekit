@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Luc Maisonobe
+/* Copyright 2022-2026 Luc Maisonobe
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -54,7 +54,7 @@ import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeSpanMap;
 
 import java.util.List;
@@ -150,7 +150,7 @@ class ProfileThrustPropulsionModelTest {
         AdaptiveStepsizeIntegrator integrator = new DormandPrince853Integrator(1.0e-6, rampDuration, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(0.1);
         final NumericalPropagator propagator = new NumericalPropagator(integrator);
-        propagator.setOrbitType(initOrbit.getType());
+        propagator.setOrbitParamsType(initOrbit.getType());
         propagator.setInitialState(initialState);
         propagator.setAttitudeProvider(law);
         propagator.addForceModel(maneuver);
@@ -241,8 +241,8 @@ class ProfileThrustPropulsionModelTest {
         AdaptiveStepsizeFieldIntegrator<T> integrator =
             new DormandPrince853FieldIntegrator<>(field, 1.0e-6, rampDuration, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(0.1);
-        final FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(field, integrator);
-        propagator.setOrbitType(initOrbit.getType());
+        final FieldNumericalPropagator<T> propagator = new FieldNumericalPropagator<>(integrator);
+        propagator.setOrbitParamsType(initOrbit.getType());
         propagator.setPositionAngleType(positionAngleType);
         propagator.setInitialState(initialState);
         propagator.setAttitudeProvider(law);

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -20,7 +20,6 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
@@ -46,7 +45,7 @@ import org.orekit.frames.Transform;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.ToleranceProvider;
@@ -56,17 +55,18 @@ import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeInterval;
 import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public class SolarBodyTest {
 
     @Test
-    void testNaif() throws UnsupportedEncodingException, IOException {
+    void testNaif() throws IOException {
         Utils.setDataRoot("regular-data");
         final Frame refFrame = FramesFactory.getICRF();
         final TimeScale tdb = TimeScalesFactory.getTDB();
@@ -210,55 +210,34 @@ public class SolarBodyTest {
     }
 
     private CelestialBody getBody(final int number) {
-        switch (number) {
-            case 1 :
-                return CelestialBodyFactory.getMercury();
-            case 2 :
-                return CelestialBodyFactory.getVenus();
-            case 3 :
-                return CelestialBodyFactory.getEarth();
-            case 4 :
-                return CelestialBodyFactory.getMars();
-            case 5 :
-                return CelestialBodyFactory.getJupiter();
-            case 6 :
-                return CelestialBodyFactory.getSaturn();
-            case 7 :
-                return CelestialBodyFactory.getUranus();
-            case 8 :
-                return CelestialBodyFactory.getNeptune();
-            case 9 :
-                return CelestialBodyFactory.getPluto();
-            case 10 :
-                return CelestialBodyFactory.getMoon();
-            case 11 :
-                return CelestialBodyFactory.getSun();
-            case 12 :
-                return CelestialBodyFactory.getSolarSystemBarycenter();
-            case 13 :
-                return CelestialBodyFactory.getEarthMoonBarycenter();
-            default :
-                return null;
-        }
+        return switch (number) {
+            case 1  -> CelestialBodyFactory.getMercury();
+            case 2  -> CelestialBodyFactory.getVenus();
+            case 3  -> CelestialBodyFactory.getEarth();
+            case 4  -> CelestialBodyFactory.getMars();
+            case 5  -> CelestialBodyFactory.getJupiter();
+            case 6  -> CelestialBodyFactory.getSaturn();
+            case 7  -> CelestialBodyFactory.getUranus();
+            case 8  -> CelestialBodyFactory.getNeptune();
+            case 9  -> CelestialBodyFactory.getPluto();
+            case 10  -> CelestialBodyFactory.getMoon();
+            case 11  -> CelestialBodyFactory.getSun();
+            case 12  -> CelestialBodyFactory.getSolarSystemBarycenter();
+            case 13  -> CelestialBodyFactory.getEarthMoonBarycenter();
+            default  -> null;
+        };
     }
 
     public double getCoordinate(final int number, final PVCoordinates pv) {
-        switch (number) {
-            case 1 :
-                return pv.getPosition().getX() / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
-            case 2 :
-                return pv.getPosition().getY() / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
-            case 3 :
-                return pv.getPosition().getZ() / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
-            case 4 :
-                return pv.getVelocity().getX() * Constants.JULIAN_DAY / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
-            case 5 :
-                return pv.getVelocity().getY() * Constants.JULIAN_DAY / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
-            case 6 :
-                return pv.getVelocity().getZ() * Constants.JULIAN_DAY / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
-            default :
-                return Double.NaN;
-        }
+        return switch (number) {
+            case 1  -> pv.getPosition().getX() / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
+            case 2  -> pv.getPosition().getY() / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
+            case 3  -> pv.getPosition().getZ() / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
+            case 4  -> pv.getVelocity().getX() * Constants.JULIAN_DAY / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
+            case 5  -> pv.getVelocity().getY() * Constants.JULIAN_DAY / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
+            case 6  -> pv.getVelocity().getZ() * Constants.JULIAN_DAY / Constants.JPL_SSD_ASTRONOMICAL_UNIT;
+            default  -> Double.NaN;
+        };
     }
 
     @Test
@@ -354,7 +333,7 @@ public class SolarBodyTest {
         Utils.setDataRoot("regular-data");
         final Frame moon  = CelestialBodyFactory.getMoon().getBodyOrientedFrame();
         final Frame earth = CelestialBodyFactory.getEarth().getBodyOrientedFrame();
-        final AbsoluteDate date0 = new AbsoluteDate(1969, 06, 25, TimeScalesFactory.getTDB());
+        final AbsoluteDate date0 = new AbsoluteDate(1969, 6, 25, TimeScalesFactory.getTDB());
 
         for (double t = 0; t < Constants.JULIAN_DAY; t += 3600) {
             final AbsoluteDate date = date0.shiftedBy(t);
@@ -400,10 +379,10 @@ public class SolarBodyTest {
                                                            icrf, startingDate, negligibleMu));
 
         //Creation of the numerical propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1000.).getTolerances(initialState.getOrbit(), OrbitType.CARTESIAN);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(1000.).getTolerances(initialState.getOrbit(), OrbitParamsType.CARTESIAN);
         AbstractIntegrator dop1 = new DormandPrince853Integrator(1.0, 1.0e5, tol[0], tol[1]);
         NumericalPropagator propag = new NumericalPropagator(dop1);
-        propag.setOrbitType(OrbitType.CARTESIAN);
+        propag.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         propag.setInitialState(initialState);
         propag.setMu(negligibleMu);
 
@@ -447,8 +426,8 @@ public class SolarBodyTest {
          */
         public BodyAttraction(final CelestialBody body) {
             parameterDriver = new ParameterDriver(body.getName() + ATTRACTION_COEFFICIENT_SUFFIX,
-                                                    body.getGM(), 1.0e-5 * body.getGM(),
-                                                    0.0, Double.POSITIVE_INFINITY);
+                                                  body.getGM(), 1.0e-5 * body.getGM(),
+                                                  0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
             this.body = body;
         }
 
@@ -468,7 +447,7 @@ public class SolarBodyTest {
             // compute bodies separation vectors and squared norm
             final Vector3D centralToBody = body.getPosition(s.getDate(), s.getFrame());
             final Vector3D satToBody     = centralToBody.subtract(s.getPosition());
-            final double   r2Sat         = satToBody.getNormSq();
+            final double   r2Sat         = satToBody.getNorm2Sq();
 
             // compute relative acceleration
             return new Vector3D(gm / (r2Sat * FastMath.sqrt(r2Sat)), satToBody);
@@ -486,7 +465,7 @@ public class SolarBodyTest {
             // compute bodies separation vectors and squared norm
             final FieldVector3D<T> centralToBody = body.getPosition(s.getDate(), s.getFrame());
             final FieldVector3D<T> satToBody     = centralToBody.subtract(s.getPosition());
-            final T                r2Sat         = satToBody.getNormSq();
+            final T                r2Sat         = satToBody.getNorm2Sq();
 
             // compute absolute acceleration
             return new FieldVector3D<>(r2Sat.multiply(r2Sat.sqrt()).reciprocal().multiply(gm), satToBody);
@@ -516,7 +495,7 @@ public class SolarBodyTest {
     @Test
     void testKepler() {
         Utils.setDataRoot("regular-data");
-        AbsoluteDate date = new AbsoluteDate(1969, 06, 28, TimeScalesFactory.getTT());
+        AbsoluteDate date = new AbsoluteDate(1969, 6, 28, TimeScalesFactory.getTT());
         final double au = 149597870691.0;
         checkKepler(CelestialBodyFactory.getMoon(),    CelestialBodyFactory.getEarth(), date, 3.844e8, 0.012);
         checkKepler(CelestialBodyFactory.getMercury(), CelestialBodyFactory.getSun(),   date,  0.387 * au, 4.0e-9);

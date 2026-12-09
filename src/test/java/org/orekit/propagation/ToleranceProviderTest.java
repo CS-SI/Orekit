@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -48,64 +48,6 @@ class ToleranceProviderTest {
     }
 
     @Test
-    void testOfConstantsCartesian() {
-        // GIVEN
-        final double expectedAbsolute = 1.;
-        final double expectedRelative = 2.;
-        // WHEN
-        final ToleranceProvider toleranceProvider = ToleranceProvider.of(expectedAbsolute, expectedRelative);
-        final double[][] actualTolerances = toleranceProvider.getTolerances(Vector3D.ZERO, Vector3D.ZERO);
-        // THEN
-        Assertions.assertEquals(2, actualTolerances.length);
-        Assertions.assertEquals(7, actualTolerances[0].length);
-        Assertions.assertEquals(actualTolerances[1].length, actualTolerances[0].length);
-        for (int i = 0; i < 7; i++) {
-            Assertions.assertEquals(expectedAbsolute, actualTolerances[0][i]);
-            Assertions.assertEquals(expectedRelative, actualTolerances[1][i]);
-        }
-    }
-
-    @ParameterizedTest
-    @EnumSource(OrbitType.class)
-    void testOfConstantsOrbit(final OrbitType orbitType) {
-        // GIVEN
-        final double expectedAbsolute = 1.;
-        final double expectedRelative = 2.;
-        // WHEN
-        final ToleranceProvider toleranceProvider = ToleranceProvider.of(expectedAbsolute, expectedRelative);
-        final double[][] actualTolerances = toleranceProvider.getTolerances(Mockito.mock(Orbit.class), orbitType,
-                PositionAngleType.MEAN);
-        // THEN
-        Assertions.assertEquals(2, actualTolerances.length);
-        Assertions.assertEquals(7, actualTolerances[0].length);
-        Assertions.assertEquals(actualTolerances[1].length, actualTolerances[0].length);
-        for (int i = 0; i < 7; i++) {
-            Assertions.assertEquals(expectedAbsolute, actualTolerances[0][i]);
-            Assertions.assertEquals(expectedRelative, actualTolerances[1][i]);
-        }
-    }
-
-    @ParameterizedTest
-    @EnumSource(PositionAngleType.class)
-    void testOfConstantsOrbit(final PositionAngleType positionAngleType) {
-        // GIVEN
-        final double expectedAbsolute = 1.;
-        final double expectedRelative = 2.;
-        // WHEN
-        final ToleranceProvider toleranceProvider = ToleranceProvider.of(expectedAbsolute, expectedRelative);
-        final double[][] actualTolerances = toleranceProvider.getTolerances(Mockito.mock(Orbit.class), OrbitType.EQUINOCTIAL,
-                positionAngleType);
-        // THEN
-        Assertions.assertEquals(2, actualTolerances.length);
-        Assertions.assertEquals(7, actualTolerances[0].length);
-        Assertions.assertEquals(actualTolerances[1].length, actualTolerances[0].length);
-        for (int i = 0; i < 7; i++) {
-            Assertions.assertEquals(expectedAbsolute, actualTolerances[0][i]);
-            Assertions.assertEquals(expectedRelative, actualTolerances[1][i]);
-        }
-    }
-
-    @Test
     void testOfCartesianProviderVectors() {
         // GIVEN
         final double[] absoluteTolerances = new double[7];
@@ -141,15 +83,15 @@ class ToleranceProviderTest {
                 .thenReturn(new double[][] {absoluteTolerances, relativeTolerances});
         // WHEN
         final ToleranceProvider toleranceProvider = ToleranceProvider.of(mockedProvider);
-        final double[][] actualTolerances = toleranceProvider.getTolerances(mockedOrbit, OrbitType.CARTESIAN, null);
+        final double[][] actualTolerances = toleranceProvider.getTolerances(mockedOrbit, OrbitParamsType.CARTESIAN, null);
         // THEN
         Assertions.assertArrayEquals(absoluteTolerances, actualTolerances[0]);
         Assertions.assertArrayEquals(relativeTolerances, actualTolerances[1]);
     }
 
     @ParameterizedTest
-    @EnumSource(value=OrbitType.class, names = {"KEPLERIAN", "EQUINOCTIAL"})
-    void testOfCartesianProviderOrbit(final OrbitType orbitType) {
+    @EnumSource(value= OrbitParamsType.class, names = {"KEPLERIAN", "EQUINOCTIAL"})
+    void testOfCartesianProviderOrbit(final OrbitParamsType orbitParamsType) {
         // GIVEN
         final double[] absoluteTolerances = new double[7];
         Arrays.fill(absoluteTolerances, 1.);
@@ -162,11 +104,11 @@ class ToleranceProviderTest {
         final PositionAngleType angleType = PositionAngleType.TRUE;
         // WHEN
         final ToleranceProvider toleranceProvider = ToleranceProvider.of(mockedProvider);
-        final double[][] actualTolerances = toleranceProvider.getTolerances(orbit, orbitType, angleType);
+        final double[][] actualTolerances = toleranceProvider.getTolerances(orbit, orbitParamsType, angleType);
         // THEN
-        final double[][] cartesianTolerances = toleranceProvider.getTolerances((CartesianOrbit) OrbitType.CARTESIAN.convertType(orbit));
+        final double[][] cartesianTolerances = toleranceProvider.getTolerances((CartesianOrbit) OrbitParamsType.CARTESIAN.convertType(orbit));
         final double[] cartAbsTol = cartesianTolerances[0];
-        final Orbit converted = orbitType.convertType(orbit);
+        final Orbit converted = orbitParamsType.convertType(orbit);
         final double[][] jacobian = new double[6][6];
         converted.getJacobianWrtCartesian(angleType, jacobian);
         for (int i = 0; i < jacobian.length; ++i) {

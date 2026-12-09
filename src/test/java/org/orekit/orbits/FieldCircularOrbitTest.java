@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -24,6 +24,8 @@ import org.hipparchus.Field;
 import org.hipparchus.analysis.UnivariateFunction;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.FiniteDifferencesDifferentiator;
+import org.hipparchus.analysis.differentiation.Gradient;
+import org.hipparchus.analysis.differentiation.GradientField;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.hipparchus.complex.Complex;
 import org.hipparchus.complex.ComplexField;
@@ -39,6 +41,9 @@ import org.hipparchus.util.MathUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.orekit.Utils;
@@ -65,7 +70,7 @@ class FieldCircularOrbitTest {
     private double mu;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
 
         Utils.setDataRoot("regular-data");
 
@@ -289,6 +294,58 @@ class FieldCircularOrbitTest {
     }
 
     @Test
+    void testKeplerianShiftedBy() {
+        // GIVEN
+        final ComplexField field = ComplexField.getInstance();
+        final CircularOrbit expectedOrbit = createOrbitTestFromCircularOrbit(false);
+        final FieldCircularOrbit<Complex> fieldOrbit = new FieldCircularOrbit<>(field, expectedOrbit);
+        // WHEN
+        final FieldCircularOrbit<Complex> actualFieldOrbit = fieldOrbit.keplerianShiftedBy(Complex.ONE);
+        // THEN
+        final FieldCircularOrbit<Complex> expected = fieldOrbit.shiftedBy(new TimeOffset(1.));
+        Assertions.assertEquals(expected.getMu(), actualFieldOrbit.getMu());
+        Assertions.assertEquals(expected.getDate(), actualFieldOrbit.getDate());
+        Assertions.assertEquals(expected.getFrame(), actualFieldOrbit.getFrame());
+        Assertions.assertEquals(expected.getCircularParameters(), actualFieldOrbit.getCircularParameters());
+    }
+
+    @Test
+    void testGetPosition() {
+        // GIVEN
+        final GradientField field = GradientField.getField(1);
+        final CircularOrbit expectedOrbit = createOrbitTestFromCircularOrbit(true);
+        final FieldCircularOrbit<Gradient> fieldOrbit = new FieldCircularOrbit<>(field, expectedOrbit);
+        final Frame frame = FramesFactory.getTEME();
+        final FieldAbsoluteDate<Gradient> date = new FieldAbsoluteDate<>(field, expectedOrbit.getDate()).shiftedBy(Gradient.variable(1, 0, 1e2));
+        // WHEN
+        final FieldVector3D<Gradient> position = fieldOrbit.getPosition(date, frame);
+        // THEN
+        final FieldCircularOrbit<Gradient> expected = fieldOrbit.shiftedBy(date.durationFrom(expectedOrbit));
+        Assertions.assertArrayEquals(expected.getPosition(frame).toVector3D().toArray(), position.toVector3D().toArray(), 1e-7);
+        Assertions.assertArrayEquals(expected.getPosition(frame).getX().getGradient(), position.getX().getGradient(), 1e-7);
+        Assertions.assertArrayEquals(expected.getPosition(frame).getY().getGradient(), position.getY().getGradient(), 1e-7);
+        Assertions.assertArrayEquals(expected.getPosition(frame).getZ().getGradient(), position.getZ().getGradient(), 1e-7);
+    }
+
+    @Test
+    void testShiftedBy() {
+        // GIVEN
+        final ComplexField field = ComplexField.getInstance();
+        final CircularOrbit expectedOrbit = createOrbitTestFromCircularOrbit(true);
+        final FieldCircularOrbit<Complex> fieldOrbit = new FieldCircularOrbit<>(field, expectedOrbit);
+        final double dt = 1;
+        // WHEN
+        final FieldCircularOrbit<Complex> actualFieldOrbit = fieldOrbit.shiftedBy(dt);
+        // THEN
+        final FieldCircularOrbit<Complex> expected = fieldOrbit.shiftedBy(new TimeOffset(dt));
+        Assertions.assertEquals(expected.getMu(), actualFieldOrbit.getMu());
+        Assertions.assertEquals(expected.getDate(), actualFieldOrbit.getDate());
+        Assertions.assertEquals(expected.getFrame(), actualFieldOrbit.getFrame());
+        Assertions.assertEquals(expected.getPosition(), actualFieldOrbit.getPosition());
+        Assertions.assertEquals(expected.getVelocity(), actualFieldOrbit.getVelocity());
+    }
+
+    @Test
     void testWithKeplerianRates() {
         // GIVEN
         final ComplexField field = ComplexField.getInstance();
@@ -387,7 +444,7 @@ class FieldCircularOrbitTest {
         final Binary64[] actualRates = actualElements.clone();
         final Binary64[] expectedElements = actualElements.clone();
         final Binary64[] expectedRates = expectedElements.clone();
-        final OrbitType orbitType = expected.getType();
+        final OrbitParamsType orbitType = expected.getType();
         orbitType.mapOrbitToArray(expected, expected.getCachedPositionAngleType(), expectedElements, expectedRates);
         orbitType.mapOrbitToArray(actual, actual.getCachedPositionAngleType(), actualElements, actualRates);
         Assertions.assertArrayEquals(expectedElements, actualElements);
@@ -414,7 +471,7 @@ class FieldCircularOrbitTest {
         final double[] actualRates = actualElements.clone();
         final double[] expectedElements = new double[6];
         final double[] expectedRates = expectedElements.clone();
-        final OrbitType orbitType = expected.getType();
+        final OrbitParamsType orbitType = expected.getType();
         orbitType.mapOrbitToArray(expected.toOrbit(), expected.getCachedPositionAngleType(), expectedElements, expectedRates);
         orbitType.mapOrbitToArray(actual.toOrbit(), actual.getCachedPositionAngleType(), actualElements, actualRates);
         Assertions.assertArrayEquals(expectedElements, actualElements, 1e-7);
@@ -538,7 +595,7 @@ class FieldCircularOrbitTest {
 
         FieldVector3D<T> position = new FieldVector3D<>(zero.add(7.0e6), zero.add(1.0e6), zero.add(4.0e6));
         FieldVector3D<T> velocity = new FieldVector3D<>(zero.add(-500.0), zero.add(8000.0), zero.add(1000.0));
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r = r2.sqrt();
         final FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(zero.add(mu).negate()),
                 position);
@@ -666,9 +723,9 @@ class FieldCircularOrbitTest {
         Assertions.assertEquals(0.110283316961361e-03, kep.getE().getReal(), Utils.epsilonE * FastMath.abs(kep.getE().getReal()));
         Assertions.assertEquals(0.166901168553917e-03, kep.getI().getReal(),
                      Utils.epsilonAngle * FastMath.abs(kep.getI().getReal()));
-        Assertions.assertEquals(MathUtils.normalizeAngle(-3.87224326008837, kep.getPerigeeArgument().getReal()),
-                     kep.getPerigeeArgument().getReal(),
-                     Utils.epsilonTest * 6 * FastMath.abs(kep.getPerigeeArgument().getReal())); //numerical propagation we changed to 6 time the precision used
+        Assertions.assertEquals(MathUtils.normalizeAngle(-3.87224326008837, kep.getPeriapsisArgument().getReal()),
+                     kep.getPeriapsisArgument().getReal(),
+                     Utils.epsilonTest * 6 * FastMath.abs(kep.getPeriapsisArgument().getReal())); //numerical propagation we changed to 6 time the precision used
         Assertions.assertEquals(MathUtils.normalizeAngle(5.51473467358854, kep.getRightAscensionOfAscendingNode().getReal()),
                      kep.getRightAscensionOfAscendingNode().getReal(),
                      Utils.epsilonTest * FastMath.abs(kep.getRightAscensionOfAscendingNode().getReal()));
@@ -720,7 +777,7 @@ class FieldCircularOrbitTest {
         T e       = p.getE();
         T eRatio  = one.subtract(e).divide(one.add(e)).sqrt();
         T raan    = kep.getRightAscensionOfAscendingNode();
-        T paPraan = kep.getPerigeeArgument().add(raan);
+        T paPraan = kep.getPeriapsisArgument().add(raan);
 
         T lv = zero.add(1.1);
         // formulations for elliptic case
@@ -916,18 +973,18 @@ class FieldCircularOrbitTest {
         FieldVector3D<T> velocity = p.getVelocity();
         FieldVector3D<T> momentum = p.getPVCoordinates().getMomentum().normalize();
 
-        T apogeeRadius  = p.getA().multiply( p.getE().add(1));
-        T perigeeRadius = p.getA().multiply(p.getE().negate().add(1));
+        T apoapsisRadius  = p.getA().multiply( p.getE().add(1));
+        T periapsisRadius = p.getA().multiply(p.getE().negate().add(1));
 
         for (T alphaV = zero; alphaV.getReal() <= 2 * FastMath.PI; alphaV=alphaV.add(zero.add(2).multiply(FastMath.PI/100.))) {
             p = new FieldCircularOrbit<>(p.getA() , p.getCircularEx(), p.getCircularEy(), p.getI(),
                                          p.getRightAscensionOfAscendingNode(),
                                          alphaV, PositionAngleType.TRUE, p.getFrame(), date, zero.add(mu));
             position = p.getPosition();
-            // test if the norm of the position is in the range [perigee radius, apogee radius]
+            // test if the norm of the position is in the range [periapsis radius, apoapsis radius]
             // Warning: these tests are without absolute value by choice
-            Assertions.assertTrue((position.getNorm().getReal() - apogeeRadius.getReal())  <= (  apogeeRadius.getReal() * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm().getReal() - perigeeRadius.getReal()) >= (- perigeeRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - apoapsisRadius.getReal())  <= (  apoapsisRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - periapsisRadius.getReal()) >= (- periapsisRadius.getReal() * Utils.epsilonTest));
 
             position= position.normalize();
             velocity = p.getVelocity();
@@ -962,10 +1019,10 @@ class FieldCircularOrbitTest {
         FieldVector3D<T> velocity = pCirEqua.getVelocity();
         FieldVector3D<T> momentum = pCirEqua.getPVCoordinates().getMomentum().normalize();
 
-        T apogeeRadius  = pCirEqua.getA().multiply( pCirEqua.getE().add(1));
-        T perigeeRadius = pCirEqua.getA().multiply(pCirEqua.getE().negate().add(1));
-        // test if apogee equals perigee
-        Assertions.assertEquals(perigeeRadius.getReal(), apogeeRadius.getReal(), 1.e+4 * Utils.epsilonTest * apogeeRadius.getReal());
+        T apoapsisRadius  = pCirEqua.getA().multiply( pCirEqua.getE().add(1));
+        T periapsisRadius = pCirEqua.getA().multiply(pCirEqua.getE().negate().add(1));
+        // test if apoapsis equals periapsis
+        Assertions.assertEquals(periapsisRadius.getReal(), apoapsisRadius.getReal(), 1.e+4 * Utils.epsilonTest * apoapsisRadius.getReal());
 
         for (T alphaV = zero; alphaV.getReal() <= 2 * FastMath.PI; alphaV = alphaV.add(zero.add(2 * FastMath.PI/100.))) {
             pCirEqua = new FieldCircularOrbit<>(pCirEqua.getA() , pCirEqua.getCircularEx(), pCirEqua.getCircularEy(), pCirEqua.getI(),
@@ -973,9 +1030,9 @@ class FieldCircularOrbitTest {
                                                alphaV, PositionAngleType.TRUE, pCirEqua.getFrame(), date, zero.add(mu));
             position = pCirEqua.getPosition();
 
-            // test if the norm pf the position is in the range [perigee radius, apogee radius]
-            Assertions.assertTrue((position.getNorm().getReal() - apogeeRadius.getReal())  <= (  apogeeRadius.getReal() * Utils.epsilonTest));
-            Assertions.assertTrue((position.getNorm().getReal() - perigeeRadius.getReal()) >= (- perigeeRadius.getReal() * Utils.epsilonTest));
+            // test if the norm pf the position is in the range [periapsis radius, apoapsis radius]
+            Assertions.assertTrue((position.getNorm().getReal() - apoapsisRadius.getReal())  <= (  apoapsisRadius.getReal() * Utils.epsilonTest));
+            Assertions.assertTrue((position.getNorm().getReal() - periapsisRadius.getReal()) >= (- periapsisRadius.getReal() * Utils.epsilonTest));
 
             position= position.normalize();
             velocity = pCirEqua.getVelocity();
@@ -1197,7 +1254,7 @@ class FieldCircularOrbitTest {
         // we use this to compute a velocity step size from the position step size
         FieldVector3D<T> p = orbit.getPosition();
         FieldVector3D<T> v = orbit.getVelocity();
-        T hV =  hP.multiply(orbit.getMu()).divide(v.getNorm().multiply(p.getNormSq()));
+        T hV =  hP.multiply(orbit.getMu()).divide(v.getNorm().multiply(p.getNorm2Sq()));
 
         T h;
         FieldVector3D<T> dP = new FieldVector3D<>(zero, zero, zero);
@@ -1403,7 +1460,7 @@ class FieldCircularOrbitTest {
         T zero = field.getZero();
         FieldVector3D<T> position = new FieldVector3D<>(field.getZero().add(10000000.0), field.getZero(), field.getZero());
         FieldVector3D<T> velocity = new FieldVector3D<>(field.getZero(), field.getZero().add(-6500.0), field.getZero().add(1.0e-10));
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r  = r2.sqrt();
         FieldVector3D<T> acceleration = new FieldVector3D<>(r.multiply(r2.reciprocal().multiply(-mu)), position,
                                                             field.getOne(), new FieldVector3D<>(field.getZero().add(-0.1),
@@ -1440,16 +1497,16 @@ class FieldCircularOrbitTest {
         FieldCircularOrbit<T> orbit = new FieldCircularOrbit<>(pvCoordinates, FramesFactory.getEME2000(),
                                                                date, zero.add(Constants.EIGEN5C_EARTH_MU));
         Assertions.assertTrue(orbit.hasNonKeplerianAcceleration());
-        T r2 = position.getNormSq();
+        T r2 = position.getNorm2Sq();
         T r  = r2.sqrt();
         FieldVector3D<T> keplerianAcceleration = new FieldVector3D<>(r.multiply(r2).reciprocal().multiply(orbit.getMu().negate()),
                                                                      position);
         Assertions.assertEquals(0.0101, FieldVector3D.distance(keplerianAcceleration, acceleration).getReal(), 1.0e-4);
 
-        for (OrbitType type : OrbitType.values()) {
+        for (OrbitParamsType type : OrbitParamsType.values()) {
             FieldOrbit<T> converted = type.convertType(orbit);
             Assertions.assertTrue(converted.hasNonKeplerianAcceleration());
-            FieldCircularOrbit<T> rebuilt = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.convertType(converted);
+            FieldCircularOrbit<T> rebuilt = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.convertType(converted);
             Assertions.assertTrue(rebuilt.hasNonKeplerianAcceleration());
             Assertions.assertEquals(orbit.getADot().getReal(),                             rebuilt.getADot().getReal(),                             3.0e-13);
             Assertions.assertEquals(orbit.getCircularExDot().getReal(),                    rebuilt.getCircularExDot().getReal(),                    1.0e-15);
@@ -1527,7 +1584,7 @@ class FieldCircularOrbitTest {
                                                  FramesFactory.getEME2000(), FieldAbsoluteDate.getJ2000Epoch(field),
                                                  zero.newInstance(mu));
 
-        FieldCircularOrbit<T> normalized1 = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.normalize(withoutDerivatives, ref);
+        FieldCircularOrbit<T> normalized1 = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.normalize(withoutDerivatives, ref);
         Assertions.assertFalse(normalized1.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized1.getA().subtract(withoutDerivatives.getA()).getReal(),          1.0e-6);
         Assertions.assertEquals(0.0, normalized1.getCircularEx().subtract(withoutDerivatives.getCircularEx()).getReal(), 1.0e-10);
@@ -1541,13 +1598,13 @@ class FieldCircularOrbitTest {
         for (int i = 0; i < pDot.length; ++i) {
             pDot[i] = zero.newInstance(i);
         }
-        OrbitType.CIRCULAR.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
-        FieldCircularOrbit<T> withDerivatives = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.mapArrayToOrbit(p, pDot,
+        OrbitParamsType.CIRCULAR.mapOrbitToArray(withoutDerivatives, PositionAngleType.TRUE, p, null);
+        FieldCircularOrbit<T> withDerivatives = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.mapArrayToOrbit(p, pDot,
                                                                                                            PositionAngleType.TRUE,
                                                                                                            withoutDerivatives.getDate(),
                                                                                                            withoutDerivatives.getMu(),
                                                                                                            withoutDerivatives.getFrame());
-        FieldCircularOrbit<T> normalized2 = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.normalize(withDerivatives, ref);
+        FieldCircularOrbit<T> normalized2 = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.normalize(withDerivatives, ref);
         Assertions.assertTrue(normalized2.hasNonKeplerianAcceleration());
         Assertions.assertEquals(0.0, normalized2.getA().subtract(withDerivatives.getA()).getReal(),          1.0e-6);
         Assertions.assertEquals(0.0, normalized2.getCircularEx().subtract(withDerivatives.getCircularEx()).getReal(), 1.0e-10);
@@ -1564,4 +1621,38 @@ class FieldCircularOrbitTest {
 
     }
 
+    /** Elliptical orbits with reference apsides radii (m).
+     * @return arguments: a, ex, ey, i, raan, alpha, anomaly type, periapsis radius, apoapsis radius
+     */
+    private static Stream<Arguments> ellipticalApsides() {
+        return Stream.of(
+            Arguments.of(24464560.0, 0.0, 0.0, 0.122138, 1.00681, 0.048363, PositionAngleType.MEAN,
+                         24464560.0, 24464560.0),
+            Arguments.of(7200000.0, 0.001, -0.002, 1.0, 0.3, 2.0, PositionAngleType.TRUE,
+                         7183900.310562014, 7216099.689437999),
+            Arguments.of(42166712.0, 0.5, 0.6, 0.2, 2.0, 3.0, PositionAngleType.ECCENTRIC,
+                         9233457.126795074, 75099966.87320492));
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testPeriapsis(final double a, final double p1, final double p2,
+                       final double p3, final double p4, final double p5,
+                       final PositionAngleType type,
+                       final double periapsis, final double apoapsis) {
+        final FieldCircularOrbit<Binary64> orbit = new FieldCircularOrbit<>(Binary64Field.getInstance(),
+                new CircularOrbit(a, p1, p2, p3, p4, p5, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu));
+        Assertions.assertEquals(periapsis, orbit.getPeriapsisRadius().getReal(), 1.0e-11 * periapsis);
+    }
+
+    @ParameterizedTest
+    @MethodSource("ellipticalApsides")
+    void testApoapsis(final double a, final double p1, final double p2,
+                      final double p3, final double p4, final double p5,
+                      final PositionAngleType type,
+                      final double periapsis, final double apoapsis) {
+        final FieldCircularOrbit<Binary64> orbit = new FieldCircularOrbit<>(Binary64Field.getInstance(),
+                new CircularOrbit(a, p1, p2, p3, p4, p5, type, FramesFactory.getEME2000(), AbsoluteDate.J2000_EPOCH, mu));
+        Assertions.assertEquals(apoapsis, orbit.getApoapsisRadius().getReal(), 1.0e-11 * apoapsis);
+    }
 }

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -187,7 +187,7 @@ public class EllipsoidTest {
 
     @Test
     void testRandomNormalSections() throws IOException {
-        RandomGenerator random = new Well19937a(0x573c54d152aeafe4l);
+        RandomGenerator random = new Well19937a( 0x573c54d152aeafe4L);
         for (int i = 0; i < 100; ++i) {
             double a = 10 * random.nextDouble();
             double b = 10 * random.nextDouble();
@@ -233,7 +233,7 @@ public class EllipsoidTest {
 
     private <T extends CalculusFieldElement<T>> void doTestFieldRandomNormalSections(final Field<T> field) {
         final T zero = field.getZero();
-        RandomGenerator random = new Well19937a(0x573c54d152aeafe4l);
+        RandomGenerator random = new Well19937a( 0x573c54d152aeafe4L);
         for (int i = 0; i < 100; ++i) {
             double a = 10 * random.nextDouble();
             double b = 10 * random.nextDouble();
@@ -305,7 +305,7 @@ public class EllipsoidTest {
     void testLimb() {
         final Ellipsoid ellipsoid =
                         new Ellipsoid(FramesFactory.getEME2000(), 1, 2, 3);
-        RandomGenerator random = new Well1024a(0xa69c430a67475af7l);
+        RandomGenerator random = new Well1024a( 0xa69c430a67475af7L);
         for (int i = 0; i < 5000; ++i) {
             Vector3D observer = new Vector3D((random.nextDouble() - 0.5) * 5,
                                              (random.nextDouble() - 0.5) * 5,
@@ -335,7 +335,7 @@ public class EllipsoidTest {
         final T zero = field.getZero();
         final Ellipsoid ellipsoid =
                         new Ellipsoid(FramesFactory.getEME2000(), 1, 2, 3);
-        RandomGenerator random = new Well1024a(0xa69c430a67475af7l);
+        RandomGenerator random = new Well1024a( 0xa69c430a67475af7L);
         for (int i = 0; i < 5000; ++i) {
             FieldVector3D<T> observer = new FieldVector3D<>(zero.newInstance((random.nextDouble() - 0.5) * 5),
                                                             zero.newInstance((random.nextDouble() - 0.5) * 5),

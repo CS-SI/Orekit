@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -18,11 +18,15 @@ package org.orekit.frames;
 
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.Field;
+import org.hipparchus.analysis.differentiation.UnivariateDerivative1;
+import org.hipparchus.analysis.differentiation.UnivariateDerivative1Field;
+import org.hipparchus.exception.MathRuntimeException;
 import org.hipparchus.geometry.euclidean.threed.FieldRotation;
 import org.hipparchus.geometry.euclidean.threed.FieldVector3D;
 import org.hipparchus.geometry.euclidean.threed.Rotation;
 import org.hipparchus.geometry.euclidean.threed.RotationConvention;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.linear.Array2DRowRealMatrix;
 import org.hipparchus.linear.BlockFieldMatrix;
 import org.hipparchus.linear.BlockRealMatrix;
 import org.hipparchus.linear.FieldMatrix;
@@ -38,17 +42,54 @@ import org.orekit.TestUtils;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.files.ccsds.definitions.OrbitRelativeFrame;
+import org.orekit.orbits.KeplerianExtendedPositionProvider;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
-import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.utils.ExtendedPositionProvider;
 import org.orekit.utils.FieldPVCoordinates;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.PVCoordinatesProvider;
+import org.orekit.utils.TimeStampedPVCoordinates;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class LocalOrbitalFrameTest {
+
+    @Test
+    void testIssue2021() {
+        // GIVEN
+        final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
+
+        final KeplerianOrbit orbit = new KeplerianOrbit(
+                new TimeStampedPVCoordinates(date, Vector3D.PLUS_J, Vector3D.PLUS_K), inertialFrame, 1.0);
+        final ExtendedPositionProvider extendedPositionProvider = new KeplerianExtendedPositionProvider(orbit);
+
+        final LocalOrbitalFrame lof = new LocalOrbitalFrame(inertialFrame, LOFType.QSW, orbit, "lof");
+        final LocalOrbitalFrame extendedLof = new LocalOrbitalFrame(inertialFrame, LOFType.QSW, extendedPositionProvider, "extended");
+
+        // WHEN
+        final FieldAbsoluteDate<UnivariateDerivative1> ud1Date =
+                new FieldAbsoluteDate<>(UnivariateDerivative1Field.getInstance(), date)
+                        .shiftedBy(new UnivariateDerivative1(0.0, 1.0));
+
+        final FieldTransform<UnivariateDerivative1> ud1Transform = lof
+                .getTransformTo(inertialFrame, new FieldAbsoluteDate<>(UnivariateDerivative1Field.getInstance(), date));
+        final FieldTransform<UnivariateDerivative1> ud1Transform2 = extendedLof
+                .getTransformTo(inertialFrame, ud1Date);
+
+        // THEN
+        final RealMatrix expected = new Array2DRowRealMatrix(new double[][] {
+                {0.0, 0.0, 1.0},
+                {1.0, 0.0, 0.0},
+                {0.0, 1.0, 0.0},
+        });
+        assertEquals(0.0, expected.subtract(new Array2DRowRealMatrix(ud1Transform.getRotation().toRotation().getMatrix())).getFrobeniusNorm(), 1e-15);
+        assertEquals(0.0, expected.subtract(new Array2DRowRealMatrix(ud1Transform2.getRotation().toRotation().getMatrix())).getFrobeniusNorm(), 1e-15);
+        assertThrows(OrekitException.class, () -> lof.getTransformTo(inertialFrame, ud1Date));
+    }
 
     @Test
     public void testIssue1282() {
@@ -63,14 +104,6 @@ public class LocalOrbitalFrameTest {
         // THEN
         final Rotation expectedRotation = new Rotation(Vector3D.MINUS_J,Vector3D.MINUS_I, Vector3D.PLUS_I, Vector3D.PLUS_K);
         Assertions.assertArrayEquals(expectedRotation.getMatrix(), actualRotation.getMatrix());
-    }
-
-    @Test
-    public void testIssue977() {
-        LOFType type = LOFType.TNW;
-        LocalOrbitalFrame lof = new LocalOrbitalFrame(FramesFactory.getGCRF(), type, provider, type.name());
-        Assertions.assertThrows(UnsupportedOperationException.class,
-                                () -> lof.getTransformProvider().getTransform(FieldAbsoluteDate.getJ2000Epoch(Binary64Field.getInstance())));
     }
 
     @Test
@@ -154,7 +187,7 @@ public class LocalOrbitalFrameTest {
     public void testENU() {
         AbsoluteDate      date = initDate.shiftedBy(400);
         PVCoordinates     pv   = provider.getPVCoordinates(date, inertialFrame);
-        Transform         t    = LOFType.ENU.transformFromInertial(date, pv).getInverse();
+        Transform         t    = LOFType.ENU.transformToInertial(date, pv);
         Assertions.assertEquals("ENU", LOFType.ENU.getName());
         Assertions.assertNull(LOFType.ENU.toOrbitRelativeFrame());
 
@@ -177,7 +210,7 @@ public class LocalOrbitalFrameTest {
         FieldPVCoordinates<Binary64> pv    = new FieldPVCoordinates<>(field,
                                                                       provider.getPVCoordinates(date.toAbsoluteDate(),
                                                                                                 inertialFrame));
-        FieldTransform<Binary64>     t     = LOFType.ENU.transformFromInertial(date, pv).getInverse();
+        FieldTransform<Binary64>     t     = LOFType.ENU.transformToInertial(date, pv);
         FieldVector3D<Binary64>      pK    = FieldVector3D.getPlusK(field);
 
         // Z aligned with position
@@ -197,7 +230,7 @@ public class LocalOrbitalFrameTest {
         AbsoluteDate  date    = initDate.shiftedBy(400);
         PVCoordinates atNorth = new PVCoordinates(new Vector3D(0.0, 0.0, 8.0e6),
                                                   new Vector3D(8.0e3, 0.0, 0.0));
-        Transform     t       = LOFType.ENU.transformFromInertial(date, atNorth).getInverse();
+        Transform     t       = LOFType.ENU.transformToInertial(date, atNorth);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_J,  t.transformVector(Vector3D.PLUS_I)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.MINUS_I, t.transformVector(Vector3D.PLUS_J)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_K,  t.transformVector(Vector3D.PLUS_K)), 3.0e-16);
@@ -213,7 +246,7 @@ public class LocalOrbitalFrameTest {
                                                                         new FieldVector3D<>(new Binary64(8.0e3),
                                                                                             new Binary64(0.0),
                                                                                             new Binary64(0.0)));
-        FieldTransform<Binary64>    t        = LOFType.ENU.transformFromInertial(date, atNorth).getInverse();
+        FieldTransform<Binary64>    t        = LOFType.ENU.transformToInertial(date, atNorth);
         FieldVector3D<Binary64>     pI       = FieldVector3D.getPlusI(field);
         FieldVector3D<Binary64>     mI       = FieldVector3D.getMinusI(field);
         FieldVector3D<Binary64>     pJ       = FieldVector3D.getPlusJ(field);
@@ -228,7 +261,7 @@ public class LocalOrbitalFrameTest {
         AbsoluteDate date     = initDate.shiftedBy(400);
         PVCoordinates atSouth = new PVCoordinates(new Vector3D(0.0, 0.0, -8.0e6),
                                                   new Vector3D(-8.0e3, 0.0, 0.0));
-        Transform     t       = LOFType.ENU.transformFromInertial(date, atSouth).getInverse();
+        Transform     t       = LOFType.ENU.transformToInertial(date, atSouth);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_J,  t.transformVector(Vector3D.PLUS_I)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_I,  t.transformVector(Vector3D.PLUS_J)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.MINUS_K, t.transformVector(Vector3D.PLUS_K)), 3.0e-16);
@@ -244,7 +277,7 @@ public class LocalOrbitalFrameTest {
                                                                         new FieldVector3D<>(new Binary64(-8.0e3),
                                                                                             new Binary64(0.0),
                                                                                             new Binary64(0.0)));
-        FieldTransform<Binary64>    t        = LOFType.ENU.transformFromInertial(date, atSouth).getInverse();
+        FieldTransform<Binary64>    t        = LOFType.ENU.transformToInertial(date, atSouth);
         FieldVector3D<Binary64>     pI       = FieldVector3D.getPlusI(field);
         FieldVector3D<Binary64>     pJ       = FieldVector3D.getPlusJ(field);
         FieldVector3D<Binary64>     pK       = FieldVector3D.getPlusK(field);
@@ -258,7 +291,7 @@ public class LocalOrbitalFrameTest {
     public void testNED() {
         AbsoluteDate      date = initDate.shiftedBy(400);
         PVCoordinates     pv   = provider.getPVCoordinates(date, inertialFrame);
-        Transform         t    = LOFType.NED.transformFromInertial(date, pv).getInverse();
+        Transform         t    = LOFType.NED.transformToInertial(date, pv);
         Assertions.assertNull(LOFType.NED.toOrbitRelativeFrame());
 
         // Z aligned with opposite of position
@@ -280,7 +313,7 @@ public class LocalOrbitalFrameTest {
         FieldPVCoordinates<Binary64> pv    = new FieldPVCoordinates<>(field,
                                                                       provider.getPVCoordinates(date.toAbsoluteDate(),
                                                                                                 inertialFrame));
-        FieldTransform<Binary64>     t     = LOFType.NED.transformFromInertial(date, pv).getInverse();
+        FieldTransform<Binary64>     t     = LOFType.NED.transformToInertial(date, pv);
         FieldVector3D<Binary64>      pK    = FieldVector3D.getPlusK(field);
 
         // Z aligned with opposite of position
@@ -300,7 +333,7 @@ public class LocalOrbitalFrameTest {
         AbsoluteDate  date    = initDate.shiftedBy(400);
         PVCoordinates atNorth = new PVCoordinates(new Vector3D(0.0, 0.0, 8.0e6),
                                                   new Vector3D(8.0e3, 0.0, 0.0));
-        Transform     t       = LOFType.NED.transformFromInertial(date, atNorth).getInverse();
+        Transform     t       = LOFType.NED.transformToInertial(date, atNorth);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.MINUS_I, t.transformVector(Vector3D.PLUS_I)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_J,  t.transformVector(Vector3D.PLUS_J)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.MINUS_K, t.transformVector(Vector3D.PLUS_K)), 3.0e-16);
@@ -316,7 +349,7 @@ public class LocalOrbitalFrameTest {
                                                                         new FieldVector3D<>(new Binary64(8.0e3),
                                                                                             new Binary64(0.0),
                                                                                             new Binary64(0.0)));
-        FieldTransform<Binary64>    t        = LOFType.NED.transformFromInertial(date, atNorth).getInverse();
+        FieldTransform<Binary64>    t        = LOFType.NED.transformToInertial(date, atNorth);
         FieldVector3D<Binary64>     pI       = FieldVector3D.getPlusI(field);
         FieldVector3D<Binary64>     mI       = FieldVector3D.getMinusI(field);
         FieldVector3D<Binary64>     pJ       = FieldVector3D.getPlusJ(field);
@@ -332,7 +365,7 @@ public class LocalOrbitalFrameTest {
         AbsoluteDate  date    = initDate.shiftedBy(400);
         PVCoordinates atSouth = new PVCoordinates(new Vector3D(0.0, 0.0, -8.0e6),
                                                   new Vector3D(-8.0e3, 0.0, 0.0));
-        Transform     t       = LOFType.NED.transformFromInertial(date, atSouth).getInverse();
+        Transform     t       = LOFType.NED.transformToInertial(date, atSouth);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_I, t.transformVector(Vector3D.PLUS_I)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_J, t.transformVector(Vector3D.PLUS_J)), 3.0e-16);
         Assertions.assertEquals(0, Vector3D.angle(Vector3D.PLUS_K, t.transformVector(Vector3D.PLUS_K)), 3.0e-16);
@@ -348,7 +381,7 @@ public class LocalOrbitalFrameTest {
                                                                         new FieldVector3D<>(new Binary64(-8.0e3),
                                                                                             new Binary64(0.0),
                                                                                             new Binary64(0.0)));
-        FieldTransform<Binary64>    t        = LOFType.NED.transformFromInertial(date, atSouth).getInverse();
+        FieldTransform<Binary64>    t        = LOFType.NED.transformToInertial(date, atSouth);
         FieldVector3D<Binary64>     pI       = FieldVector3D.getPlusI(field);
         FieldVector3D<Binary64>     pJ       = FieldVector3D.getPlusJ(field);
         FieldVector3D<Binary64>     pK       = FieldVector3D.getPlusK(field);
@@ -423,6 +456,62 @@ public class LocalOrbitalFrameTest {
         TestUtils.validateFieldVector3D(expectedTranslation, computedTranslation, 1e-15);
         TestUtils.validateFieldMatrix(expectedRotation, computedRotation, 1e-15);
 
+    }
+
+    @Test
+    @DisplayName("Test LOF to same LOF fast path")
+    void should_return_exact_identity_from_LOF_to_same_LOF() {
+        // Given
+        // degenerate PV: the frame cannot be built from it, so only the fast path can succeed
+        final AbsoluteDate date = new AbsoluteDate();
+        final PVCoordinates pv = PVCoordinates.ZERO;
+        Assertions.assertThrows(MathRuntimeException.class,
+                                () -> LOF.rotationFromLOFInToLOFOut(LOFType.QSW, LOFType.TNW, date, pv));
+
+        // When
+        final Rotation rotation = LOF.rotationFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, date, pv);
+        final Rotation rotationNoDate = LOFType.rotationFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, pv);
+        final Transform transform = LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, date, pv);
+
+        // Then
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotation));
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotationNoDate));
+        Assertions.assertEquals(Transform.IDENTITY.getDate(), transform.getDate());
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, transform.getRotation()));
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationRate());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationAcceleration());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getTranslation());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getVelocity());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getAcceleration());
+    }
+
+    @Test
+    @DisplayName("Test LOF to same LOF fast path (field version)")
+    void should_return_exact_field_identity_from_LOF_to_same_LOF() {
+        // Given
+        // degenerate PV: the frame cannot be built from it, so only the fast path can succeed
+        final Field<Binary64> field = Binary64Field.getInstance();
+        final FieldAbsoluteDate<Binary64> date = new FieldAbsoluteDate<>(field);
+        final FieldPVCoordinates<Binary64> pv = FieldPVCoordinates.getZero(field);
+        Assertions.assertThrows(MathRuntimeException.class,
+                                () -> LOF.rotationFromLOFInToLOFOut(field, LOFType.QSW, LOFType.TNW, date, pv));
+
+        // When
+        final FieldRotation<Binary64> rotation = LOF.rotationFromLOFInToLOFOut(field, LOFType.QSW, LOFType.QSW, date, pv);
+        final FieldRotation<Binary64> rotationNoDate =
+                LOFType.rotationFromLOFInToLOFOut(field, LOFType.QSW, LOFType.QSW, pv);
+        final FieldTransform<Binary64> transform = LOF.transformFromLOFInToLOFOut(LOFType.QSW, LOFType.QSW, date, pv);
+
+        // Then
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotation.toRotation()));
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, rotationNoDate.toRotation()));
+        Assertions.assertEquals(FieldTransform.getIdentity(date.getField()).getFieldDate(), transform.getFieldDate());
+        Assertions.assertEquals(0, Rotation.distance(Rotation.IDENTITY, transform.getRotation().toRotation()));
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationRate().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getRotationAcceleration().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getTranslation().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getVelocity().toVector3D());
+        Assertions.assertEquals(Vector3D.ZERO, transform.getAcceleration().toVector3D());
     }
 
     @Test
@@ -878,6 +967,85 @@ public class LocalOrbitalFrameTest {
 
     }
 
+    @Test
+    public void testTransformToInertial() {
+        final AbsoluteDate      date    = initDate.shiftedBy(400);
+        final PVCoordinates     pv      = provider.getPVCoordinates(date, inertialFrame);
+        final Transform         tInv    = LOFType.QSW.transformToInertial(date, pv);
+        final Transform         tInvRef = LOFType.QSW.transformFromInertial(date, pv).getInverse();
+        final double absTol = 2e-16;
+
+        // Check that transformFromInertial() and transformToInertial() are perfect inverses within some tight tolerance
+        Assertions.assertTrue(tInv.getDate().isCloseTo(tInvRef.getDate(), absTol));
+
+        Assertions.assertEquals(0, tInv.getCartesian().getPosition().distance(tInvRef.getCartesian().getPosition()), absTol);
+        Assertions.assertEquals(0, tInv.getCartesian().getVelocity().distance(tInvRef.getCartesian().getVelocity()), absTol);
+        Assertions.assertEquals(0, tInv.getCartesian().getAcceleration().distance(tInvRef.getCartesian().getAcceleration()), absTol);
+
+        Assertions.assertEquals(0, Rotation.distance(tInv.getRotation(), tInvRef.getRotation()), absTol);
+        Assertions.assertEquals(0, tInv.getRotationRate().distance(tInvRef.getRotationRate()), absTol);
+    }
+
+    @Test
+    public void testTransformToInertialField() {
+        // Given
+        final Field<Binary64>        field = Binary64Field.getInstance();
+        FieldAbsoluteDate<Binary64>  date  = new FieldAbsoluteDate<>(field, initDate.shiftedBy(400));
+        FieldPVCoordinates<Binary64> pv    = new FieldPVCoordinates<>(field,
+                provider.getPVCoordinates(date.toAbsoluteDate(),
+                        inertialFrame));
+
+        // When
+        final FieldTransform<Binary64> tInv = LOFType.QSW.transformToInertial(date, pv);
+
+        // Then
+        // Check that transformFromInertial() and transformToInertial() are perfect inverses within some tight tolerance
+        final double absTol = 2e-16;
+        final FieldTransform<Binary64> tInvRef = LOFType.QSW.transformFromInertial(date, pv).getInverse();
+        Assertions.assertTrue(tInv.getDate().isCloseTo(tInvRef.getDate(), absTol));
+
+        Assertions.assertEquals(Binary64.ZERO, tInv.getCartesian().getPosition().distance(tInvRef.getCartesian().getPosition()));
+        Assertions.assertEquals(Binary64.ZERO, tInv.getCartesian().getVelocity().distance(tInvRef.getCartesian().getVelocity()));
+        Assertions.assertEquals(Binary64.ZERO, tInv.getCartesian().getAcceleration().distance(tInvRef.getCartesian().getAcceleration()));
+
+        Assertions.assertEquals(Binary64.ZERO, FieldRotation.distance(tInv.getRotation(), tInvRef.getRotation()));
+        Assertions.assertEquals(Binary64.ZERO, tInv.getRotationRate().distance(tInvRef.getRotationRate()));
+    }
+
+    @Test
+    public void testRotationToInertial() {
+        // Given
+        final AbsoluteDate      date    = initDate.shiftedBy(400);
+        final PVCoordinates     pv      = provider.getPVCoordinates(date, inertialFrame);
+
+        // When
+        final Rotation          rInv    = LOFType.QSW.rotationToInertial(date, pv);
+
+        // Then
+        // Check that rotationFromInertial() and rotationToInertial() are perfect inverses within some tight tolerance
+        final double absTol = 2e-16;
+        final Rotation          rInvRef = LOFType.QSW.rotationFromInertial(date, pv).revert();
+        Assertions.assertEquals(0, Rotation.distance(rInv, rInvRef), absTol);
+    }
+
+    @Test
+    public void testRotationToInertialField() {
+        // Given
+        final Field<Binary64>        field = Binary64Field.getInstance();
+        FieldAbsoluteDate<Binary64>  date  = new FieldAbsoluteDate<>(field, initDate.shiftedBy(400));
+        FieldPVCoordinates<Binary64> pv    = new FieldPVCoordinates<>(field,
+                provider.getPVCoordinates(date.toAbsoluteDate(),
+                        inertialFrame));
+
+        // When
+        final FieldRotation<Binary64> rInv = LOFType.QSW.rotationToInertial(field, date, pv);
+
+        // Then
+        // Check that rotationFromInertial() and rotationToInertial() are perfect inverses within some tight tolerance
+        final FieldRotation<Binary64> rInvRef = LOFType.QSW.rotationFromInertial(field, date, pv).revert();
+        Assertions.assertEquals(Binary64.ZERO, FieldRotation.distance(rInv, rInvRef));
+    }
+
     private Rotation composeRotations(final Rotation... rotations) {
 
         Rotation composedRotations = null;
@@ -894,7 +1062,7 @@ public class LocalOrbitalFrameTest {
         return composedRotations;
     }
 
-    @SafeVarargs private final <T extends CalculusFieldElement<T>> FieldRotation<T> composeFieldRotations(
+    @SafeVarargs private <T extends CalculusFieldElement<T>> FieldRotation<T> composeFieldRotations(
             final FieldRotation<T>... rotations) {
 
         FieldRotation<T> composedRotations = null;
@@ -927,7 +1095,7 @@ public class LocalOrbitalFrameTest {
     }
 
     @SafeVarargs
-    private final <T extends CalculusFieldElement<T>> FieldTransform<T> composeFieldTransform(
+    private <T extends CalculusFieldElement<T>> FieldTransform<T> composeFieldTransform(
             final FieldAbsoluteDate<T> date,
             final FieldTransform<T>... transforms) {
         FieldTransform<T> composedTransform = null;
@@ -969,6 +1137,31 @@ public class LocalOrbitalFrameTest {
 
         Assertions.assertEquals(initialOrbit.getKeplerianMeanMotion(), t.getRotationRate().getNorm(), 1.0e-7);
 
+        UnivariateDerivative1Field                field     = UnivariateDerivative1Field.getInstance();
+        UnivariateDerivative1                     delta     = new UnivariateDerivative1(0.0, 1.0);
+        FieldAbsoluteDate<UnivariateDerivative1>  fieldDate = new FieldAbsoluteDate<>(field, date).shiftedBy(delta);
+        Assertions.assertFalse(fieldDate.hasZeroField());
+
+        FieldTransform<UnivariateDerivative1>     fieldT    = lof.getTransformTo(FramesFactory.getGCRF(), fieldDate);
+        FieldPVCoordinates<UnivariateDerivative1> fieldPV1  = fieldT.transformPVCoordinates(PVCoordinates.ZERO);
+        FieldVector3D<UnivariateDerivative1>      fieldP1   = fieldPV1.getPosition();
+        FieldVector3D<UnivariateDerivative1>      fieldV1   = fieldPV1.getVelocity();
+        FieldPVCoordinates<UnivariateDerivative1> fieldPV2  = provider.getPVCoordinates(fieldDate, FramesFactory.getGCRF());
+        FieldVector3D<UnivariateDerivative1>      fieldP2   = fieldPV2.getPosition();
+        FieldVector3D<UnivariateDerivative1>      fieldV2   = fieldPV2.getVelocity();
+
+        Assertions.assertEquals(0, fieldP1.subtract(fieldP2).getNorm().getReal(), 1.0e-14 * p1.getNorm());
+        Assertions.assertEquals(0, fieldV1.subtract(fieldV2).getNorm().getReal(), 1.0e-14 * v1.getNorm());
+
+        FieldVector3D<UnivariateDerivative1> fieldXDirection = t.transformVector(FieldVector3D.getPlusI(field));
+        FieldVector3D<UnivariateDerivative1> fieldYDirection = t.transformVector(FieldVector3D.getPlusJ(field));
+        FieldVector3D<UnivariateDerivative1> fieldZDirection = t.transformVector(FieldVector3D.getPlusK(field));
+        Assertions.assertEquals(0, Vector3D.angle(expectedXDirection, fieldXDirection.toVector3D()), 2.0e-15);
+        Assertions.assertEquals(0, Vector3D.angle(expectedYDirection, fieldYDirection.toVector3D()), 1.0e-15);
+        Assertions.assertEquals(0, Vector3D.angle(expectedZDirection, fieldZDirection.toVector3D()), 1.0e-15);
+        Assertions.assertEquals(0, Vector3D.angle(expectedRotationDirection, fieldT.getRotationRate().toVector3D()), 1.0e-15);
+
+        Assertions.assertEquals(initialOrbit.getKeplerianMeanMotion(), fieldT.getRotationRate().getNorm().getReal(), 1.0e-7);
     }
 
     @BeforeEach
@@ -978,13 +1171,13 @@ public class LocalOrbitalFrameTest {
         initialOrbit =
                 new KeplerianOrbit(7209668.0, 0.5e-4, 1.7, 2.1, 2.9, 6.2, PositionAngleType.TRUE,
                                    inertialFrame, initDate, 3.986004415e14);
-        provider = new KeplerianPropagator(initialOrbit);
+        provider = new KeplerianExtendedPositionProvider(initialOrbit);
 
     }
 
-    private Frame                 inertialFrame;
-    private AbsoluteDate          initDate;
-    private Orbit                 initialOrbit;
-    private PVCoordinatesProvider provider;
+    private Frame                    inertialFrame;
+    private AbsoluteDate             initDate;
+    private Orbit                    initialOrbit;
+    private ExtendedPositionProvider provider;
 
 }

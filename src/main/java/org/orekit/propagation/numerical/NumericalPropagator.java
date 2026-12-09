@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,15 @@
  */
 package org.orekit.propagation.numerical;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.hipparchus.analysis.differentiation.Gradient;
+import org.hipparchus.analysis.differentiation.GradientField;
 import org.hipparchus.exception.LocalizedCoreFormats;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.linear.DecompositionSolver;
@@ -29,7 +38,6 @@ import org.orekit.attitudes.Attitude;
 import org.orekit.attitudes.AttitudeProvider;
 import org.orekit.data.DataContext;
 import org.orekit.errors.OrekitException;
-import org.orekit.errors.OrekitInternalError;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.drag.AbstractDragForceModel;
@@ -45,18 +53,17 @@ import org.orekit.forces.maneuvers.trigger.ResettableManeuverTriggers;
 import org.orekit.forces.radiation.RadiationForceModel;
 import org.orekit.frames.Frame;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.AbstractMatricesHarvester;
 import org.orekit.propagation.AdditionalDataProvider;
-import org.orekit.propagation.CartesianToleranceProvider;
 import org.orekit.propagation.MatricesHarvester;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
-import org.orekit.propagation.ToleranceProvider;
 import org.orekit.propagation.events.DetectorModifier;
 import org.orekit.propagation.events.EventDetector;
+import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.propagation.events.ParameterDrivenDateIntervalDetector;
 import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.integration.AbstractIntegratedPropagator;
@@ -65,20 +72,10 @@ import org.orekit.propagation.integration.StateMapper;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.AbsolutePVCoordinates;
 import org.orekit.utils.DoubleArrayDictionary;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
-import org.orekit.utils.ParameterObserver;
-import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 import org.orekit.utils.TimeStampedPVCoordinates;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 /** This class propagates {@link org.orekit.orbits.Orbit orbits} using
  * numerical integration.
@@ -96,8 +93,8 @@ import java.util.stream.Collectors;
  *   <li>the central attraction coefficient ({@link #setMu(double)})</li>
  *   <li>the various force models ({@link #addForceModel(ForceModel)},
  *   {@link #removeForceModels()})</li>
- *   <li>the {@link OrbitType type} of orbital parameters to be used for propagation
- *   ({@link #setOrbitType(OrbitType)}),</li>
+ *   <li>the {@link OrbitParamsType type} of orbital parameters to be used for propagation
+ *   ({@link #setOrbitParamsType(OrbitParamsType)}),</li>
  *   <li>the {@link PositionAngleType type} of position angle to be used in orbital parameters
  *   to be used for propagation where it is relevant ({@link
  *   #setPositionAngleType(PositionAngleType)}),</li>
@@ -113,7 +110,7 @@ import java.util.stream.Collectors;
  *   <li>the binding logic with the rest of the application ({@link #getMultiplexer()})</li>
  * </ul>
  * <p>From these configuration parameters, only the initial state is mandatory. The default
- * propagation settings are in {@link OrbitType#EQUINOCTIAL equinoctial} parameters with
+ * propagation settings are in {@link OrbitParamsType#EQUINOCTIAL equinoctial} parameters with
  * {@link PositionAngleType#ECCENTRIC} longitude argument. If the central attraction coefficient
  * is not explicitly specified, the one used to define the initial orbit will be used.
  * However, specifying only the initial state and perhaps the central attraction coefficient
@@ -175,7 +172,7 @@ import java.util.stream.Collectors;
 public class NumericalPropagator extends AbstractIntegratedPropagator {
 
     /** Default orbit type. */
-    public static final OrbitType DEFAULT_ORBIT_TYPE = OrbitType.EQUINOCTIAL;
+    public static final OrbitParamsType DEFAULT_ORBIT_TYPE = OrbitParamsType.EQUINOCTIAL;
 
     /** Default position angle type. */
     public static final PositionAngleType DEFAULT_POSITION_ANGLE_TYPE = PositionAngleType.ECCENTRIC;
@@ -200,8 +197,8 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
      * unspecified default law and there are no perturbing forces at all.
      * This means that if {@link #addForceModel addForceModel} is not
      * called after creation, the integrated orbit will follow a Keplerian
-     * evolution only. The defaults are {@link OrbitType#EQUINOCTIAL}
-     * for {@link #setOrbitType(OrbitType) propagation
+     * evolution only. The defaults are {@link OrbitParamsType#EQUINOCTIAL}
+     * for {@link #setOrbitParamsType(OrbitParamsType) propagation
      * orbit type} and {@link PositionAngleType#ECCENTRIC} for {@link
      * #setPositionAngleType(PositionAngleType) position angle type}.
      *
@@ -221,8 +218,8 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
      * unspecified default law and there are no perturbing forces at all.
      * This means that if {@link #addForceModel addForceModel} is not
      * called after creation, the integrated orbit will follow a Keplerian
-     * evolution only. The defaults are {@link OrbitType#EQUINOCTIAL}
-     * for {@link #setOrbitType(OrbitType) propagation
+     * evolution only. The defaults are {@link OrbitParamsType#EQUINOCTIAL}
+     * for {@link #setOrbitParamsType(OrbitParamsType) propagation
      * orbit type} and {@link PositionAngleType#ECCENTRIC} for {@link
      * #setPositionAngleType(PositionAngleType) position angle type}.
      * @param integrator numerical integrator to use for propagation.
@@ -237,7 +234,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         initMapper();
         setAttitudeProvider(attitudeProvider);
         clearStepHandlers();
-        setOrbitType(DEFAULT_ORBIT_TYPE);
+        setOrbitParamsType(DEFAULT_ORBIT_TYPE);
         setPositionAngleType(DEFAULT_POSITION_ANGLE_TYPE);
     }
 
@@ -297,27 +294,17 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
      */
     public void addForceModel(final ForceModel model) {
 
-        if (model instanceof NewtonianAttraction) {
+        if (model instanceof final NewtonianAttraction na) {
             // we want to add the central attraction force model
 
-            try {
-                // ensure we are notified of any mu change
-                model.getParametersDrivers().get(0).addObserver(new ParameterObserver() {
-                    /** {@inheritDoc} */
-                    @Override
-                    public void valueSpanMapChanged(final TimeSpanMap<Double> previousValue, final ParameterDriver driver) {
-                        superSetMu(driver.getValue());
-                    }
-                    /** {@inheritDoc} */
-                    @Override
-                    public void valueChanged(final double previousValue, final ParameterDriver driver, final AbsoluteDate date) {
-                        superSetMu(driver.getValue());
-                    }
-                });
-            } catch (OrekitException oe) {
-                // this should never happen
-                throw new OrekitInternalError(oe);
-            }
+            // ensure the state mapper knows about the new mu
+            superSetMu(na.getMu());
+
+            // ensure we are notified of any mu change
+            model.
+                getParametersDrivers().
+                getFirst().
+                addObserver((previousValue, driver) -> superSetMu(driver.getValue()));
 
             if (hasNewtonianAttraction()) {
                 // there is already a central attraction model, replace it
@@ -369,12 +356,12 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
     }
 
     /** Set propagation orbit type.
-     * @param orbitType orbit type to use for propagation, null for
+     * @param orbitParamsType orbit type to use for propagation, null for
      * propagating using {@link org.orekit.utils.AbsolutePVCoordinates} rather than {@link Orbit}
      */
     @Override
-    public void setOrbitType(final OrbitType orbitType) {
-        super.setOrbitType(orbitType);
+    public void setOrbitParamsType(final OrbitParamsType orbitParamsType) {
+        super.setOrbitParamsType(orbitParamsType);
     }
 
     /** Get propagation parameter type.
@@ -382,16 +369,16 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
      * propagating using {@link org.orekit.utils.AbsolutePVCoordinates} rather than {@link Orbit}
      */
     @Override
-    public OrbitType getOrbitType() {
-        return super.getOrbitType();
+    public OrbitParamsType getOrbitParamsType() {
+        return super.getOrbitParamsType();
     }
 
     /** Set position angle type.
      * <p>
      * The position parameter type is meaningful only if {@link
-     * #getOrbitType() propagation orbit type}
+     * #getOrbitParamsType() propagation orbit type}
      * support it. As an example, it is not meaningful for propagation
-     * in {@link OrbitType#CARTESIAN Cartesian} parameters.
+     * in {@link OrbitParamsType#CARTESIAN Cartesian} parameters.
      * </p>
      * @param positionAngleType angle type to use for propagation
      */
@@ -433,12 +420,8 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         final List<String> columnsNames = new ArrayList<>();
         for (final ForceModel forceModel : getAllForceModels()) {
             for (final ParameterDriver driver : forceModel.getParametersDrivers()) {
-                if (driver.isSelected() && !columnsNames.contains(driver.getNamesSpanMap().getFirstSpan().getData())) {
-                    // As driver with same name should have same NamesSpanMap we only check if the first span is present,
-                    // if not we add all span names to columnsNames
-                    for (Span<String> span = driver.getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                        columnsNames.add(span.getData());
-                    }
+                if (driver.isSelected() && !columnsNames.contains(driver.getName())) {
+                    columnsNames.add(driver.getName());
                 }
             }
         }
@@ -466,8 +449,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
                 .forEach(provider -> removeAdditionalDerivativesProvider(provider.getName()));
         final List<AdditionalDataProvider<?>> copiedDataProviders = new ArrayList<>(getAdditionalDataProviders());
         for (final AdditionalDataProvider<?> additionalDataProvider: copiedDataProviders) {
-            if (additionalDataProvider instanceof TriggerDate) {
-                final TriggerDate triggerDate = (TriggerDate) additionalDataProvider;
+            if (additionalDataProvider instanceof TriggerDate triggerDate) {
                 if (triggerDate.getMassDepletionDelay() != null) {
                     removeAdditionalDerivativesProvider(triggerDate.getMassDepletionDelay().getName());
                 }
@@ -510,10 +492,10 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         // add the STM generator corresponding to the current settings, and setup state accordingly
         AbstractStateTransitionMatrixGenerator stmGenerator = null;
         for (final AdditionalDerivativesProvider equations : getAdditionalDerivativesProviders()) {
-            if (equations instanceof AbstractStateTransitionMatrixGenerator &&
+            if (equations instanceof AbstractStateTransitionMatrixGenerator generator &&
                 equations.getName().equals(harvester.getStmName())) {
                 // the STM generator has already been set up in a previous propagation
-                stmGenerator = (AbstractStateTransitionMatrixGenerator) equations;
+                stmGenerator = generator;
                 break;
             }
         }
@@ -534,7 +516,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
             // (perhaps due to a previous propagation)
             setInitialState(stmGenerator.setInitialStateTransitionMatrix(getInitialState(),
                                                                          harvester.getInitialStateTransitionMatrix(),
-                                                                         getOrbitType(),
+                                                                         getOrbitParamsType(),
                                                                          getPositionAngleType()));
         }
 
@@ -553,78 +535,43 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         final boolean isMassInStm = stmGenerator instanceof ExtendedStateTransitionMatrixGenerator;
         final List<String> names = new ArrayList<>();
         for (final ForceModel forceModel : getAllForceModels()) {
-            if (forceModel instanceof Maneuver && ((Maneuver) forceModel).getManeuverTriggers() instanceof ResettableManeuverTriggers) {
-                final Maneuver maneuver = (Maneuver) forceModel;
-                final ResettableManeuverTriggers maneuverTriggers = (ResettableManeuverTriggers) maneuver.getManeuverTriggers();
+            if (forceModel instanceof final Maneuver maneuver &&
+                maneuver.getManeuverTriggers() instanceof final ResettableManeuverTriggers maneuverTriggers) {
 
                 final Collection<EventDetector> selectedDetectors = maneuverTriggers.getEventDetectors().
                         filter(ManeuverTriggerDetector.class::isInstance).
-                        map(triggerDetector -> ((ManeuverTriggerDetector<?>) triggerDetector).getDetector())
-                        .collect(Collectors.toList());
+                        map(triggerDetector -> ((ManeuverTriggerDetector<?>) triggerDetector).getDetector()).
+                        collect(Collectors.toList());
                 for (final EventDetector detector: selectedDetectors) {
-                    if (detector instanceof ParameterDrivenDateIntervalDetector) {
-                        final ParameterDrivenDateIntervalDetector d = (ParameterDrivenDateIntervalDetector) detector;
-                        TriggerDate start;
-                        TriggerDate stop;
+                    if (detector instanceof ParameterDrivenDateIntervalDetector d) {
 
                         if (d.getStartDriver().isSelected() || d.getMedianDriver().isSelected() || d.getDurationDriver().isSelected()) {
                             // normally datedriver should have only 1 span but just in case the user defines several span, there will
                             // be no problem here
-                            for (Span<String> span = d.getStartDriver().getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                                start = manageTriggerDate(stmName, maneuver, maneuverTriggers, span.getData(), true,
-                                        d.getThreshold(), isMassInStm);
-                                names.add(start.getName());
-                                start = null;
-                            }
+                            final TriggerDate start = manageTriggerDate(stmName, maneuver, maneuverTriggers,
+                                                                        d.getStartDriver().getName(), true,
+                                                                        d.getThreshold(), isMassInStm);
+                            names.add(start.getName());
                         }
                         if (d.getStopDriver().isSelected() || d.getMedianDriver().isSelected() || d.getDurationDriver().isSelected()) {
                             // normally datedriver should have only 1 span but just in case the user defines several span, there will
                             // be no problem here
-                            for (Span<String> span = d.getStopDriver().getNamesSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                                stop = manageTriggerDate(stmName, maneuver, maneuverTriggers, span.getData(), false,
-                                        d.getThreshold(), isMassInStm);
-                                names.add(stop.getName());
-                                stop = null;
-                            }
+                            final TriggerDate stop = manageTriggerDate(stmName, maneuver, maneuverTriggers,
+                                                                       d.getStopDriver().getName(), false,
+                                                                       d.getThreshold(), isMassInStm);
+                            names.add(stop.getName());
                         }
                         if (d.getMedianDriver().isSelected()) {
-                            // for first span
-                            Span<String> currentMedianNameSpan = d.getMedianDriver().getNamesSpanMap().getFirstSpan();
-                            MedianDate median =
-                                    manageMedianDate(d.getStartDriver().getNamesSpanMap().getFirstSpan().getData(),
-                                            d.getStopDriver().getNamesSpanMap().getFirstSpan().getData(), currentMedianNameSpan.getData());
+                            final MedianDate median = manageMedianDate(d.getStartDriver().getName(),
+                                                                       d.getStopDriver().getName(),
+                                                                       d.getMedianDriver().getName());
                             names.add(median.getName());
-                            // for all span
-                            // normally datedriver should have only 1 span but just in case the user defines several span, there will
-                            // be no problem here. /!\ medianDate driver, startDate driver and stopDate driver must have same span number
-                            for (int spanNumber = 1; spanNumber < d.getMedianDriver().getNamesSpanMap().getSpansNumber(); ++spanNumber) {
-                                currentMedianNameSpan = d.getMedianDriver().getNamesSpanMap().getSpan(currentMedianNameSpan.getEnd());
-                                median =
-                                        manageMedianDate(d.getStartDriver().getNamesSpanMap().getSpan(currentMedianNameSpan.getStart()).getData(),
-                                                d.getStopDriver().getNamesSpanMap().getSpan(currentMedianNameSpan.getStart()).getData(),
-                                                currentMedianNameSpan.getData());
-                                names.add(median.getName());
-
-                            }
-
                         }
                         if (d.getDurationDriver().isSelected()) {
-                            // for first span
-                            Span<String> currentDurationNameSpan = d.getDurationDriver().getNamesSpanMap().getFirstSpan();
-                            Duration duration =
-                                    manageManeuverDuration(d.getStartDriver().getNamesSpanMap().getFirstSpan().getData(),
-                                            d.getStopDriver().getNamesSpanMap().getFirstSpan().getData(), currentDurationNameSpan.getData());
+                            final Duration duration = manageManeuverDuration(d.getStartDriver().getName(),
+                                                                             d.getStopDriver().getName(),
+                                                                             d.getDurationDriver().getName());
                             names.add(duration.getName());
-                            // for all span
-                            for (int spanNumber = 1; spanNumber < d.getDurationDriver().getNamesSpanMap().getSpansNumber(); ++spanNumber) {
-                                currentDurationNameSpan = d.getDurationDriver().getNamesSpanMap().getSpan(currentDurationNameSpan.getEnd());
-                                duration =
-                                        manageManeuverDuration(d.getStartDriver().getNamesSpanMap().getSpan(currentDurationNameSpan.getStart()).getData(),
-                                                d.getStopDriver().getNamesSpanMap().getSpan(currentDurationNameSpan.getStart()).getData(),
-                                                currentDurationNameSpan.getData());
-                                names.add(duration.getName());
-
-                            }
                         }
                     }
                 }
@@ -658,10 +605,10 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
 
         // check if we already have set up the provider
         for (final AdditionalDataProvider<?> provider : getAdditionalDataProviders()) {
-            if (provider instanceof TriggerDate &&
+            if (provider instanceof TriggerDate date &&
                 provider.getName().equals(driverName)) {
                 // the Jacobian column generator has already been set up in a previous propagation
-                triggerGenerator = (TriggerDate) provider;
+                triggerGenerator = date;
                 break;
             }
         }
@@ -715,10 +662,10 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
 
         // check if we already have set up the provider
         for (final AdditionalDataProvider<?> provider : getAdditionalDataProviders()) {
-            if (provider instanceof MedianDate &&
+            if (provider instanceof MedianDate date &&
                 provider.getName().equals(medianName)) {
                 // the Jacobian column generator has already been set up in a previous propagation
-                medianGenerator = (MedianDate) provider;
+                medianGenerator = date;
                 break;
             }
         }
@@ -752,10 +699,10 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
 
         // check if we already have set up the provider
         for (final AdditionalDataProvider<?> provider : getAdditionalDataProviders()) {
-            if (provider instanceof Duration &&
+            if (provider instanceof Duration duration &&
                 provider.getName().equals(durationName)) {
                 // the Jacobian column generator has already been set up in a previous propagation
-                durationGenerator = (Duration) provider;
+                durationGenerator = duration;
                 break;
             }
         }
@@ -788,8 +735,8 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         final ParameterDriversList selected = new ParameterDriversList();
         for (final ForceModel forceModel : getAllForceModels()) {
             for (final ParameterDriver driver : forceModel.getParametersDrivers()) {
-                if (!triggerDates.contains(driver.getNamesSpanMap().getFirstSpan().getData())) {
-                    // if the first span is not in triggerDates,
+                if (!triggerDates.contains(driver.getName())) {
+                    // if the driver is not in triggerDates,
                     // it means that the driver is not a trigger date and can be selected here
                     selected.add(driver);
                 }
@@ -807,33 +754,29 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         // a new column is needed for each value estimated so for each span of the parameterDriver
         for (final DelegatingDriver driver : selected.getDrivers()) {
 
-            for (Span<String> currentNameSpan = driver.getNamesSpanMap().getFirstSpan(); currentNameSpan != null; currentNameSpan = currentNameSpan.next()) {
-
-                IntegrableJacobianColumnGenerator generator = null;
-                // check if we already have set up the providers
-                for (final AdditionalDerivativesProvider provider : getAdditionalDerivativesProviders()) {
-                    if (provider instanceof IntegrableJacobianColumnGenerator &&
-                        provider.getName().equals(currentNameSpan.getData())) {
-                        // the Jacobian column generator has already been set up in a previous propagation
-                        generator = (IntegrableJacobianColumnGenerator) provider;
-                        break;
-                    }
-
+            IntegrableJacobianColumnGenerator generator = null;
+            // check if we already have set up the providers
+            for (final AdditionalDerivativesProvider provider : getAdditionalDerivativesProviders()) {
+                if (provider instanceof IntegrableJacobianColumnGenerator columnGenerator &&
+                    provider.getName().equals(driver.getName())) {
+                    // the Jacobian column generator has already been set up in a previous propagation
+                    generator = columnGenerator;
+                    break;
                 }
 
-                if (generator == null) {
-                    // this is the first time we need the Jacobian column generator, create it
-                    final boolean isMassIncluded = stmGenerator.getStateDimension() == 7;
-                    generator = new IntegrableJacobianColumnGenerator(stmGenerator, currentNameSpan.getData(), isMassIncluded);
-                    addAdditionalDerivativesProvider(generator);
-                }
+            }
 
-                if (!getInitialIntegrationState().hasAdditionalData(currentNameSpan.getData())) {
-                    // add the initial Jacobian column if it is not already there
-                    // (perhaps due to a previous propagation)
-                    setInitialColumn(currentNameSpan.getData(), getHarvester().getInitialJacobianColumn(currentNameSpan.getData()));
-                }
+            if (generator == null) {
+                // this is the first time we need the Jacobian column generator, create it
+                final boolean isMassIncluded = stmGenerator.getStateDimension() == 7;
+                generator = new IntegrableJacobianColumnGenerator(stmGenerator, driver.getName(), isMassIncluded);
+                addAdditionalDerivativesProvider(generator);
+            }
 
+            if (!getInitialIntegrationState().hasAdditionalData(driver.getName())) {
+                // add the initial Jacobian column if it is not already there
+                // (perhaps due to a previous propagation)
+                setInitialColumn(driver.getName(), getHarvester().getInitialJacobianColumn(driver.getName()));
             }
 
         }
@@ -856,7 +799,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         final AbstractStateTransitionMatrixGenerator generator = (AbstractStateTransitionMatrixGenerator)
                 getAdditionalDerivativesProviders().stream()
                         .filter(AbstractStateTransitionMatrixGenerator.class::isInstance)
-                        .collect(Collectors.toList()).get(0);
+                        .toList().getFirst();
         final int expectedSize = generator.getStateDimension();
         if (dYdQ.length != expectedSize) {
             throw new OrekitException(LocalizedCoreFormats.DIMENSIONS_MISMATCH, dYdQ.length, expectedSize);
@@ -865,7 +808,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         // convert to Cartesian Jacobian
         final RealMatrix dYdC = MatrixUtils.createRealIdentityMatrix(expectedSize);
         final double[][] jacobian = new double[6][6];
-        getOrbitType().convertType(state.getOrbit()).getJacobianWrtCartesian(getPositionAngleType(), jacobian);
+        getOrbitParamsType().convertType(state.getOrbit()).getJacobianWrtCartesian(getPositionAngleType(), jacobian);
         dYdC.setSubMatrix(jacobian, 0, 0);
         final DecompositionSolver solver = getSolver(dYdC);
         final double[] column = solver.solve(MatrixUtils.createRealVector(dYdQ)).toArray();
@@ -894,9 +837,9 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
     /** {@inheritDoc} */
     @Override
     protected StateMapper createMapper(final AbsoluteDate referenceDate, final double mu,
-                                       final OrbitType orbitType, final PositionAngleType positionAngleType,
+                                       final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
                                        final AttitudeProvider attitudeProvider, final Frame frame) {
-        return new OsculatingMapper(referenceDate, mu, orbitType, positionAngleType, attitudeProvider, frame);
+        return new OsculatingMapper(referenceDate, mu, orbitParamsType, positionAngleType, attitudeProvider, frame);
     }
 
     /** Internal mapper using directly osculating parameters. */
@@ -905,21 +848,21 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
         /** Simple constructor.
          * <p>
          * The position parameter type is meaningful only if {@link
-         * #getOrbitType() propagation orbit type}
+         * #getOrbitParamsType() propagation orbit type}
          * support it. As an example, it is not meaningful for propagation
-         * in {@link OrbitType#CARTESIAN Cartesian} parameters.
+         * in {@link OrbitParamsType#CARTESIAN Cartesian} parameters.
          * </p>
          * @param referenceDate reference date
          * @param mu central attraction coefficient (m³/s²)
-         * @param orbitType orbit type to use for mapping (can be null for {@link AbsolutePVCoordinates})
+         * @param orbitParamsType orbit type to use for mapping (can be null for {@link AbsolutePVCoordinates})
          * @param positionAngleType angle type to use for propagation
          * @param attitudeProvider attitude provider
          * @param frame inertial frame
          */
         OsculatingMapper(final AbsoluteDate referenceDate, final double mu,
-                         final OrbitType orbitType, final PositionAngleType positionAngleType,
+                         final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
                          final AttitudeProvider attitudeProvider, final Frame frame) {
-            super(referenceDate, mu, orbitType, positionAngleType, attitudeProvider, frame);
+            super(referenceDate, mu, orbitParamsType, positionAngleType, attitudeProvider, frame);
         }
 
         /** {@inheritDoc} */
@@ -929,11 +872,12 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
             // the parameter type is ignored for the Numerical Propagator
 
             final double mass = y[6];
+            final double massRate = yDot == null ? 0. : yDot[6];
             if (mass <= 0.0) {
                 throw new OrekitException(OrekitMessages.NOT_POSITIVE_SPACECRAFT_MASS, mass);
             }
 
-            if (getOrbitType() == null) {
+            if (super.getOrbitParamsType() == null) {
                 // propagation uses absolute position-velocity-acceleration
                 final Vector3D p = new Vector3D(y[0],    y[1],    y[2]);
                 final Vector3D v = new Vector3D(y[3],    y[4],    y[5]);
@@ -947,20 +891,20 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
                 }
 
                 final Attitude attitude = getAttitudeProvider().getAttitude(absPva, date, getFrame());
-                return new SpacecraftState(absPva, attitude).withMass(mass);
+                return new SpacecraftState(absPva, attitude).withMassRate(massRate).withMass(mass);
             } else {
                 // propagation uses regular orbits
-                final Orbit orbit       = getOrbitType().mapArrayToOrbit(y, yDot, getPositionAngleType(), date, getMu(), getFrame());
+                final Orbit orbit       = super.getOrbitParamsType().mapArrayToOrbit(y, yDot, super.getPositionAngleType(), date, getMu(), getFrame());
                 final Attitude attitude = getAttitudeProvider().getAttitude(orbit, date, getFrame());
 
-                return new SpacecraftState(orbit, attitude).withMass(mass);
+                return new SpacecraftState(orbit, attitude).withMassRate(massRate).withMass(mass);
             }
 
         }
 
         /** {@inheritDoc} */
         public void mapStateToArray(final SpacecraftState state, final double[] y, final double[] yDot) {
-            if (getOrbitType() == null) {
+            if (super.getOrbitParamsType() == null) {
                 // propagation uses absolute position-velocity-acceleration
                 final Vector3D p = state.getAbsPVA().getPosition();
                 final Vector3D v = state.getAbsPVA().getVelocity();
@@ -973,7 +917,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
                 y[6] = state.getMass();
             }
             else {
-                getOrbitType().mapOrbitToArray(state.getOrbit(), getPositionAngleType(), y, yDot);
+                super.getOrbitParamsType().mapOrbitToArray(state.getOrbit(), super.getPositionAngleType(), y, yDot);
                 y[6] = state.getMass();
             }
         }
@@ -982,7 +926,7 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
 
     /** {@inheritDoc} */
     protected MainStateEquations getMainStateEquations(final ODEIntegrator integrator) {
-        return new Main(integrator, getOrbitType(), getPositionAngleType(), getAllForceModels());
+        return new Main(integrator, getOrbitParamsType(), getPositionAngleType(), getAllForceModels());
     }
 
     /** Internal class for osculating parameters integration. */
@@ -993,20 +937,20 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
 
         /** Simple constructor.
          * @param integrator numerical integrator to use for propagation.
-         * @param orbitType orbit type
+         * @param orbitParamsType orbit type
          * @param positionAngleType angle type
          * @param forceModelList forces
          */
-        Main(final ODEIntegrator integrator, final OrbitType orbitType, final PositionAngleType positionAngleType,
+        Main(final ODEIntegrator integrator, final OrbitParamsType orbitParamsType, final PositionAngleType positionAngleType,
              final List<ForceModel> forceModelList) {
 
-            super(orbitType, positionAngleType, forceModelList);
+            super(orbitParamsType, positionAngleType, forceModelList);
             final int numberOfForces = forceModelList.size();
-            if (orbitType != null && orbitType != OrbitType.CARTESIAN && numberOfForces > 0) {
+            if (orbitParamsType != null && orbitParamsType != OrbitParamsType.CARTESIAN && numberOfForces > 0) {
                 if (numberOfForces > 1) {
                     recomputingJacobian = true;
                 } else {
-                    recomputingJacobian = !(forceModelList.get(0) instanceof NewtonianAttraction);
+                    recomputingJacobian = !(forceModelList.getFirst() instanceof NewtonianAttraction);
                 }
             } else {
                 recomputingJacobian = false;
@@ -1021,34 +965,42 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
          * @param integrator numerical integrator to use for propagation.
          */
         private void setUpInternalDetectors(final ODEIntegrator integrator) {
-            final NumericalTimeDerivativesEquations cartesianEquations = new NumericalTimeDerivativesEquations(OrbitType.CARTESIAN,
+            final NumericalTimeDerivativesEquations cartesianEquations = new NumericalTimeDerivativesEquations(OrbitParamsType.CARTESIAN,
                     null, forceModels);
+            final List<FieldEventDetector<Gradient>> fieldDetectors = new ArrayList<>();
+            if (getHarvester() != null) {
+                final GradientField field = GradientField.getField(getHarvester().getStateDimension() + 1);
+                getForceModels().stream().flatMap(forceModel -> forceModel.getFieldEventDetectors(field))
+                        .filter(fieldEventDetector -> !fieldEventDetector.getEventFunction().dependsOnTimeOnly())
+                        .forEach(fieldDetectors::add);
+                getAttitudeProvider().getFieldEventDetectors(field)
+                        .filter(fieldEventDetector -> !fieldEventDetector.getEventFunction().dependsOnTimeOnly())
+                        .forEach(fieldDetectors::add);
+            }
             for (final ForceModel forceModel : getForceModels()) {
                 forceModel.getEventDetectors().forEach(detector -> setUpInternalEventDetector(integrator, detector,
-                        cartesianEquations));
+                        cartesianEquations, fieldDetectors));
             }
             getAttitudeProvider().getEventDetectors().forEach(detector -> setUpInternalEventDetector(integrator,
-                    detector, cartesianEquations));
+                    detector, cartesianEquations, fieldDetectors));
         }
 
         /** Set up one internal event detector.
          * @param integrator numerical integrator to use for propagation.
          * @param eventDetector detector
          * @param cartesianEquations Cartesian derivatives model
+         * @param fieldDetectors detectors for Taylor differential algebra
          */
         private void setUpInternalEventDetector(final ODEIntegrator integrator,
                                                 final EventDetector eventDetector,
-                                                final NumericalTimeDerivativesEquations cartesianEquations) {
-            final Optional<ExtendedStateTransitionMatrixGenerator> generator = getAdditionalDerivativesProviders().stream()
-                    .filter(ExtendedStateTransitionMatrixGenerator.class::isInstance)
-                    .map(ExtendedStateTransitionMatrixGenerator.class::cast)
-                    .findFirst();
+                                                final NumericalTimeDerivativesEquations cartesianEquations,
+                                                final List<FieldEventDetector<Gradient>> fieldDetectors) {
             final EventDetector internalDetector;
-            if (generator.isPresent() && !eventDetector.dependsOnTimeOnly()) {
+            if (!fieldDetectors.isEmpty() && !eventDetector.getEventFunction().dependsOnTimeOnly()) {
                 // need to modify STM at each dynamics discontinuities
                 final NumericalPropagationHarvester harvester = (NumericalPropagationHarvester) getHarvester();
                 final SwitchEventHandler handler = new SwitchEventHandler(eventDetector.getHandler(), harvester,
-                        cartesianEquations, getAttitudeProvider());
+                        cartesianEquations, getAttitudeProvider(), fieldDetectors);
                 internalDetector = getLocalDetector(eventDetector, handler);
             } else {
                 internalDetector = eventDetector;
@@ -1080,78 +1032,6 @@ public class NumericalPropagator extends AbstractIntegratedPropagator {
 
         }
 
-    }
-
-    /** Estimate tolerance vectors for integrators when propagating in absolute position-velocity-acceleration.
-     * @param dP user specified position error
-     * @param absPva reference absolute position-velocity-acceleration
-     * @return a two rows array, row 0 being the absolute tolerance error and row 1
-     * being the relative tolerance error
-     * @deprecated since 13.0. Use {@link ToleranceProvider} for default and custom tolerances.
-     */
-    @Deprecated
-    public static double[][] tolerances(final double dP, final AbsolutePVCoordinates absPva) {
-        return ToleranceProvider.of(CartesianToleranceProvider.of(dP)).getTolerances(absPva);
-    }
-
-    /** Estimate tolerance vectors for integrators when propagating in orbits.
-     * <p>
-     * The errors are estimated from partial derivatives properties of orbits,
-     * starting from a scalar position error specified by the user.
-     * Considering the energy conservation equation V = sqrt(mu (2/r - 1/a)),
-     * we get at constant energy (i.e. on a Keplerian trajectory):
-     * <pre>
-     * V r² |dV| = mu |dr|
-     * </pre>
-     * <p> So we deduce a scalar velocity error consistent with the position error.
-     * From here, we apply orbits Jacobians matrices to get consistent errors
-     * on orbital parameters.
-     *
-     * <p>
-     * The tolerances are only <em>orders of magnitude</em>, and integrator tolerances
-     * are only local estimates, not global ones. So some care must be taken when using
-     * these tolerances. Setting 1mm as a position error does NOT mean the tolerances
-     * will guarantee a 1mm error position after several orbits integration.
-     * </p>
-     * @param dP user specified position error
-     * @param orbit reference orbit
-     * @param type propagation type for the meaning of the tolerance vectors elements
-     * (it may be different from {@code orbit.getType()})
-     * @return a two rows array, row 0 being the absolute tolerance error and row 1
-     * being the relative tolerance error
-     * @deprecated since 13.0. Use {@link ToleranceProvider} for default and custom tolerances.
-     */
-    @Deprecated
-    public static double[][] tolerances(final double dP, final Orbit orbit, final OrbitType type) {
-        return ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(orbit, type, PositionAngleType.TRUE);
-    }
-
-    /** Estimate tolerance vectors for integrators when propagating in orbits.
-     * <p>
-     * The errors are estimated from partial derivatives properties of orbits,
-     * starting from scalar position and velocity errors specified by the user.
-     * <p>
-     * The tolerances are only <em>orders of magnitude</em>, and integrator tolerances
-     * are only local estimates, not global ones. So some care must be taken when using
-     * these tolerances. Setting 1mm as a position error does NOT mean the tolerances
-     * will guarantee a 1mm error position after several orbits integration.
-     * </p>
-     * @param dP user specified position error
-     * @param dV user specified velocity error
-     * @param orbit reference orbit
-     * @param type propagation type for the meaning of the tolerance vectors elements
-     * (it may be different from {@code orbit.getType()})
-     * @return a two rows array, row 0 being the absolute tolerance error and row 1
-     * being the relative tolerance error
-     * @since 10.3
-     * @deprecated since 13.0. Use {@link ToleranceProvider} for default and custom tolerances.
-     */
-    @Deprecated
-    public static double[][] tolerances(final double dP, final double dV,
-                                        final Orbit orbit, final OrbitType type) {
-
-        return ToleranceProvider.of(CartesianToleranceProvider.of(dP, dV, CartesianToleranceProvider.DEFAULT_ABSOLUTE_MASS_TOLERANCE))
-                .getTolerances(orbit, type, PositionAngleType.TRUE);
     }
 
     /** {@inheritDoc} */

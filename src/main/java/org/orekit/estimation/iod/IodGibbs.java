@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -20,11 +20,11 @@ import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
-import org.orekit.estimation.measurements.PV;
-import org.orekit.estimation.measurements.Position;
+import org.orekit.estimation.measurements.PVMeasurement;
+import org.orekit.estimation.measurements.PositionMeasurement;
 import org.orekit.frames.Frame;
-import org.orekit.orbits.Orbit;
 import org.orekit.orbits.CartesianOrbit;
+import org.orekit.orbits.Orbit;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.PVCoordinates;
 
@@ -68,7 +68,7 @@ public class IodGibbs {
      *         (i.e., date of the second position measurement)
      * @since 11.0
      */
-    public Orbit estimate(final Frame frame, final Position p1, final Position p2, final Position p3) {
+    public Orbit estimate(final Frame frame, final PositionMeasurement p1, final PositionMeasurement p2, final PositionMeasurement p3) {
         return estimate(frame,
                         p1.getPosition(), p1.getDate(),
                         p2.getPosition(), p2.getDate(),
@@ -85,7 +85,7 @@ public class IodGibbs {
      * @return an initial orbit estimation at the central date
      *         (i.e., date of the second PV measurement)
      */
-    public Orbit estimate(final Frame frame, final PV pv1, final PV pv2, final PV pv3) {
+    public Orbit estimate(final Frame frame, final PVMeasurement pv1, final PVMeasurement pv2, final PVMeasurement pv3) {
         return estimate(frame,
                         pv1.getPosition(), pv1.getDate(),
                         pv2.getPosition(), pv2.getDate(),
@@ -124,9 +124,9 @@ public class IodGibbs {
 
         final Vector3D D = r1.crossProduct(r2).add(r2.crossProduct(r3).add(r3.crossProduct(r1)));
 
-        final Vector3D N = (r2.crossProduct(r3)).scalarMultiply(r1.getNorm())
-                .add((r3.crossProduct(r1)).scalarMultiply(r2.getNorm()))
-                .add((r1.crossProduct(r2)).scalarMultiply(r3.getNorm()));
+        final Vector3D N = r2.crossProduct(r3).scalarMultiply(r1.getNorm())
+                .add(r3.crossProduct(r1).scalarMultiply(r2.getNorm()))
+                .add(r1.crossProduct(r2).scalarMultiply(r3.getNorm()));
 
         final Vector3D B = D.crossProduct(r2);
 

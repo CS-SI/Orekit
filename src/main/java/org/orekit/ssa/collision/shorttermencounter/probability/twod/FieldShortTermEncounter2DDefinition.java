@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -39,9 +39,9 @@ import org.orekit.frames.LOFType;
 import org.orekit.frames.encounter.EncounterLOF;
 import org.orekit.frames.encounter.EncounterLOFType;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
-import org.orekit.propagation.FieldStateCovariance;
+import org.orekit.propagation.covariance.FieldStateCovariance;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.FieldPVCoordinates;
 
@@ -449,8 +449,14 @@ public class FieldShortTermEncounter2DDefinition<T extends CalculusFieldElement<
      * Compute the Encounter duration (s) evaluated using Coppola's formula described in : "COPPOLA, Vincent, et al.
      * Evaluating the short encounter assumption of the probability of collision formula. 2012."
      * <p>
-     * This method is to be used to check the validity of the short-term encounter model. The user is expected to compare the
-     * computed duration with the orbital period from both objects and draw its own conclusions.
+     * Compare the duration with the orbital periods of both objects as one check on the short-term model.
+     * Even when the duration is short relative to both periods, the 2D collision probability can
+     * underestimate the risk if relative motion or covariance evolution departs from the model assumptions.
+     * For example, NASA CARA's
+     * <a href="https://github.com/nasa/CARA_Analysis_Tools/blob/43f0160f94d76a91805d86521c3e8fa0d09ecd68/DistributedMatlab/ProbabilityOfCollision/Pc3D_Hall_Utils/Pc3D_Hall_Example2.m">Hall example 2</a>
+     * gives a 2D probability of 2.27e-20 and a Monte Carlo estimate of 1.89e-5.
+     * See the <a href="https://ntrs.nasa.gov/citations/20230010175">CARA multistep algorithm</a>
+     * for criteria for selecting a higher-fidelity method.
      * <p>
      * It uses γ = 1e-16 as the resolution of a double is nearly 1e-16 so γ smaller than that are not meaningful to compute.
      *
@@ -610,7 +616,7 @@ public class FieldShortTermEncounter2DDefinition<T extends CalculusFieldElement<
 
         final FieldStateCovariance<T> otherCovarianceInReferenceInertial = new FieldStateCovariance<>(
                 otherCovarianceMatrixInReferenceInertial, tca, referenceAtTCA.getFrame(),
-                OrbitType.CARTESIAN, PositionAngleType.MEAN);
+                OrbitParamsType.CARTESIAN, PositionAngleType.MEAN);
 
         // Express other covariance in reference TNW local orbital frame
         final FieldMatrix<T> otherCovarianceMatrixInReferenceTNW = otherCovarianceInReferenceInertial.changeCovarianceFrame(

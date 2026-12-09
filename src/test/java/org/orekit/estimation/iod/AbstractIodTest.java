@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -25,8 +25,8 @@ import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.estimation.measurements.AngularAzEl;
 import org.orekit.estimation.measurements.AngularRaDec;
+import org.orekit.estimation.measurements.EarthBasedStation;
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
-import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
@@ -40,6 +40,7 @@ import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinatesProvider;
 import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.drivers.ParameterDriver;
 
 public abstract class AbstractIodTest {
     /**
@@ -55,7 +56,7 @@ public abstract class AbstractIodTest {
     /**
      * ground station for the observations.
      */
-    protected GroundStation observer;
+    protected EarthBasedStation observer;
 
     /**
      * gravitational constant.
@@ -79,7 +80,7 @@ public abstract class AbstractIodTest {
         // The ground station is set to Austin, Texas, U.S.A
         final OneAxisEllipsoid body = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
                                                            Constants.WGS84_EARTH_FLATTENING, itrf);
-        this.observer = new GroundStation(new TopocentricFrame(body,
+        this.observer = new EarthBasedStation(new TopocentricFrame(body,
                                                                new GeodeticPoint(FastMath.toRadians(40),
                                                                                  FastMath.toRadians(-110),
                                                                                  2000.0), ""));
@@ -94,6 +95,9 @@ public abstract class AbstractIodTest {
         final AngularRaDec raDec = new AngularRaDec(observer, gcrf, date, new double[] { 0.0, 0.0 },
                                                     new double[] { 1.0, 1.0 },
                                                     new double[] { 1.0, 1.0 }, new ObservableSatellite(0));
+        for (final ParameterDriver driver : raDec.getParametersDrivers()) {
+            driver.setReferenceDate(date);
+        }
         return (getEstimatedLineOfSight(raDec, prop, date, gcrf));
     }
 
@@ -102,6 +106,9 @@ public abstract class AbstractIodTest {
         final AngularAzEl azEl = new AngularAzEl(observer, date, new double[] { 0.0, 0.0 },
                                                  new double[] { 1.0, 1.0 }, new double[] { 1.0, 1.0 },
                                                  satellite);
+        for (final ParameterDriver driver : azEl.getParametersDrivers()) {
+            driver.setReferenceDate(date);
+        }
         EstimatedMeasurementBase<AngularAzEl> estimated = azEl.estimateWithoutDerivatives(new SpacecraftState[] {prop.propagate(date)});
         return new AngularAzEl(observer, date, estimated.getEstimatedValue(), azEl.getBaseWeight(),
                                azEl.getTheoreticalStandardDeviation(), satellite);

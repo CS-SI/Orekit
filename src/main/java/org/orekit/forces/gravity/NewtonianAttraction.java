@@ -29,9 +29,8 @@ import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.numerical.FieldTimeDerivativesEquations;
 import org.orekit.propagation.numerical.TimeDerivativesEquations;
-import org.orekit.time.AbsoluteDate;
-import org.orekit.time.FieldAbsoluteDate;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.time.TimeInterval;
+import org.orekit.utils.drivers.ParameterDriver;
 
 /** Force model for Newtonian central body attraction.
  * @author Luc Maisonobe
@@ -58,7 +57,7 @@ public class NewtonianAttraction implements ForceModel {
     public NewtonianAttraction(final double mu) {
         gmParameterDriver = new ParameterDriver(NewtonianAttraction.CENTRAL_ATTRACTION_COEFFICIENT,
                                                 mu, MU_SCALE,
-                                                0.0, Double.POSITIVE_INFINITY);
+                                                0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED);
     }
 
     /** {@inheritDoc} */
@@ -68,43 +67,41 @@ public class NewtonianAttraction implements ForceModel {
     }
 
     /** Get the central attraction coefficient μ.
-     * @param date date at which the mu value wants to be known
      * @return mu central attraction coefficient (m³/s²)
      */
-    public double getMu(final AbsoluteDate date) {
-        return gmParameterDriver.getValue(date);
+    public double getMu() {
+        return gmParameterDriver.getValue();
     }
 
     /** Get the central attraction coefficient μ.
      * @param <T> the type of the field element
      * @param field field to which the state belongs
-     * @param date date at which the mu value wants to be known
      * @return mu central attraction coefficient (m³/s²)
      */
-    public <T extends CalculusFieldElement<T>> T getMu(final Field<T> field, final FieldAbsoluteDate<T> date) {
+    public <T extends CalculusFieldElement<T>> T getMu(final Field<T> field) {
         final T zero = field.getZero();
-        return zero.newInstance(gmParameterDriver.getValue(date.toAbsoluteDate()));
+        return zero.newInstance(gmParameterDriver.getValue());
     }
 
     /** {@inheritDoc} */
     @Override
     public void addContribution(final SpacecraftState s, final TimeDerivativesEquations adder) {
-        adder.addKeplerContribution(getMu(s.getDate()));
+        adder.addKeplerContribution(getMu());
     }
 
     /** {@inheritDoc} */
     @Override
     public <T extends CalculusFieldElement<T>> void addContribution(final FieldSpacecraftState<T> s,
-                                                                final FieldTimeDerivativesEquations<T> adder) {
+                                                                    final FieldTimeDerivativesEquations<T> adder) {
         final Field<T> field = s.getDate().getField();
-        adder.addKeplerContribution(getMu(field, s.getDate()));
+        adder.addKeplerContribution(getMu(field));
     }
 
     /** {@inheritDoc} */
     @Override
     public Vector3D acceleration(final SpacecraftState s, final double[] parameters) {
         final double mu = parameters[0];
-        final double r2 = s.getPosition().getNormSq();
+        final double r2 = s.getPosition().getNorm2Sq();
         return new Vector3D(-mu / (FastMath.sqrt(r2) * r2), s.getPosition());
     }
 
@@ -113,7 +110,7 @@ public class NewtonianAttraction implements ForceModel {
     public <T extends CalculusFieldElement<T>> FieldVector3D<T> acceleration(final FieldSpacecraftState<T> s,
                                                                          final T[] parameters) {
         final T mu = parameters[0];
-        final T r2 = s.getPosition().getNormSq();
+        final T r2 = s.getPosition().getNorm2Sq();
         return new FieldVector3D<>(r2.sqrt().multiply(r2).reciprocal().multiply(mu).negate(), s.getPosition());
     }
 

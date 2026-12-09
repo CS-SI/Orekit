@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 package org.orekit.propagation;
+
+import java.util.Arrays;
+import java.util.List;
 
 import org.hipparchus.ode.ODEIntegrator;
 import org.hipparchus.ode.nonstiff.DormandPrince853Integrator;
@@ -37,7 +40,7 @@ import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvide
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
 import org.orekit.propagation.events.DateDetector;
@@ -51,10 +54,6 @@ import org.orekit.time.TimeComponents;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
 
 
 public class PropagatorsParallelizerEphemerisTest {
@@ -128,7 +127,7 @@ public class PropagatorsParallelizerEphemerisTest {
         final AbsoluteDate endDate = startDate.shiftedBy(3600);
 
         List<Propagator> propagators = Arrays.asList(buildNumerical(), buildNumerical(), buildDSST(), buildEcksteinHechler());
-        List<EphemerisGenerator> generators = propagators.stream().map(Propagator::getEphemerisGenerator).collect(Collectors.toList());
+        List<EphemerisGenerator> generators = propagators.stream().map(Propagator::getEphemerisGenerator).toList();
         PropagatorsParallelizer parallelizer = new PropagatorsParallelizer(propagators, interpolators -> {
             // Do nothing
         });
@@ -154,9 +153,9 @@ public class PropagatorsParallelizerEphemerisTest {
 
         // Add new instance of event with same date. DateDetector behaviour at event is stop.
         AbsoluteDate detectorDate = startDate.shiftedBy(1800);
-        propagators.stream().forEach(propagator -> propagator.addEventDetector(new DateDetector(detectorDate)));
+        propagators.forEach(propagator -> propagator.addEventDetector(new DateDetector(detectorDate)));
 
-        List<EphemerisGenerator> generators = propagators.stream().map(Propagator::getEphemerisGenerator).collect(Collectors.toList());
+        List<EphemerisGenerator> generators = propagators.stream().map(Propagator::getEphemerisGenerator).toList();
         PropagatorsParallelizer parallelizer = new PropagatorsParallelizer(propagators, interpolators -> {
             // Do nothing
         });
@@ -184,7 +183,7 @@ public class PropagatorsParallelizerEphemerisTest {
         UnnormalizedSphericalHarmonicsProvider gravity = GravityFieldFactory.getUnnormalizedProvider(8, 8);
 
         // Propagator
-        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.01).getTolerances(orbit, OrbitType.EQUINOCTIAL);
+        final double[][] tol = ToleranceProvider.getDefaultToleranceProvider(0.01).getTolerances(orbit, OrbitParamsType.EQUINOCTIAL);
         final DSSTPropagator propagator = new DSSTPropagator(new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]), PropagationType.MEAN);
 
         // Force models
@@ -215,7 +214,7 @@ public class PropagatorsParallelizerEphemerisTest {
 
 
     private NumericalPropagator buildNotInitializedNumerical(double minStep, double maxStep) {
-        OrbitType type = OrbitType.CARTESIAN;
+        OrbitParamsType type = OrbitParamsType.CARTESIAN;
         double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(10.).getTolerances(orbit, type);
         ODEIntegrator integrator = new DormandPrince853Integrator(minStep, maxStep, tolerances[0], tolerances[1]);
         NumericalPropagator numericalPropagator = new NumericalPropagator(integrator);

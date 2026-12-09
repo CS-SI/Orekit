@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -15,6 +15,14 @@
  * limitations under the License.
  */
 package org.orekit.propagation.numerical;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
@@ -37,19 +45,22 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.orekit.OrekitMatchers;
 import org.orekit.Utils;
-import org.orekit.attitudes.*;
+import org.orekit.attitudes.Attitude;
+import org.orekit.attitudes.AttitudeProvider;
+import org.orekit.attitudes.FieldAttitude;
+import org.orekit.attitudes.FrameAlignedProvider;
+import org.orekit.attitudes.LofOffset;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.forces.ForceModel;
 import org.orekit.forces.drag.DragForce;
-import org.orekit.forces.drag.IsotropicDrag;
+import org.orekit.forces.drag.IsotropicDragBuilder;
 import org.orekit.forces.gravity.HolmesFeatherstoneAttractionModel;
 import org.orekit.forces.gravity.ThirdBodyAttraction;
 import org.orekit.forces.gravity.potential.GRGSFormatReader;
@@ -69,38 +80,62 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.frames.LOFType;
 import org.orekit.models.earth.atmosphere.DTM2000;
 import org.orekit.models.earth.atmosphere.data.MarshallSolarActivityFutureEstimation;
-import org.orekit.orbits.*;
-import org.orekit.propagation.*;
+import org.orekit.orbits.CartesianOrbit;
+import org.orekit.orbits.EquinoctialOrbit;
+import org.orekit.orbits.KeplerianOrbit;
+import org.orekit.orbits.Orbit;
+import org.orekit.orbits.OrbitParamsType;
+import org.orekit.orbits.PositionAngleType;
+import org.orekit.propagation.AdditionalDataProvider;
+import org.orekit.propagation.BoundedPropagator;
+import org.orekit.propagation.CartesianToleranceProvider;
+import org.orekit.propagation.EphemerisGenerator;
+import org.orekit.propagation.FieldSpacecraftState;
+import org.orekit.propagation.PropagationType;
+import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.ToleranceProvider;
 import org.orekit.propagation.conversion.DormandPrince853IntegratorBuilder;
 import org.orekit.propagation.conversion.NumericalPropagatorBuilder;
-import org.orekit.propagation.events.*;
-import org.orekit.propagation.events.handlers.*;
+import org.orekit.propagation.events.ApsideDetector;
+import org.orekit.propagation.events.DateDetector;
+import org.orekit.propagation.events.EventDetectionSettings;
+import org.orekit.propagation.events.EventDetector;
+import org.orekit.propagation.events.FieldEventDetector;
+import org.orekit.propagation.events.ParameterDrivenDateIntervalDetector;
+import org.orekit.propagation.events.functions.EventFunction;
+import org.orekit.propagation.events.handlers.ContinueOnEvent;
+import org.orekit.propagation.events.handlers.CountAndContinue;
+import org.orekit.propagation.events.handlers.EventHandler;
+import org.orekit.propagation.events.handlers.RecordAndContinue;
+import org.orekit.propagation.events.handlers.StopOnEvent;
 import org.orekit.propagation.integration.AbstractIntegratedPropagator;
 import org.orekit.propagation.integration.AdditionalDerivativesProvider;
 import org.orekit.propagation.integration.CombinedDerivatives;
 import org.orekit.propagation.sampling.OrekitFixedStepHandler;
 import org.orekit.propagation.sampling.OrekitStepHandler;
 import org.orekit.propagation.sampling.OrekitStepInterpolator;
-import org.orekit.time.*;
-import org.orekit.utils.*;
-
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.text.ParseException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
+import org.orekit.time.AbsoluteDate;
+import org.orekit.time.DateComponents;
+import org.orekit.time.FieldAbsoluteDate;
+import org.orekit.time.TimeComponents;
+import org.orekit.time.TimeInterval;
+import org.orekit.time.TimeScale;
+import org.orekit.time.TimeScalesFactory;
+import org.orekit.time.UTCScale;
+import org.orekit.utils.AngularCoordinates;
+import org.orekit.utils.Constants;
+import org.orekit.utils.DoubleArrayDictionary;
+import org.orekit.utils.FieldPVCoordinatesProvider;
+import org.orekit.utils.IERSConventions;
+import org.orekit.utils.PVCoordinates;
+import org.orekit.utils.PVCoordinatesProvider;
+import org.orekit.utils.TimeStampedPVCoordinates;
 
 class NumericalPropagatorTest {
 
     private double               mu;
-    private AbsoluteDate         initDate;
-    private SpacecraftState      initialState;
+    private AbsoluteDate initDate;
+    private SpacecraftState initialState;
     private NumericalPropagator  propagator;
 
     // This test highlights the fix of: https://gitlab.orekit.org/orekit/orekit/-/issues/1808
@@ -131,11 +166,13 @@ class NumericalPropagatorTest {
     @Test
     void testDependsOnTimeOnlyWrong() {
         // GIVEN
-        final AdditionalDataProvider<Boolean> dummyDataProvider = new AdditionalDataProvider<Boolean>() {
+        final AdditionalDataProvider<Boolean> dummyDataProvider = new AdditionalDataProvider<>() {
+
             @Override
             public String getName() {
                 return "dummy";
             }
+
             @Override
             public Boolean getAdditionalData(SpacecraftState state) {
                 return Boolean.TRUE;
@@ -184,10 +221,6 @@ class NumericalPropagatorTest {
                 return Stream.empty();
             }
 
-            @Override
-            public List<ParameterDriver> getParametersDrivers() {
-                return Collections.emptyList();
-            }
         };
         propagator.addForceModel(new Maneuver(null, triggers, new BasicConstantThrustPropulsionModel(0., 1., Vector3D.PLUS_I, "")));
         propagator.setupMatricesComputation("stm", MatrixUtils.createRealIdentityMatrix(6), new DoubleArrayDictionary());
@@ -235,7 +268,7 @@ class NumericalPropagatorTest {
         };
 
         // action
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         propagator.addForceModel(force);
         AbsoluteDate target = initDate.shiftedBy(dt);
         propagator.propagate(initDate.shiftedBy(1.0), target);
@@ -259,7 +292,7 @@ class NumericalPropagatorTest {
         };
 
         // action
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         propagator.addForceModel(force);
         AbsoluteDate target = initDate.shiftedBy(60);
         propagator.propagate(target);
@@ -270,62 +303,6 @@ class NumericalPropagatorTest {
                 CoreMatchers.is(0.0));
         MatcherAssert.assertThat(actualState[0].getPVCoordinates(),
                 OrekitMatchers.pvIs(initialState.getPVCoordinates()));
-    }
-
-    @Test
-    @Deprecated
-    void testTolerancesOrbitdV() {
-        // GIVEN
-        final double dP = 1e-3;
-        final Vector3D position = new Vector3D(7.0e6, 1.0e6, 4.0e6);
-        final Vector3D velocity = new Vector3D(-500.0, 8000.0, 1000.0);
-        final Orbit orbit = new CartesianOrbit(new TimeStampedPVCoordinates(AbsoluteDate.ARBITRARY_EPOCH, position,
-                velocity, Vector3D.ZERO), FramesFactory.getGCRF(), Constants.EGM96_EARTH_MU);
-        // WHEN
-        final double[][] tolerancesWithDv = NumericalPropagator.tolerances(dP, 1e-6, orbit, OrbitType.CARTESIAN);
-        // THEN
-        final double[][] tolerances = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(orbit, OrbitType.CARTESIAN);
-        for (int i = 0; i < 3; i++) {
-            Assertions.assertEquals(tolerances[0][i], tolerancesWithDv[0][i]);
-        }
-    }
-
-    @Deprecated
-    @ParameterizedTest
-    @EnumSource(OrbitType.class)
-    void testTolerancesOrbit(final OrbitType orbitType) {
-        // GIVEN
-        final double dP = 1e-3;
-        final Vector3D position = new Vector3D(7.0e6, 1.0e6, 4.0e6);
-        final Vector3D velocity = new Vector3D(-500.0, 8000.0, 1000.0);
-        final Orbit orbit = new CartesianOrbit(new TimeStampedPVCoordinates(AbsoluteDate.ARBITRARY_EPOCH, position,
-                velocity, Vector3D.ZERO), FramesFactory.getGCRF(), Constants.EGM96_EARTH_MU);
-        // WHEN
-        final double[][] actualTolerances = NumericalPropagator.tolerances(dP, orbit, orbitType);
-        // THEN
-        final double[][] expectedTolerances = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(orbit, orbitType);
-        Assertions.assertArrayEquals(expectedTolerances[0], actualTolerances[0]);
-        Assertions.assertArrayEquals(expectedTolerances[1], actualTolerances[1]);
-    }
-
-    @Deprecated
-    @Test
-    void testTolerances() {
-        // GIVEN
-        final double dP = 1e-3;
-        final Vector3D position = new Vector3D(7.0e6, 1.0e6, 4.0e6);
-        final Vector3D velocity = new Vector3D(-500.0, 8000.0, 1000.0);
-        final Orbit orbit = new CartesianOrbit(new TimeStampedPVCoordinates(AbsoluteDate.ARBITRARY_EPOCH, position,
-                velocity, Vector3D.ZERO), FramesFactory.getGCRF(), Constants.EGM96_EARTH_MU);
-        // WHEN
-        final double[][] orbitTolerances = NumericalPropagator.tolerances(dP, orbit, OrbitType.CARTESIAN);
-        // THEN
-        final double[][] pvTolerances = ToleranceProvider.getDefaultToleranceProvider(dP).getTolerances(new AbsolutePVCoordinates(orbit.getFrame(),
-                new TimeStampedPVCoordinates(orbit.getDate(), position, velocity)));
-        for (int i = 0; i < 3; i++) {
-            Assertions.assertEquals(pvTolerances[0][i], orbitTolerances[0][i]);
-            Assertions.assertEquals(pvTolerances[1][i], orbitTolerances[1][i]);
-        }
     }
 
     @Test
@@ -373,7 +350,7 @@ class NumericalPropagatorTest {
         SpacecraftState actual = ephemeris.propagate(end);
 
         //verify
-        Assertions.assertEquals(actual.getDate().durationFrom(end), 0.0, 0.0);
+        Assertions.assertEquals(0.0, actual.getDate().durationFrom(end), 0.0);
         Assertions.assertEquals(1, handler.getCount());
     }
 
@@ -401,9 +378,9 @@ class NumericalPropagatorTest {
 
         // action + verify
         // propagate forward
-        Assertions.assertEquals(ephemeris.propagate(end).getDate().durationFrom(end), 0.0, 0.0);
+        Assertions.assertEquals(0.0, ephemeris.propagate(end).getDate().durationFrom(end), 0.0);
         // propagate backward
-        Assertions.assertEquals(ephemeris.propagate(initDate).getDate().durationFrom(initDate), 0.0, 0.0);
+        Assertions.assertEquals(0.0, ephemeris.propagate(initDate).getDate().durationFrom(initDate), 0.0);
         Assertions.assertEquals(2, handler.getCount());
     }
 
@@ -430,7 +407,7 @@ class NumericalPropagatorTest {
         SpacecraftState actual = propagator.propagate(end);
 
         //verify
-        Assertions.assertEquals(actual.getDate().durationFrom(end), 0.0, 0.0);
+        Assertions.assertEquals(0.0, actual.getDate().durationFrom(end), 0.0);
     }
 
     @Test
@@ -444,11 +421,11 @@ class NumericalPropagatorTest {
         KeplerianOrbit orbit = new KeplerianOrbit(
                 600e3 + Constants.WGS84_EARTH_EQUATORIAL_RADIUS, 0, 0, 0, 0, 0,
                 PositionAngleType.TRUE, eci, initialDate, mu);
-        OrbitType type = OrbitType.CARTESIAN;
+        OrbitParamsType type = OrbitParamsType.CARTESIAN;
         double[][] tol = ToleranceProvider.of(CartesianToleranceProvider.of(1e-3)).getTolerances(orbit, type, NumericalPropagator.DEFAULT_POSITION_ANGLE_TYPE);
         NumericalPropagator prop = new NumericalPropagator(
                 new DormandPrince853Integrator(0.1, 500, tol[0], tol[1]));
-        prop.setOrbitType(type);
+        prop.setOrbitParamsType(type);
         prop.resetInitialState(new SpacecraftState(new CartesianOrbit(orbit)));
 
         //action
@@ -469,8 +446,7 @@ class NumericalPropagatorTest {
                 OrekitMatchers.closeTo(0, 0));
         //test date
         AbsoluteDate date = endDate.shiftedBy(-0.11);
-        Assertions.assertEquals(
-                ephemeris.propagate(date).getDate().durationFrom(date), 0, 0);
+        Assertions.assertEquals(0, ephemeris.propagate(date).getDate().durationFrom(date), 0);
     }
 
     @Test
@@ -482,13 +458,13 @@ class NumericalPropagatorTest {
         AbsoluteDate endDate = new AbsoluteDate("2015-07-04", tai);
         Frame eci = FramesFactory.getGCRF();
         KeplerianOrbit orbit = new KeplerianOrbit(
-                600e3 + Constants.WGS84_EARTH_EQUATORIAL_RADIUS, 0, 0, 0, 0, 0,
-                PositionAngleType.TRUE, eci, initialDate, mu);
-        OrbitType type = OrbitType.CARTESIAN;
+            600e3 + Constants.WGS84_EARTH_EQUATORIAL_RADIUS, 0, 0, 0, 0, 0,
+            PositionAngleType.TRUE, eci, initialDate, mu);
+        OrbitParamsType type = OrbitParamsType.CARTESIAN;
         double[][] tol = ToleranceProvider.of(CartesianToleranceProvider.of(1e-3)).getTolerances(orbit, type);
         NumericalPropagator prop = new NumericalPropagator(
                 new DormandPrince853Integrator(0.1, 500, tol[0], tol[1]));
-        prop.setOrbitType(type);
+        prop.setOrbitParamsType(type);
         prop.resetInitialState(new SpacecraftState(new CartesianOrbit(orbit)));
 
         //action
@@ -509,8 +485,7 @@ class NumericalPropagatorTest {
                 OrekitMatchers.closeTo(0, 0));
         //test date
         AbsoluteDate date = endDate.shiftedBy(-0.11);
-        Assertions.assertEquals(
-                ephemeris.propagate(date).getDate().durationFrom(date), 0, 0);
+        Assertions.assertEquals(0, ephemeris.propagate(date).getDate().durationFrom(date), 0);
     }
 
     @Test
@@ -580,7 +555,7 @@ class NumericalPropagatorTest {
 
         // Propagation of the initial at t + dt
         final double dt = 3200;
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         final PVCoordinates finalState =
             propagator.propagate(initDate.shiftedBy(dt)).getPVCoordinates();
         final Vector3D pFin = finalState.getPosition();
@@ -596,24 +571,22 @@ class NumericalPropagatorTest {
     }
 
     @Test
-    void testPropagationTypesElliptical() throws ParseException, IOException {
-     // setup
-        AbsoluteDate         initDate  = new AbsoluteDate();
-        SpacecraftState     initialState;
+    void testPropagationTypesElliptical() {
+        // setup
         final Vector3D position = new Vector3D(7.0e6, 1.0e6, 4.0e6);
         final Vector3D velocity = new Vector3D(-500.0, 8000.0, 1000.0);
-        initDate = AbsoluteDate.J2000_EPOCH;
+        final AbsoluteDate initDate = AbsoluteDate.J2000_EPOCH;
 
-        final Orbit orbit = new EquinoctialOrbit(new PVCoordinates(position,  velocity),
+        final Orbit orbit = new EquinoctialOrbit(new PVCoordinates(position, velocity),
                                                  FramesFactory.getEME2000(), initDate, mu);
-        initialState = new SpacecraftState(orbit);
-        OrbitType type = OrbitType.EQUINOCTIAL;
+        final SpacecraftState initialState = new SpacecraftState(orbit);
+        OrbitParamsType type = OrbitParamsType.EQUINOCTIAL;
         double[][] tolerance = ToleranceProvider.of(CartesianToleranceProvider.of(0.001)).getTolerances(orbit, type);
         AdaptiveStepsizeIntegrator integrator =
                 new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(60);
         propagator = new NumericalPropagator(integrator);
-        propagator.setOrbitType(type);
+        propagator.setOrbitParamsType(type);
         propagator.setInitialState(initialState);
 
         ForceModel gravityField =
@@ -625,22 +598,22 @@ class NumericalPropagatorTest {
         final PVCoordinates pv = initialState.getPVCoordinates();
         final double dP = 0.001;
         final double dV = initialState.getOrbit().getMu() * dP /
-                          (pv.getPosition().getNormSq() * pv.getVelocity().getNorm());
+                          (pv.getPosition().getNorm2Sq() * pv.getVelocity().getNorm());
 
-        final PVCoordinates pvcM = propagateInType(initialState, dP, OrbitType.CARTESIAN,   PositionAngleType.MEAN);
-        final PVCoordinates pviM = propagateInType(initialState, dP, OrbitType.CIRCULAR,    PositionAngleType.MEAN);
-        final PVCoordinates pveM = propagateInType(initialState, dP, OrbitType.EQUINOCTIAL, PositionAngleType.MEAN);
-        final PVCoordinates pvkM = propagateInType(initialState, dP, OrbitType.KEPLERIAN,   PositionAngleType.MEAN);
+        final PVCoordinates pvcM = propagateInType(initialState, dP, OrbitParamsType.CARTESIAN,   PositionAngleType.MEAN);
+        final PVCoordinates pviM = propagateInType(initialState, dP, OrbitParamsType.CIRCULAR,    PositionAngleType.MEAN);
+        final PVCoordinates pveM = propagateInType(initialState, dP, OrbitParamsType.EQUINOCTIAL, PositionAngleType.MEAN);
+        final PVCoordinates pvkM = propagateInType(initialState, dP, OrbitParamsType.KEPLERIAN,   PositionAngleType.MEAN);
 
-        final PVCoordinates pvcE = propagateInType(initialState, dP, OrbitType.CARTESIAN,   PositionAngleType.ECCENTRIC);
-        final PVCoordinates pviE = propagateInType(initialState, dP, OrbitType.CIRCULAR,    PositionAngleType.ECCENTRIC);
-        final PVCoordinates pveE = propagateInType(initialState, dP, OrbitType.EQUINOCTIAL, PositionAngleType.ECCENTRIC);
-        final PVCoordinates pvkE = propagateInType(initialState, dP, OrbitType.KEPLERIAN,   PositionAngleType.ECCENTRIC);
+        final PVCoordinates pvcE = propagateInType(initialState, dP, OrbitParamsType.CARTESIAN,   PositionAngleType.ECCENTRIC);
+        final PVCoordinates pviE = propagateInType(initialState, dP, OrbitParamsType.CIRCULAR,    PositionAngleType.ECCENTRIC);
+        final PVCoordinates pveE = propagateInType(initialState, dP, OrbitParamsType.EQUINOCTIAL, PositionAngleType.ECCENTRIC);
+        final PVCoordinates pvkE = propagateInType(initialState, dP, OrbitParamsType.KEPLERIAN,   PositionAngleType.ECCENTRIC);
 
-        final PVCoordinates pvcT = propagateInType(initialState, dP, OrbitType.CARTESIAN,   PositionAngleType.TRUE);
-        final PVCoordinates pviT = propagateInType(initialState, dP, OrbitType.CIRCULAR,    PositionAngleType.TRUE);
-        final PVCoordinates pveT = propagateInType(initialState, dP, OrbitType.EQUINOCTIAL, PositionAngleType.TRUE);
-        final PVCoordinates pvkT = propagateInType(initialState, dP, OrbitType.KEPLERIAN,   PositionAngleType.TRUE);
+        final PVCoordinates pvcT = propagateInType(initialState, dP, OrbitParamsType.CARTESIAN,   PositionAngleType.TRUE);
+        final PVCoordinates pviT = propagateInType(initialState, dP, OrbitParamsType.CIRCULAR,    PositionAngleType.TRUE);
+        final PVCoordinates pveT = propagateInType(initialState, dP, OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE);
+        final PVCoordinates pvkT = propagateInType(initialState, dP, OrbitParamsType.KEPLERIAN,   PositionAngleType.TRUE);
 
         Assertions.assertEquals(0, pvcM.getPosition().subtract(pveT.getPosition()).getNorm() / dP, 3.1);
         Assertions.assertEquals(0, pvcM.getVelocity().subtract(pveT.getVelocity()).getNorm() / dV, 2.1);
@@ -670,7 +643,7 @@ class NumericalPropagatorTest {
     }
 
     @Test
-    void testPropagationTypesHyperbolic() throws ParseException, IOException {
+    void testPropagationTypesHyperbolic() {
 
         SpacecraftState state =
             new SpacecraftState(new KeplerianOrbit(-10000000.0, 2.5, 0.3, 0, 0, 0.0,
@@ -687,16 +660,16 @@ class NumericalPropagatorTest {
         final PVCoordinates pv = state.getPVCoordinates();
         final double dP = 0.001;
         final double dV = state.getOrbit().getMu() * dP /
-                          (pv.getPosition().getNormSq() * pv.getVelocity().getNorm());
+                          (pv.getPosition().getNorm2Sq() * pv.getVelocity().getNorm());
 
-        final PVCoordinates pvcM = propagateInType(state, dP, OrbitType.CARTESIAN, PositionAngleType.MEAN);
-        final PVCoordinates pvkM = propagateInType(state, dP, OrbitType.KEPLERIAN, PositionAngleType.MEAN);
+        final PVCoordinates pvcM = propagateInType(state, dP, OrbitParamsType.CARTESIAN, PositionAngleType.MEAN);
+        final PVCoordinates pvkM = propagateInType(state, dP, OrbitParamsType.KEPLERIAN, PositionAngleType.MEAN);
 
-        final PVCoordinates pvcE = propagateInType(state, dP, OrbitType.CARTESIAN, PositionAngleType.ECCENTRIC);
-        final PVCoordinates pvkE = propagateInType(state, dP, OrbitType.KEPLERIAN, PositionAngleType.ECCENTRIC);
+        final PVCoordinates pvcE = propagateInType(state, dP, OrbitParamsType.CARTESIAN, PositionAngleType.ECCENTRIC);
+        final PVCoordinates pvkE = propagateInType(state, dP, OrbitParamsType.KEPLERIAN, PositionAngleType.ECCENTRIC);
 
-        final PVCoordinates pvcT = propagateInType(state, dP, OrbitType.CARTESIAN, PositionAngleType.TRUE);
-        final PVCoordinates pvkT = propagateInType(state, dP, OrbitType.KEPLERIAN, PositionAngleType.TRUE);
+        final PVCoordinates pvcT = propagateInType(state, dP, OrbitParamsType.CARTESIAN, PositionAngleType.TRUE);
+        final PVCoordinates pvkT = propagateInType(state, dP, OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE);
 
         Assertions.assertEquals(0, pvcM.getPosition().subtract(pvkT.getPosition()).getNorm() / dP, 0.4);
         Assertions.assertEquals(0, pvcM.getVelocity().subtract(pvkT.getVelocity()).getNorm() / dV, 0.6);
@@ -714,7 +687,7 @@ class NumericalPropagatorTest {
     }
 
     private PVCoordinates propagateInType(SpacecraftState state, double dP,
-                                          OrbitType type, PositionAngleType angle)
+                                          OrbitParamsType type, PositionAngleType angle)
         {
 
         final double dt = 3200;
@@ -726,7 +699,7 @@ class NumericalPropagatorTest {
         AdaptiveStepsizeIntegrator integrator =
                 new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]);
         NumericalPropagator newPropagator = new NumericalPropagator(integrator);
-        newPropagator.setOrbitType(type);
+        newPropagator.setOrbitParamsType(type);
         newPropagator.setPositionAngleType(angle);
         newPropagator.setInitialState(state);
         for (ForceModel force: propagator.getAllForceModels()) {
@@ -742,8 +715,8 @@ class NumericalPropagatorTest {
             propagator.setStepHandler(new OrekitStepHandler() {
                 private int countDown = 3;
                 private AbsoluteDate previousCall = null;
-                public void init(SpacecraftState s0, AbsoluteDate t) {
-                }
+
+                @Override
                 public void handleStep(OrekitStepInterpolator interpolator) {
                     if (previousCall != null) {
                         Assertions.assertTrue(interpolator.getCurrentState().getDate().compareTo(previousCall) < 0);
@@ -868,7 +841,7 @@ class NumericalPropagatorTest {
             });
             Assertions.fail("an exception should have been thrown");
         } catch (OrekitException oe) {
-            Assertions.assertEquals(oe.getSpecifier(), OrekitMessages.ADDITIONAL_STATE_NAME_ALREADY_IN_USE);
+            Assertions.assertEquals(OrekitMessages.ADDITIONAL_STATE_NAME_ALREADY_IN_USE, oe.getSpecifier());
         }
         try {
             propagator.addAdditionalDerivativesProvider(new AdditionalDerivativesProvider() {
@@ -886,7 +859,7 @@ class NumericalPropagatorTest {
             });
             Assertions.fail("an exception should have been thrown");
         } catch (OrekitException oe) {
-            Assertions.assertEquals(oe.getSpecifier(), OrekitMessages.ADDITIONAL_STATE_NAME_ALREADY_IN_USE);
+            Assertions.assertEquals(OrekitMessages.ADDITIONAL_STATE_NAME_ALREADY_IN_USE, oe.getSpecifier());
         }
         propagator.addAdditionalDataProvider(new AdditionalDataProvider<Double>() {
             public String getName() {
@@ -928,8 +901,24 @@ class NumericalPropagatorTest {
             this.eventHandler = eventHandler;
         }
 
+        @Override
+        public EventFunction getEventFunction() {
+            return new EventFunction() {
+                @Override
+                public double value(SpacecraftState state) {
+                    return state.getAdditionalState("linear")[0] - 3.0;
+                }
+
+                @Override
+                public boolean dependsOnMainVariablesOnly() {
+                    return false;
+                }
+            };
+        }
+
+        @Override
         public double g(SpacecraftState s) {
-            return s.getAdditionalState("linear")[0] - 3.0;
+            return getEventFunction().value(s);
         }
 
         @Override
@@ -963,6 +952,7 @@ class NumericalPropagatorTest {
         propagator.setInitialState(propagator.getInitialState().addAdditionalData("linear", 1.5));
 
         CheckingHandler checking = new CheckingHandler(Action.RESET_STATE) {
+            @Override
             public SpacecraftState resetState(EventDetector detector, SpacecraftState oldState)
                 {
                 return oldState.addAdditionalData("linear", oldState.getAdditionalState("linear")[0] * 2);
@@ -982,12 +972,10 @@ class NumericalPropagatorTest {
     }
 
     @Test
-    void testEventDetectionBug() throws IOException, ParseException {
+    void testEventDetectionBug() {
 
         TimeScale utc = TimeScalesFactory.getUTC();
         AbsoluteDate initialDate = new AbsoluteDate(2005, 1, 1, 0, 0, 0.0, utc);
-        double duration = 100000.;
-        AbsoluteDate endDate = new AbsoluteDate(initialDate, duration);
 
         // Initialization of the frame EME2000
         Frame EME2000 = FramesFactory.getEME2000();
@@ -1003,8 +991,8 @@ class NumericalPropagatorTest {
                                                          initialDate, mu);
 
 
-        duration = geo.getKeplerianPeriod();
-        endDate = new AbsoluteDate(initialDate, duration);
+        double duration = geo.getKeplerianPeriod();
+        AbsoluteDate endDate = new AbsoluteDate(initialDate, duration);
 
         // Numerical Integration
         final double minStep  = 0.001;
@@ -1024,7 +1012,7 @@ class NumericalPropagatorTest {
         double mass = 1000.;
         SpacecraftState initialState = new SpacecraftState(geo).withMass(mass);
         propagator.setInitialState(initialState);
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
 
 
         // Set the events Detectors
@@ -1042,13 +1030,13 @@ class NumericalPropagatorTest {
     }
 
     @Test
-    void testEphemerisGenerationIssue14() throws IOException {
+    void testEphemerisGenerationIssue14() {
 
         // Propagation of the initial at t + dt
         final double dt = 3200;
         propagator.getInitialState();
 
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         final EphemerisGenerator generator = propagator.getEphemerisGenerator();
         propagator.propagate(initDate.shiftedBy(dt));
         final BoundedPropagator ephemeris1 = generator.getGeneratedEphemeris();
@@ -1100,7 +1088,7 @@ class NumericalPropagatorTest {
         });
         propagator.setInitialState(propagator.getInitialState().addAdditionalData("extra", 1.5));
 
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         final EphemerisGenerator generator = propagator.getEphemerisGenerator();
         propagator.propagate(initDate.shiftedBy(dt));
         final BoundedPropagator ephemeris1 = generator.getGeneratedEphemeris();
@@ -1143,7 +1131,7 @@ class NumericalPropagatorTest {
                                              FramesFactory.getTOD(false),
                                              new AbsoluteDate(2003, 5, 6, TimeScalesFactory.getUTC()),
                                              Constants.EIGEN5C_EARTH_MU);
-            ToleranceProvider.of(CartesianToleranceProvider.of(1)).getTolerances(orbit, OrbitType.KEPLERIAN);
+            ToleranceProvider.of(CartesianToleranceProvider.of(1)).getTolerances(orbit, OrbitParamsType.KEPLERIAN);
             Assertions.fail("an exception should have been thrown");
         } catch (OrekitException pe) {
             Assertions.assertEquals(OrekitMessages.SINGULAR_JACOBIAN_FOR_ORBIT_TYPE, pe.getSpecifier());
@@ -1206,7 +1194,7 @@ class NumericalPropagatorTest {
     }
 
     @Test
-    void testParallelismIssue258() throws InterruptedException, ExecutionException, FileNotFoundException {
+    void testParallelismIssue258() {
 
         Utils.setDataRoot("regular-data:atmosphere:potential/grgs-format");
         GravityFieldFactory.addPotentialCoefficientsReader(new GRGSFormatReader("grim4s4_gr", true));
@@ -1216,21 +1204,21 @@ class NumericalPropagatorTest {
         final double a = 24396159; // semi major axis in meters
         final double e = 0.72831215; // eccentricity
         final double i = FastMath.toRadians(7); // inclination
-        final double omega = FastMath.toRadians(180); // perigee argument
+        final double omega = FastMath.toRadians(180); // periapsis argument
         final double raan = FastMath.toRadians(261); // right ascension of ascending node
         final double lM = 0; // mean anomaly
         final Frame inertialFrame = FramesFactory.getEME2000();
         final TimeScale utc = TimeScalesFactory.getUTC();
-        final AbsoluteDate initialDate = new AbsoluteDate(2003, 1, 1, 00, 00, 00.000, utc);
+        final AbsoluteDate initialDate = new AbsoluteDate(2003, 1, 1, 0, 0, 0.000, utc);
         final Orbit initialOrbit = new CartesianOrbit( new KeplerianOrbit(a, e, i, omega, raan, lM, PositionAngleType.MEAN,
                                                                           inertialFrame, initialDate, mu));
         final SpacecraftState initialState = new SpacecraftState(initialOrbit).withMass( 1000);
 
         // initialize the testing points
-        final List<SpacecraftState> states = new ArrayList<SpacecraftState>();
-        final NumericalPropagator propagator = createPropagator(initialState, OrbitType.CARTESIAN, PositionAngleType.TRUE);
+        final List<SpacecraftState> states = new ArrayList<>();
+        final NumericalPropagator propagator = createPropagator(initialState, OrbitParamsType.CARTESIAN, PositionAngleType.TRUE);
         final double samplingStep = 10000.0;
-        propagator.setStepHandler(samplingStep, state -> states.add(state));
+        propagator.setStepHandler(samplingStep, states::add);
         propagator.propagate(initialDate.shiftedBy(5 * samplingStep));
 
         // compute reference errors, using serial computation in a for loop
@@ -1254,7 +1242,7 @@ class NumericalPropagatorTest {
         };
 
         // serial propagation using Stream
-        states.stream().forEach(checker);
+        states.forEach(checker);
 
         // parallel propagation using parallelStream
         states.parallelStream().forEach(checker);
@@ -1263,221 +1251,221 @@ class NumericalPropagatorTest {
 
     @Test
     void testShiftKeplerianEllipticTrueWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.KEPLERIAN, PositionAngleType.TRUE, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftKeplerianEllipticTrueWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftKeplerianEllipticEccentricWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.KEPLERIAN, PositionAngleType.ECCENTRIC, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.ECCENTRIC, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftKeplerianEllipticEcentricWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.KEPLERIAN, PositionAngleType.ECCENTRIC, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.ECCENTRIC, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftKeplerianEllipticMeanWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.KEPLERIAN, PositionAngleType.MEAN, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.MEAN, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftKeplerianEllipticMeanWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.KEPLERIAN, PositionAngleType.MEAN, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.MEAN, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftKeplerianHyperbolicTrueWithoutDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.KEPLERIAN, PositionAngleType.TRUE, false,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, false,
                     0.484, 1.94, 12.1, 48.3, 108.5);
     }
 
     @Test
     void testShiftKeplerianHyperbolicTrueWithDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.KEPLERIAN, PositionAngleType.TRUE, true,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE, true,
                     1.38e-4, 1.10e-3, 1.72e-2, 1.37e-1, 4.62e-1);
     }
 
     @Test
     void testShiftKeplerianHyperbolicEccentricWithoutDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.KEPLERIAN, PositionAngleType.ECCENTRIC, false,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.ECCENTRIC, false,
                     0.484, 1.94, 12.1, 48.3, 108.5);
     }
 
     @Test
     void testShiftKeplerianHyperbolicEcentricWithDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.KEPLERIAN, PositionAngleType.ECCENTRIC, true,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.ECCENTRIC, true,
                     1.38e-4, 1.10e-3, 1.72e-2, 1.37e-1, 4.62e-1);
     }
 
     @Test
     void testShiftKeplerianHyperbolicMeanWithoutDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.KEPLERIAN, PositionAngleType.MEAN, false,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.MEAN, false,
                     0.484, 1.94, 12.1, 48.3, 108.5);
     }
 
     @Test
     void testShiftKeplerianHyperbolicMeanWithDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.KEPLERIAN, PositionAngleType.MEAN, true,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.KEPLERIAN, PositionAngleType.MEAN, true,
                     1.38e-4, 1.10e-3, 1.72e-2, 1.37e-1, 4.62e-1);
     }
 
     @Test
     void testShiftCartesianEllipticTrueWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CARTESIAN, PositionAngleType.TRUE, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftCartesianEllipticTrueWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CARTESIAN, PositionAngleType.TRUE, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftCartesianEllipticEccentricWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CARTESIAN, PositionAngleType.ECCENTRIC, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.ECCENTRIC, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftCartesianEllipticEcentricWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CARTESIAN, PositionAngleType.ECCENTRIC, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.ECCENTRIC, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftCartesianEllipticMeanWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CARTESIAN, PositionAngleType.MEAN, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.MEAN, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftCartesianEllipticMeanWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CARTESIAN, PositionAngleType.MEAN, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.MEAN, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftCartesianHyperbolicTrueWithoutDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.CARTESIAN, PositionAngleType.TRUE, false,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, false,
                     0.48, 1.93, 12.1, 48.3, 108.5);
     }
 
     @Test
     void testShiftCartesianHyperbolicTrueWithDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.CARTESIAN, PositionAngleType.TRUE, true,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.TRUE, true,
                     1.38e-4, 1.10e-3, 1.72e-2, 1.37e-1, 4.62e-1);
     }
 
     @Test
     void testShiftCartesianHyperbolicEccentricWithoutDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.CARTESIAN, PositionAngleType.ECCENTRIC, false,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.ECCENTRIC, false,
                     0.48, 1.93, 12.1, 48.3, 108.5);
     }
 
     @Test
     void testShiftCartesianHyperbolicEcentricWithDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.CARTESIAN, PositionAngleType.ECCENTRIC, true,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.ECCENTRIC, true,
                     1.38e-4, 1.10e-3, 1.72e-2, 1.37e-1, 4.62e-1);
     }
 
     @Test
     void testShiftCartesianHyperbolicMeanWithoutDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.CARTESIAN, PositionAngleType.MEAN, false,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.MEAN, false,
                     0.48, 1.93, 12.1, 48.3, 108.5);
     }
 
     @Test
     void testShiftCartesianHyperbolicMeanWithDerivatives() {
-        doTestShift(createHyperbolicOrbit(), OrbitType.CARTESIAN, PositionAngleType.MEAN, true,
+        doTestShift(createHyperbolicOrbit(), OrbitParamsType.CARTESIAN, PositionAngleType.MEAN, true,
                     1.38e-4, 1.10e-3, 1.72e-2, 1.37e-1, 4.62e-1);
     }
 
     @Test
     void testShiftCircularTrueWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CIRCULAR, PositionAngleType.TRUE, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CIRCULAR, PositionAngleType.TRUE, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftCircularTrueWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CIRCULAR, PositionAngleType.TRUE, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CIRCULAR, PositionAngleType.TRUE, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftCircularEccentricWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CIRCULAR, PositionAngleType.ECCENTRIC, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CIRCULAR, PositionAngleType.ECCENTRIC, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftCircularEcentricWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CIRCULAR, PositionAngleType.ECCENTRIC, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CIRCULAR, PositionAngleType.ECCENTRIC, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftCircularMeanWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CIRCULAR, PositionAngleType.MEAN, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CIRCULAR, PositionAngleType.MEAN, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftCircularMeanWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.CIRCULAR, PositionAngleType.MEAN, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.CIRCULAR, PositionAngleType.MEAN, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftEquinoctialTrueWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftEquinoctialTrueWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.EQUINOCTIAL, PositionAngleType.TRUE, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftEquinoctialEccentricWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.EQUINOCTIAL, PositionAngleType.ECCENTRIC, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.EQUINOCTIAL, PositionAngleType.ECCENTRIC, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftEquinoctialEcentricWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.EQUINOCTIAL, PositionAngleType.ECCENTRIC, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.EQUINOCTIAL, PositionAngleType.ECCENTRIC, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
     @Test
     void testShiftEquinoctialMeanWithoutDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.EQUINOCTIAL, PositionAngleType.MEAN, false,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.EQUINOCTIAL, PositionAngleType.MEAN, false,
                     18.1, 72.0, 437.3, 1601.1, 3141.8);
     }
 
     @Test
     void testShiftEquinoctialMeanWithDerivatives() {
-        doTestShift(createEllipticOrbit(), OrbitType.EQUINOCTIAL, PositionAngleType.MEAN, true,
+        doTestShift(createEllipticOrbit(), OrbitParamsType.EQUINOCTIAL, PositionAngleType.MEAN, true,
                     1.14, 9.1, 140.3, 1066.7, 3306.9);
     }
 
-    private static void doTestShift(final CartesianOrbit orbit, final OrbitType orbitType,
+    private static void doTestShift(final CartesianOrbit orbit, final OrbitParamsType orbitParamsType,
                                     final PositionAngleType angleType, final boolean withDerivatives,
                                     final double error60s, final double error120s,
                                     final double error300s, final double error600s,
@@ -1486,12 +1474,12 @@ class NumericalPropagatorTest {
 
         Utils.setDataRoot("regular-data:atmosphere:potential/grgs-format");
         GravityFieldFactory.addPotentialCoefficientsReader(new GRGSFormatReader("grim4s4_gr", true));
-        final NumericalPropagator np = createPropagator(new SpacecraftState(orbit), orbitType, angleType);
+        final NumericalPropagator np = createPropagator(new SpacecraftState(orbit), orbitParamsType, angleType);
 
         // the reference date for shifts is set at 60s, so the propagator can provide derivatives if needed
         // (derivatives are not available in the initial orbit)
         final AbsoluteDate reference = orbit.getDate().shiftedBy(60.0);
-        final ShiftChecker checker   = new ShiftChecker(withDerivatives, orbitType, angleType,
+        final ShiftChecker checker   = new ShiftChecker(withDerivatives, orbitParamsType, angleType,
                                                         error60s,
                                                         error120s, error300s,
                                                         error600s, error900s);
@@ -1510,7 +1498,7 @@ class NumericalPropagatorTest {
     private static class ShiftChecker implements EventHandler {
 
         private final boolean       withDerivatives;
-        private final OrbitType     orbitType;
+        private final OrbitParamsType orbitParamsType;
         private final PositionAngleType angleType;
         private final double        error60s;
         private final double        error120s;
@@ -1519,12 +1507,12 @@ class NumericalPropagatorTest {
         private final double        error900s;
         private SpacecraftState     referenceState;
 
-        ShiftChecker(final boolean withDerivatives, final OrbitType orbitType,
+        ShiftChecker(final boolean withDerivatives, final OrbitParamsType orbitParamsType,
                      final PositionAngleType angleType, final double error60s,
                      final double error120s, final double error300s,
                      final double error600s, final double error900s) {
             this.withDerivatives = withDerivatives;
-            this.orbitType       = orbitType;
+            this.orbitParamsType = orbitParamsType;
             this.angleType       = angleType;
             this.error60s        = error60s;
             this.error120s       = error120s;
@@ -1545,8 +1533,8 @@ class NumericalPropagatorTest {
                     // remove derivatives, to check accuracy of the shiftedBy method decreases without them
                     final double[] stateVector = new double[6];
                     final Orbit o = s.getOrbit();
-                    orbitType.mapOrbitToArray(o, angleType, stateVector, null);
-                    final Orbit fixedOrbit = orbitType.mapArrayToOrbit(stateVector, null, angleType,
+                    orbitParamsType.mapOrbitToArray(o, angleType, stateVector, null);
+                    final Orbit fixedOrbit = orbitParamsType.mapArrayToOrbit(stateVector, null, angleType,
                                                                        o.getDate(), o.getMu(), o.getFrame());
                     referenceState = new SpacecraftState(fixedOrbit, s.getAttitude()).withMass(s.getMass());
                 }
@@ -1698,8 +1686,9 @@ class NumericalPropagatorTest {
         final Orbit initialOrbit = new KeplerianOrbit(8000000.0, 0.01, 0.87, 2.44, 0.21, -1.05, PositionAngleType.MEAN,
                                            eme2000,
                                            date, Constants.EIGEN5C_EARTH_MU);
-        NumericalPropagatorBuilder builder = new NumericalPropagatorBuilder(initialOrbit,
-                new DormandPrince853IntegratorBuilder(0.02, 0.2, 1.), PositionAngleType.TRUE, 10);
+        NumericalPropagatorBuilder builder =
+            new NumericalPropagatorBuilder(initialOrbit.factory(PositionAngleType.TRUE, 10),
+                                           new DormandPrince853IntegratorBuilder(0.02, 0.2, 1.));
         NumericalPropagator propagator = (NumericalPropagator) builder.buildPropagator();
 
         IntStream.
@@ -1762,7 +1751,7 @@ class NumericalPropagatorTest {
         Utils.setDataRoot("regular-data:atmosphere:potential/grgs-format");
         GravityFieldFactory.addPotentialCoefficientsReader(new GRGSFormatReader("grim4s4_gr", true));
 
-        final NumericalPropagator propag = createPropagator(initialState, OrbitType.KEPLERIAN, PositionAngleType.TRUE);
+        final NumericalPropagator propag = createPropagator(initialState, OrbitParamsType.KEPLERIAN, PositionAngleType.TRUE);
 
         // Stop condition
         final double convergenceThreshold = 1e-9;
@@ -1831,11 +1820,6 @@ class NumericalPropagatorTest {
             }
 
             @Override
-            public boolean dependsOnPositionOnly() {
-                return false;
-            }
-
-            @Override
             public Vector3D acceleration(SpacecraftState s, double[] parameters) {
                 return Vector3D.ZERO;
             }
@@ -1843,11 +1827,6 @@ class NumericalPropagatorTest {
             @Override
             public <T extends CalculusFieldElement<T>> FieldVector3D<T> acceleration(FieldSpacecraftState<T> s, T[] parameters) {
                 return null; // not used
-            }
-
-            @Override
-            public List<ParameterDriver> getParametersDrivers() {
-                return new ArrayList<>();
             }
         };
     }
@@ -1891,7 +1870,7 @@ class NumericalPropagatorTest {
     private static double[] recomputeFollowing(final int startIndex, List<SpacecraftState> allPoints)
         {
         SpacecraftState startState = allPoints.get(startIndex);
-        NumericalPropagator innerPropagator = createPropagator(startState, OrbitType.CARTESIAN, PositionAngleType.TRUE);
+        NumericalPropagator innerPropagator = createPropagator(startState, OrbitParamsType.CARTESIAN, PositionAngleType.TRUE);
         double[] errors = new double[allPoints.size() - startIndex - 1];
         for (int endIndex = startIndex + 1; endIndex < allPoints.size(); ++endIndex) {
             final TimeStampedPVCoordinates reference  = allPoints.get(endIndex).getPVCoordinates();
@@ -1902,7 +1881,7 @@ class NumericalPropagatorTest {
     }
 
     private synchronized static NumericalPropagator createPropagator(SpacecraftState spacecraftState,
-                                                                     OrbitType orbitType, PositionAngleType angleType)
+                                                                     OrbitParamsType orbitParamsType, PositionAngleType angleType)
         {
 
         final double minStep                         = 0.001;
@@ -1916,10 +1895,10 @@ class NumericalPropagatorTest {
 
         // propagator main configuration
         final double[][] tol           = ToleranceProvider.of(CartesianToleranceProvider.of(positionTolerance))
-                .getTolerances(spacecraftState.getOrbit(), orbitType);
+                .getTolerances(spacecraftState.getOrbit(), orbitParamsType);
         final ODEIntegrator integrator = new DormandPrince853Integrator(minStep, maxStep, tol[0], tol[1]);
         final NumericalPropagator np   = new NumericalPropagator(integrator);
-        np.setOrbitType(orbitType);
+        np.setOrbitParamsType(orbitParamsType);
         np.setPositionAngleType(angleType);
         np.setInitialState(spacecraftState);
 
@@ -1939,7 +1918,8 @@ class NumericalPropagatorTest {
                         new MarshallSolarActivityFutureEstimation("Jan2000F10-edited-data\\.txt",
                                                                   MarshallSolarActivityFutureEstimation.StrengthLevel.AVERAGE);
         DTM2000 atmosphere = new DTM2000(msafe, CelestialBodyFactory.getSun(), earth);
-        np.addForceModel(new DragForce(atmosphere, new IsotropicDrag(spacecraftArea, spacecraftDragCoefficient)));
+        np.addForceModel(new DragForce(atmosphere,
+                                       new IsotropicDragBuilder(spacecraftArea).addDragCoeff(spacecraftDragCoefficient).build()));
 
         // solar radiation pressure
         np.addForceModel(new SolarRadiationPressure(CelestialBodyFactory.getSun(), earth,
@@ -1998,11 +1978,6 @@ class NumericalPropagatorTest {
             }
 
             @Override
-            public boolean dependsOnPositionOnly() {
-                return false;
-            }
-
-            @Override
             public Vector3D acceleration(SpacecraftState s, double[] parameters) {
                 return Vector3D.ZERO;
             }
@@ -2012,10 +1987,6 @@ class NumericalPropagatorTest {
                 return null;
             }
 
-            @Override
-            public List<ParameterDriver> getParametersDrivers() {
-                return Collections.emptyList();
-            }
         };
         final List<ForceModel> forceModels = new ArrayList<>();
         forceModels.add(dummyForceDependingOnRates);
@@ -2058,12 +2029,12 @@ class NumericalPropagatorTest {
 
     private Attitude createAttitudeWithNonZeroRates(final AbsoluteDate date, final Frame frame) {
         final AngularCoordinates angularCoordinates = new AngularCoordinates(Rotation.IDENTITY,
-                Vector3D.PLUS_K, Vector3D.MINUS_I);
+                                                                             Vector3D.PLUS_K, Vector3D.MINUS_I);
         return new Attitude(date, frame, angularCoordinates);
     }
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         Utils.setDataRoot("regular-data:potential/shm-format");
         GravityFieldFactory.addPotentialCoefficientsReader(new SHMFormatReader("^eigen_cg03c_coef$", false));
         mu  = GravityFieldFactory.getUnnormalizedProvider(0, 0).getMu();
@@ -2074,7 +2045,7 @@ class NumericalPropagatorTest {
                                                  FramesFactory.getEME2000(), initDate, mu);
         initialState = new SpacecraftState(orbit);
         double[][] tolerance = ToleranceProvider.of(CartesianToleranceProvider.of(0.001)).getTolerances(orbit,
-                OrbitType.EQUINOCTIAL, PositionAngleType.TRUE);
+                OrbitParamsType.EQUINOCTIAL, PositionAngleType.TRUE);
         AdaptiveStepsizeIntegrator integrator =
                 new DormandPrince853Integrator(0.001, 200, tolerance[0], tolerance[1]);
         integrator.setInitialStepSize(60);
@@ -2083,7 +2054,7 @@ class NumericalPropagatorTest {
     }
 
     @AfterEach
-    public void tearDown() {
+    void tearDown() {
         initDate = null;
         initialState = null;
         propagator = null;
@@ -2094,11 +2065,6 @@ class NumericalPropagatorTest {
      * methods they want.
      */
     private static class ForceModelAdapter implements ForceModel {
-
-        @Override
-        public boolean dependsOnPositionOnly() {
-            return false;
-        }
 
         @Override
         public boolean isSupported(String name) {
@@ -2140,10 +2106,6 @@ class NumericalPropagatorTest {
             return Stream.empty();
         }
 
-        @Override
-        public List<ParameterDriver> getParametersDrivers() {
-            return Collections.emptyList();
-        }
     }
 
 }

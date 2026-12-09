@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Romain Serra
+/* Copyright 2022-2026 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -53,7 +53,7 @@ class FieldCartesianAdjointDerivativesProviderTest {
         final FieldSpacecraftState<Binary64> mockedState = Mockito.mock(FieldSpacecraftState.class);
         Mockito.when(mockedState.isOrbitDefined()).thenReturn(true);
         final FieldOrbit<Binary64> mockedOrbit = Mockito.mock(FieldOrbit.class);
-        Mockito.when(mockedOrbit.getType()).thenReturn(OrbitType.EQUINOCTIAL);
+        Mockito.when(mockedOrbit.getType()).thenReturn(OrbitParamsType.EQUINOCTIAL);
         Mockito.when(mockedState.getOrbit()).thenReturn(mockedOrbit);
         // WHEN
         Assertions.assertThrows(OrekitException.class, () -> derivativesProvider.init(mockedState, null));
@@ -69,11 +69,11 @@ class FieldCartesianAdjointDerivativesProviderTest {
                 new FieldUnboundedCartesianEnergyNeglectingMass<>(name, field), new CartesianAdjointKeplerianTerm(mu));
         final ClassicalRungeKuttaFieldIntegrator<Binary64> integrator = new ClassicalRungeKuttaFieldIntegrator<>(field,
                 Binary64.ONE.multiply(100.));
-        final FieldNumericalPropagator<Binary64> propagator = new FieldNumericalPropagator<>(field, integrator);
+        final FieldNumericalPropagator<Binary64> propagator = new FieldNumericalPropagator<>(integrator);
         final Orbit orbit = new CartesianOrbit(new PVCoordinates(new Vector3D(7e6, 1e3, 0), new Vector3D(10., 7e3, -200)),
                 FramesFactory.getGCRF(), AbsoluteDate.ARBITRARY_EPOCH, mu);
         final FieldSpacecraftState<Binary64> initialState = new FieldSpacecraftState<>(field, new SpacecraftState(orbit));
-        propagator.setOrbitType(OrbitType.CARTESIAN);
+        propagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         propagator.setInitialState(initialState.addAdditionalData(name, MathArrays.buildArray(field, 6)));
         propagator.addAdditionalDerivativesProvider(derivativesProvider);
         // WHEN

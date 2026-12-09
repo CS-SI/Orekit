@@ -16,6 +16,9 @@
  */
 package org.orekit.frames;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.hipparchus.util.Binary64;
 import org.hipparchus.util.Binary64Field;
 import org.junit.jupiter.api.Assertions;
@@ -25,6 +28,7 @@ import org.orekit.Utils;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.DateComponents;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
@@ -37,7 +41,7 @@ public class EOPHistoryTest {
         AbsoluteDate date = new AbsoluteDate(2004, 1, 4, TimeScalesFactory.getUTC());
         EOPHistory eopHistory = FramesFactory.getEOPHistory(IERSConventions.IERS_2010, true);
         double dt = eopHistory.getUT1MinusUTC(date);
-        Assertions.assertEquals(EopDataType.UNKNOWN, eopHistory.getEopDataType(date));
+        Assertions.assertEquals(EopDataType.FINAL, eopHistory.getEopDataType(date));
         Assertions.assertEquals(-0.3906070, dt, 1.0e-10);
     }
 
@@ -49,7 +53,7 @@ public class EOPHistoryTest {
             AbsoluteDate date = endDate.shiftedBy(t);
             double dt = history.getUT1MinusUTC(date);
             if (t <= 0) {
-                Assertions.assertEquals(EopDataType.UNKNOWN, history.getEopDataType(date));
+                Assertions.assertEquals(EopDataType.FINAL, history.getEopDataType(date));
                 Assertions.assertTrue(dt < 0.29236);
                 Assertions.assertTrue(dt > 0.29233);
             } else {
@@ -143,6 +147,159 @@ public class EOPHistoryTest {
             Assertions.assertEquals(0.0, interpolationErrorYp,  1.5e-9);  // arcseconds
         }
 
+    }
+
+    @Test
+    public void testCombineIncompatibleEntries() {
+        final DateComponents dateA    = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56557);
+        final EOPOrigin      originAT = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56561), "A");
+        final EOPOrigin      originAN = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56571), "A");
+        final EOPOrigin      originAC = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56581), "A");
+        final DateComponents dateB    = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56562);
+        final EOPOrigin      originBT = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56568), "B");
+        final EOPOrigin      originBN = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56578), "B");
+        final EOPOrigin      originBC = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56588), "B");
+        try {
+            final EOPEntry entryA =
+                new EOPEntry(dateA.getMJD(), 1.0e-3, 1.0e-3,
+                             1.0e-3, 1.0e-3, 1.0e-3, 1.0e-3,
+                             1.0e-3, 1.0e-3, 1.0e-3, 1.0e-3,
+                             ITRFVersion.ITRF_2020,
+                             new AbsoluteDate(dateA, TimeScalesFactory.getUTC()), EopDataType.RAPID,
+                             originAT, originAN, originAC);
+            final EOPEntry entryB =
+                new EOPEntry(dateB.getMJD(), 2.0e-3, 2.0e-3,
+                             2.0e-3, 2.0e-3, 2.0e-3, 2.0e-3,
+                             2.0e-3, 2.0e-3, 2.0e-3, 2.0e-3,
+                             ITRFVersion.ITRF_2014,
+                             new AbsoluteDate(dateB, TimeScalesFactory.getUTC()), EopDataType.FINAL,
+                             originBT, originBN, originBC);
+            new EOPEntry(entryA, entryB);
+            Assertions.fail("an exception should have been thrown");
+        } catch (OrekitException oe) {
+            Assertions.assertEquals(OrekitMessages.INCOMPATIBLE_EARTH_ORIENTATION_PARAMETERS, oe.getSpecifier());
+            Assertions.assertEquals(dateA, oe.getParts()[0]);
+            Assertions.assertEquals(dateB, oe.getParts()[1]);
+        }
+    }
+
+    @Test
+    public void testCombineChronological() {
+        final DateComponents date     = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56557);
+        final EOPOrigin      originAT = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56561), "A");
+        final EOPOrigin      originAN = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56571), "A");
+        final EOPOrigin      originAC = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56581), "A");
+        final EOPOrigin      originBT = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56568), "B");
+        final EOPOrigin      originBN = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56578), "B");
+        final EOPOrigin      originBC = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56588), "B");
+        final EOPEntry entryA =
+            new EOPEntry(date.getMJD(), 1.0e-3, 1.0e-3,
+                         Double.NaN, 1.0e-3, Double.NaN, 1.0e-3,
+                         1.0e-3, 1.0e-3, 1.0e-3, 1.0e-3,
+                         ITRFVersion.ITRF_2020,
+                         new AbsoluteDate(date, TimeScalesFactory.getUTC()), EopDataType.RAPID,
+                         originAT, originAN, originAC);
+        final EOPEntry entryB =
+            new EOPEntry(date.getMJD(), 2.0e-3, 2.0e-3,
+                         2.0e-3, Double.NaN, Double.NaN, 2.0e-3,
+                         2.0e-3, 2.0e-3, 2.0e-3, 2.0e-3,
+                         ITRFVersion.ITRF_2014,
+                         new AbsoluteDate(date, TimeScalesFactory.getUTC()), EopDataType.FINAL,
+                         originBT, originBN, originBC);
+        final EOPEntry combined = new EOPEntry(entryA, entryB);
+        Assertions.assertEquals(date.getMJD(), combined.getMjd());
+        Assertions.assertEquals(new AbsoluteDate(date, TimeScalesFactory.getUTC()), combined.getDate());
+        Assertions.assertEquals(entryB.getUT1MinusUTC(), combined.getUT1MinusUTC(), 1.0e-15);
+        Assertions.assertEquals(entryB.getLOD(),         combined.getLOD(),         1.0e-15);
+        Assertions.assertEquals(entryB.getX(),           combined.getX(),           1.0e-15);
+        Assertions.assertEquals(entryA.getY(),           combined.getY(),           1.0e-15);
+        Assertions.assertTrue(Double.isNaN(entryB.getXRate()));
+        Assertions.assertEquals(entryB.getYRate(),       combined.getYRate(),       1.0e-15);
+        Assertions.assertEquals(entryB.getDdPsi(),       combined.getDdPsi(),       1.0e-15);
+        Assertions.assertEquals(entryB.getDdEps(),       combined.getDdEps(),       1.0e-15);
+        Assertions.assertEquals(entryB.getDx(),          combined.getDx(),          1.0e-15);
+        Assertions.assertEquals(entryB.getDy(),          combined.getDy(),          1.0e-15);
+        Assertions.assertEquals(entryB.getITRFType(),    combined.getITRFType());
+        Assertions.assertEquals(entryB.getEopDataType(), combined.getEopDataType());
+        Assertions.assertEquals(originBT,                combined.getDtOrigin());
+        Assertions.assertEquals(originBN,                combined.getNutOrigin());
+        Assertions.assertEquals(originBC,                combined.getCipOrigin());
+    }
+
+    @Test
+    public void testCombineReverseChronological() {
+        final DateComponents date     = new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56557);
+        final EOPOrigin      originAT = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56561), "A");
+        final EOPOrigin      originAN = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56571), "A");
+        final EOPOrigin      originAC = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56581), "A");
+        final EOPOrigin      originBT = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56568), "B");
+        final EOPOrigin      originBN = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56578), "B");
+        final EOPOrigin      originBC = new EOPOrigin(new DateComponents(DateComponents.MODIFIED_JULIAN_EPOCH, 56588), "B");
+        final EOPEntry entryA =
+            new EOPEntry(date.getMJD(), 1.0e-3, 1.0e-3,
+                         Double.NaN, 1.0e-3, Double.NaN, 1.0e-3,
+                         1.0e-3, 1.0e-3, 1.0e-3, 1.0e-3,
+                         ITRFVersion.ITRF_2020,
+                         new AbsoluteDate(date, TimeScalesFactory.getUTC()), EopDataType.RAPID,
+                         originAT, originAN, originAC);
+        final EOPEntry entryB =
+            new EOPEntry(date.getMJD(), 2.0e-3, 2.0e-3,
+                         2.0e-3, Double.NaN, Double.NaN, 2.0e-3,
+                         2.0e-3, 2.0e-3, 2.0e-3, 2.0e-3,
+                         ITRFVersion.ITRF_2014,
+                         new AbsoluteDate(date, TimeScalesFactory.getUTC()), EopDataType.FINAL,
+                         originBT, originBN, originBC);
+        final EOPEntry combined = new EOPEntry(entryB, entryA);
+        Assertions.assertEquals(date.getMJD(), combined.getMjd());
+        Assertions.assertEquals(new AbsoluteDate(date, TimeScalesFactory.getUTC()), combined.getDate());
+        Assertions.assertEquals(entryB.getUT1MinusUTC(), combined.getUT1MinusUTC(), 1.0e-15);
+        Assertions.assertEquals(entryB.getLOD(),         combined.getLOD(),         1.0e-15);
+        Assertions.assertEquals(entryB.getX(),           combined.getX(),           1.0e-15);
+        Assertions.assertEquals(entryA.getY(),           combined.getY(),           1.0e-15);
+        Assertions.assertTrue(Double.isNaN(entryB.getXRate()));
+        Assertions.assertEquals(entryB.getYRate(),       combined.getYRate(),       1.0e-15);
+        Assertions.assertEquals(entryB.getDdPsi(),       combined.getDdPsi(),       1.0e-15);
+        Assertions.assertEquals(entryB.getDdEps(),       combined.getDdEps(),       1.0e-15);
+        Assertions.assertEquals(entryB.getDx(),          combined.getDx(),          1.0e-15);
+        Assertions.assertEquals(entryB.getDy(),          combined.getDy(),          1.0e-15);
+        Assertions.assertEquals(entryB.getITRFType(),    combined.getITRFType());
+        Assertions.assertEquals(entryB.getEopDataType(), combined.getEopDataType());
+        Assertions.assertEquals(originBT,                combined.getDtOrigin());
+        Assertions.assertEquals(originBN,                combined.getNutOrigin());
+        Assertions.assertEquals(originBC,                combined.getCipOrigin());
+    }
+
+    /**
+     * Tests that missing LOD when constructing {@link EOPHistory} produces
+     * correct LOD scaled by JULIAN_DAY, for #2026
+     */
+    @Test
+    public void testMissingLOD() {
+        DateComponents start = new DateComponents(2004, 1, 4);
+        EOPOrigin origin = new EOPOrigin(start, "test");
+
+        // Construct a history where the LOD is obviously known (in this case, 0.001s)
+        List<EOPEntry> entries = new ArrayList<>();
+        for (int i = 0; i < 4; ++i) {
+            DateComponents day = new DateComponents(start, i);
+            entries.add(new EOPEntry(day.getMJD(), -i * 0.001, Double.NaN,
+                                     0.0, 0.0, 0.0, 0.0,
+                                     0.0, 0.0, 0.0, 0.0,
+                                     ITRFVersion.ITRF_2020,
+                                     new AbsoluteDate(day, TimeScalesFactory.getUTC()), EopDataType.FINAL,
+                                     origin, origin, origin));
+        }
+        EOPHistory history = new EOPHistory(IERSConventions.IERS_2010,
+                                                  EOPHistory.DEFAULT_INTERPOLATION_DEGREE,
+                                                  entries, true);
+
+        // Check both sample dates and interpolated dates, with tidal corrections disabled
+        // We use a tolerance of 1.0e-12 since the input is linearly exact, so only
+        // floating point rounding would affect outcome
+        for (double days = 0; days <= 3; days += 0.5) {
+            AbsoluteDate date = entries.get(0).getDate().shiftedBy(days * Constants.JULIAN_DAY);
+            Assertions.assertEquals(0.001, history.getLOD(date), 1.0e-15);
+        }
     }
 
     @BeforeEach

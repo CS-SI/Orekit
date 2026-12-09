@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -52,7 +52,7 @@ import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.SpacecraftState;
@@ -90,14 +90,14 @@ public class InertialForcesTest extends AbstractLegacyForceModelTest {
 
         final NumericalPropagator emePropagator =
                         new NumericalPropagator(new ClassicalRungeKuttaIntegrator(30.0));
-        emePropagator.setOrbitType(OrbitType.CARTESIAN);
+        emePropagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         emePropagator.addForceModel(new HolmesFeatherstoneAttractionModel(
                         FramesFactory.getITRF(IERSConventions.IERS_2010, true), gravity));
         emePropagator.setInitialState(new SpacecraftState(emeOrbit));
 
         final NumericalPropagator todPropagator =
                         new NumericalPropagator(new ClassicalRungeKuttaIntegrator(30.0));
-        todPropagator.setOrbitType(OrbitType.CARTESIAN);
+        todPropagator.setOrbitParamsType(OrbitParamsType.CARTESIAN);
         todPropagator.addForceModel(new HolmesFeatherstoneAttractionModel(
                         FramesFactory.getITRF(IERSConventions.IERS_2010, true), gravity));
         todPropagator.addForceModel(new InertialForces(eme2000));
@@ -269,13 +269,13 @@ public class InertialForcesTest extends AbstractLegacyForceModelTest {
                                                        vecRelativeTolerances);
         RIntegrator.setInitialStepSize(60);
 
-        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(field, integrator);
-        FNP.setOrbitType(null);
+        FieldNumericalPropagator<DerivativeStructure> FNP = new FieldNumericalPropagator<>(integrator);
+        FNP.setOrbitParamsType(null);
         FNP.setIgnoreCentralAttraction(true);
         FNP.setInitialState(initialState);
 
         NumericalPropagator NP = new NumericalPropagator(RIntegrator);
-        NP.setOrbitType(null);
+        NP.setOrbitParamsType(null);
         NP.setIgnoreCentralAttraction(true);
         NP.setInitialState(iSR);
 
@@ -334,7 +334,7 @@ public class InertialForcesTest extends AbstractLegacyForceModelTest {
 
             shift_NP.setInitialState(shift_iSR);
 
-            shift_NP.setOrbitType(null);
+            shift_NP.setOrbitParamsType(null);
             shift_NP.setIgnoreCentralAttraction(true);
             shift_NP.addForceModel(forceModel);
 

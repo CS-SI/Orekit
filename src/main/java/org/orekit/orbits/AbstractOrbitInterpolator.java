@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -43,8 +43,8 @@ public abstract class AbstractOrbitInterpolator extends AbstractTimeInterpolator
      * @param extrapolationThreshold extrapolation threshold beyond which the propagation will fail
      * @param outputInertialFrame output inertial frame
      */
-    public AbstractOrbitInterpolator(final int interpolationPoints, final double extrapolationThreshold,
-                                     final Frame outputInertialFrame) {
+    protected AbstractOrbitInterpolator(final int interpolationPoints, final double extrapolationThreshold,
+                                        final Frame outputInertialFrame) {
         super(interpolationPoints, extrapolationThreshold);
         checkFrameIsInertial(outputInertialFrame);
         this.outputInertialFrame = outputInertialFrame;
@@ -55,7 +55,9 @@ public abstract class AbstractOrbitInterpolator extends AbstractTimeInterpolator
      *
      * @param sample orbits sample
      */
-    public static void checkOrbitsConsistency(final Collection<Orbit> sample) {
+    public static void checkOrbitsConsistency(
+            final Collection<? extends Orbit> sample) {
+
         // Convert sample to list
         final List<Orbit> sampleList = new ArrayList<>(sample);
 
@@ -79,7 +81,8 @@ public abstract class AbstractOrbitInterpolator extends AbstractTimeInterpolator
 
     /** {@inheritDoc}. */
     @Override
-    public Orbit interpolate(final AbsoluteDate interpolationDate, final Collection<Orbit> sample) {
+    public Orbit interpolate(final AbsoluteDate interpolationDate,
+                             final Collection<? extends Orbit> sample) {
 
         // Check orbits consistency
         checkOrbitsConsistency(sample);

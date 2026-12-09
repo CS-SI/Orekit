@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,10 @@
  */
 package org.orekit.estimation.sequential;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 import org.hipparchus.filtering.kalman.ProcessEstimate;
 import org.hipparchus.filtering.kalman.unscented.UnscentedEvolution;
 import org.hipparchus.filtering.kalman.unscented.UnscentedKalmanFilter;
@@ -28,8 +32,10 @@ import org.hipparchus.util.FastMath;
 import org.orekit.estimation.measurements.EstimatedMeasurement;
 import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.ObservedMeasurement;
+import org.orekit.orbits.EquinoctialOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
+import org.orekit.orbits.OrbitalStateFactory;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.PropagationType;
 import org.orekit.propagation.SpacecraftState;
@@ -40,13 +46,9 @@ import org.orekit.propagation.semianalytical.dsst.forces.ShortPeriodTerms;
 import org.orekit.propagation.semianalytical.dsst.utilities.AuxiliaryElements;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.ChronologicalComparator;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterDriversList;
-import org.orekit.utils.ParameterDriversList.DelegatingDriver;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriversList;
+import org.orekit.utils.drivers.ParameterDriversList.DelegatingDriver;
 
 /** Class defining the process model dynamics to use with a {@link SemiAnalyticalUnscentedKalmanEstimator}.
  * @author Gaëtan Pierre
@@ -77,7 +79,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
     private final PositionAngleType angleType;
 
     /** Orbit type used during orbit determination. */
-    private final OrbitType orbitType;
+    private final OrbitParamsType orbitParamsType;
 
     /** Current corrected estimate. */
     private ProcessEstimate correctedEstimate;
@@ -132,12 +134,13 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
                                                  final ParameterDriversList estimatedMeasurementParameters,
                                                  final CovarianceMatrixProvider measurementProcessNoiseMatrix) {
 
+        final OrbitalStateFactory<? extends EquinoctialOrbit> factory = propagatorBuilder.getOrbitalStateFactory();
         this.builder                         = propagatorBuilder;
-        this.angleType                       = propagatorBuilder.getPositionAngleType();
-        this.orbitType                       = propagatorBuilder.getOrbitType();
+        this.angleType                       = factory.getPositionAngleType();
+        this.orbitParamsType                 = factory.getOrbitParamsType();
         this.estimatedMeasurementsParameters = estimatedMeasurementParameters;
         this.currentMeasurementNumber        = 0;
-        this.currentDate                     = propagatorBuilder.getInitialOrbitDate();
+        this.currentDate                     = factory.getDate();
         this.covarianceMatrixProvider        = covarianceMatrixProvider;
         this.measurementProcessNoiseMatrix   = measurementProcessNoiseMatrix;
 
@@ -146,7 +149,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
 
         // Set estimated orbital parameters
         this.estimatedOrbitalParameters = new ParameterDriversList();
-        for (final ParameterDriver driver : propagatorBuilder.getOrbitalParametersDrivers().getDrivers()) {
+        for (final ParameterDriver driver : factory.getOrbitalParametersDrivers().getDrivers()) {
 
             // Verify if the driver reference date has been set
             if (driver.getReferenceDate() == null) {
@@ -224,7 +227,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
         }
 
         KalmanEstimatorUtil.checkDimension(noiseK.getRowDimension(),
-                                           propagatorBuilder.getOrbitalParametersDrivers(),
+                                           factory.getOrbitalParametersDrivers(),
                                            propagatorBuilder.getPropagationParametersDrivers(),
                                            estimatedMeasurementsParameters);
 
@@ -268,13 +271,15 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
 
         // Sort the measurement
         observedMeasurements.sort(new ChronologicalComparator());
-        final AbsoluteDate tStart             = observedMeasurements.get(0).getDate();
-        final AbsoluteDate tEnd               = observedMeasurements.get(observedMeasurements.size() - 1).getDate();
+        final AbsoluteDate tStart             = observedMeasurements.getFirst().getDate();
+        final AbsoluteDate tEnd               = observedMeasurements.getLast().getDate();
         final double       overshootTimeRange = FastMath.nextAfter(tEnd.durationFrom(tStart),
                                                 Double.POSITIVE_INFINITY);
 
         // Initialize step handler and set it to a parallelized propagator
-        final SemiAnalyticalMeasurementHandler  stepHandler = new SemiAnalyticalMeasurementHandler(this, filter, observedMeasurements, builder.getInitialOrbitDate(), true);
+        final SemiAnalyticalMeasurementHandler  stepHandler =
+            new SemiAnalyticalMeasurementHandler(this, filter, observedMeasurements,
+                                                 builder.getOrbitalStateFactory().getDate(), true);
         dsstPropagator.getMultiplexer().add(stepHandler);
         dsstPropagator.propagate(tStart, tStart.shiftedBy(overshootTimeRange));
 
@@ -288,7 +293,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
      */
     public DSSTPropagator getEstimatedPropagator() {
         // Return propagator built with current instantiation of the propagator builder
-        return (DSSTPropagator) builder.buildPropagator();
+        return builder.buildPropagator();
     }
 
     /** {@inheritDoc} */
@@ -300,7 +305,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
         final ObservedMeasurement<?> observedMeasurement = measurement.getObservedMeasurement();
         for (final ParameterDriver driver : observedMeasurement.getParametersDrivers()) {
             if (driver.getReferenceDate() == null) {
-                driver.setReferenceDate(builder.getInitialOrbitDate());
+                driver.setReferenceDate(builder.getOrbitalStateFactory().getDate());
             }
         }
 
@@ -348,9 +353,9 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
 
         // Verify dimension
         KalmanEstimatorUtil.checkDimension(noiseK.getRowDimension(),
-                builder.getOrbitalParametersDrivers(),
-                builder.getPropagationParametersDrivers(),
-                estimatedMeasurementsParameters);
+                                           builder.getOrbitalStateFactory().getOrbitalParametersDrivers(),
+                                           builder.getPropagationParametersDrivers(),
+                                           estimatedMeasurementsParameters);
 
         return noiseK;
     }
@@ -366,12 +371,15 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
         final RealVector[] predictedMeasurements = new RealVector[predictedSigmaPoints.length];
 
         // Loop on sigma points
+        final OrbitalStateFactory<? extends EquinoctialOrbit> factory = builder.getOrbitalStateFactory();
         for (int k = 0; k < predictedSigmaPoints.length; ++k) {
 
             // Calculate the predicted osculating elements for the current mean state
-            final RealVector osculating = computeOsculatingElements(predictedSigmaPoints[k], nominalMeanSpacecraftState, shortPeriodicTerms);
-            final Orbit osculatingOrbit = orbitType.mapArrayToOrbit(osculating.toArray(), null, angleType,
-                                                                    currentDate, builder.getMu(), builder.getFrame());
+            final RealVector osculating = computeOsculatingElements(predictedSigmaPoints[k],
+                                                                    nominalMeanSpacecraftState,
+                                                                    shortPeriodicTerms);
+            final Orbit osculatingOrbit = orbitParamsType.mapArrayToOrbit(osculating.toArray(), null, angleType,
+                                                                    currentDate, factory.getMu(), factory.getFrame());
 
             // Then, estimate the measurement
             final EstimatedMeasurement<?> estimated = estimateMeasurement(observedMeasurement, currentMeasurementNumber,
@@ -395,8 +403,9 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
 
         // Predicted measurement
         final RealVector osculating = computeOsculatingElements(predictedFilterCorrection, nominalMeanSpacecraftState, shortPeriodicTerms);
-        final Orbit osculatingOrbit = orbitType.mapArrayToOrbit(osculating.toArray(), null, angleType,
-                                                                currentDate, builder.getMu(), builder.getFrame());
+        final OrbitalStateFactory<? extends EquinoctialOrbit> factory = builder.getOrbitalStateFactory();
+        final Orbit osculatingOrbit = orbitParamsType.mapArrayToOrbit(osculating.toArray(), null, angleType,
+                                                                currentDate, factory.getMu(), factory.getFrame());
         predictedSpacecraftState = new SpacecraftState(osculatingOrbit);
         predictedMeasurement = estimateMeasurement(measurement.getObservedMeasurement(), currentMeasurementNumber,
             getPredictedSpacecraftStates());
@@ -426,8 +435,10 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
         // Update the previous nominal mean spacecraft state
         // Calculate the corrected osculating elements
         final RealVector osculating = computeOsculatingElements(correctedFilterCorrection, nominalMeanSpacecraftState, shortPeriodicTerms);
-        final Orbit osculatingOrbit = orbitType.mapArrayToOrbit(osculating.toArray(), null, builder.getPositionAngleType(),
-                                                                currentDate, builder.getMu(), builder.getFrame());
+        final OrbitalStateFactory<? extends EquinoctialOrbit> factory = builder.getOrbitalStateFactory();
+        final Orbit osculatingOrbit = orbitParamsType.mapArrayToOrbit(osculating.toArray(), null,
+                                                                factory.getPositionAngleType(),
+                                                                currentDate, factory.getMu(), factory.getFrame());
 
         // Compute the corrected measurements
         correctedSpacecraftState = new SpacecraftState(osculatingOrbit);
@@ -477,7 +488,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
         final RealMatrix stm = MatrixUtils.createRealIdentityMatrix(nbDym + nbMeas);
 
         // State transition matrix using Keplerian contribution only
-        final double mu  = builder.getMu();
+        final double mu  = builder.getOrbitalStateFactory().getMu();
         final double sma = previousNominalMeanSpacecraftState.getOrbit().getA();
         final double dt  = currentDate.durationFrom(previousNominalMeanSpacecraftState.getDate());
         final double contribution = -1.5 * dt * FastMath.sqrt(mu / FastMath.pow(sma, 5));
@@ -663,7 +674,7 @@ public class SemiAnalyticalUnscentedKalmanModel implements KalmanEstimation, Uns
 
         // Convert orbit to array
         final double[] stateArray = new double[6];
-        orbitType.mapOrbitToArray(state.getOrbit(), angleType, stateArray, null);
+        orbitParamsType.mapOrbitToArray(state.getOrbit(), angleType, stateArray, null);
 
         // Return the RealVector
         return new ArrayRealVector(stateArray);

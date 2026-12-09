@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -34,7 +34,7 @@ import org.orekit.forces.maneuvers.trigger.DateBasedManeuverTriggers;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.ToleranceProvider;
@@ -87,12 +87,12 @@ public class NumericalPropagationHarvesterTest {
 
     @Test
     void testInitialStmCartesian() {
-        doTestInitialStm(OrbitType.CARTESIAN, 0.0);
+        doTestInitialStm(OrbitParamsType.CARTESIAN, 0.0);
     }
 
     @Test
     void testInitialStmKeplerian() {
-        doTestInitialStm(OrbitType.KEPLERIAN, 2160.746);
+        doTestInitialStm(OrbitParamsType.KEPLERIAN, 2160.746);
     }
 
     @Test
@@ -120,20 +120,20 @@ public class NumericalPropagationHarvesterTest {
         Assertions.assertTrue(harvester.getJacobiansColumnsNames().isEmpty());
 
         triggers.getParametersDrivers().get(1).setSelected(true);
-        propulsion.getParametersDrivers().get(0).setSelected(true);
+        propulsion.getParametersDrivers().getFirst().setSelected(true);
         List<String> columnsNames = harvester.getJacobiansColumnsNames();
         Assertions.assertEquals(2, columnsNames.size());
-        Assertions.assertEquals("SpanABM-" + BasicConstantThrustPropulsionModel.THRUST + Integer.toString(0), columnsNames.get(0));
-        Assertions.assertEquals("Spanapogee_boost_STOP" + Integer.toString(0), columnsNames.get(1));
+        Assertions.assertEquals("ABM-" + BasicConstantThrustPropulsionModel.THRUST, columnsNames.getFirst());
+        Assertions.assertEquals("apogee_boost_STOP", columnsNames.get(1));
 
     }
 
-    private void doTestInitialStm(OrbitType type, double deltaId) {
+    private void doTestInitialStm(OrbitParamsType type, double deltaId) {
         PositionAngleType angle = PositionAngleType.TRUE;
         final RealMatrix identity7 = MatrixUtils.createRealIdentityMatrix(7);
         NumericalPropagationHarvester harvester =
                         (NumericalPropagationHarvester) propagator.setupMatricesComputation("stm", identity7, null);
-        propagator.setOrbitType(type);
+        propagator.setOrbitParamsType(type);
         propagator.setPositionAngleType(angle);
         double[] p = new double[49];
         for (int i = 0; i < p.length; i += 8) {
@@ -142,8 +142,9 @@ public class NumericalPropagationHarvesterTest {
         SpacecraftState s = propagator.getInitialState().addAdditionalData(harvester.getStmName(), p);
         RealMatrix stm = harvester.getStateTransitionMatrix(s);
         Assertions.assertEquals(deltaId, stm.subtract(identity7).getNorm1(), 1.0e-3);
-        Assertions.assertEquals(type, harvester.getOrbitType());
+        Assertions.assertEquals(type, harvester.getOrbitParamsType());
         Assertions.assertEquals(angle, harvester.getPositionAngleType());
+        Assertions.assertNull(harvester.getStateJacobianVsBuilderParameters(s));
     }
 
     @BeforeEach

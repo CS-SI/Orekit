@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -39,9 +39,9 @@ import org.orekit.time.TimeScale;
 import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 
-public class ParameterDrivenDateIntervalDetectorTest {
+class ParameterDrivenDateIntervalDetectorTest {
 
     private Propagator propagator;
 
@@ -61,12 +61,61 @@ public class ParameterDrivenDateIntervalDetectorTest {
     }
 
     @Test
+    void testBindingStartStop() {
+        final ParameterDrivenDateIntervalDetector detector =
+            new ParameterDrivenDateIntervalDetector("e",
+                                                    AbsoluteDate.ARBITRARY_EPOCH,
+                                                    AbsoluteDate.ARBITRARY_EPOCH.shiftedBy(10.0));
+
+        ParameterDriver start = detector.getStartDriver();
+        ParameterDriver stop  = detector.getStopDriver();
+        start.setSelected(true);
+        stop.setSelected(true);
+        double initialDuration = detector.getDurationDriver().getValue();
+        start.setValue(-1.0);
+        stop.setValue(1.0);
+        Assertions.assertEquals(initialDuration + 2, detector.getDurationDriver().getValue(), 1.0e-10);
+     }
+
+    @Test
+    void testBindingMedianDuration() {
+        final ParameterDrivenDateIntervalDetector detector =
+            new ParameterDrivenDateIntervalDetector("e",
+                                                    AbsoluteDate.ARBITRARY_EPOCH,
+                                                    AbsoluteDate.ARBITRARY_EPOCH.shiftedBy(10.0));
+
+        ParameterDriver median   = detector.getMedianDriver();
+        ParameterDriver duration = detector.getDurationDriver();
+        median.setSelected(true);
+        duration.setSelected(true);
+        double stop = detector.getStopDriver().getValue();
+        median.setValue(0.5);
+        duration.setValue(duration.getValue() + 2.0);
+        Assertions.assertEquals(stop + 1.5, detector.getStopDriver().getValue(), 1.0e-10);
+     }
+
+    @Test
+    void testInconsistentSelection() {
+        final ParameterDrivenDateIntervalDetector detector =
+            new ParameterDrivenDateIntervalDetector("e",
+                                                    AbsoluteDate.ARBITRARY_EPOCH,
+                                                    AbsoluteDate.ARBITRARY_EPOCH.shiftedBy(10.0));
+
+        try {
+            detector.getStartDriver().setSelected(true);
+            detector.getDurationDriver().setSelected(true);
+        } catch (OrekitException oe) {
+            Assertions.assertEquals(OrekitMessages.INCONSISTENT_SELECTION, oe.getSpecifier());
+        }
+    }
+
+    @Test
     void testDependsOnlyOnTime() {
         // GIVEN
         final ParameterDrivenDateIntervalDetector detector = new ParameterDrivenDateIntervalDetector("a",
                 AbsoluteDate.ARBITRARY_EPOCH, AbsoluteDate.ARBITRARY_EPOCH);
         // WHEN
-        final boolean value = detector.dependsOnTimeOnly();
+        final boolean value = detector.getEventFunction().dependsOnTimeOnly();
         // THEN
         Assertions.assertTrue(value);
     }
@@ -95,7 +144,7 @@ public class ParameterDrivenDateIntervalDetectorTest {
         propagator.propagate(propagator.getInitialState().getOrbit().getDate().shiftedBy(3600.0));
 
         Assertions.assertEquals(2, logger.getLoggedEvents().size());
-        Assertions.assertEquals(0.0, logger.getLoggedEvents().get(0).getDate().durationFrom(start), 1.0e-10);
+        Assertions.assertEquals(0.0, logger.getLoggedEvents().getFirst().getDate().durationFrom(start), 1.0e-10);
         Assertions.assertEquals(0.0, logger.getLoggedEvents().get(1).getDate().durationFrom(stop),  1.0e-10);
     }
 
@@ -125,7 +174,7 @@ public class ParameterDrivenDateIntervalDetectorTest {
         propagator.propagate(propagator.getInitialState().getOrbit().getDate().shiftedBy(3600.0));
 
         Assertions.assertEquals(2, logger.getLoggedEvents().size());
-        Assertions.assertEquals(startShift, logger.getLoggedEvents().get(0).getDate().durationFrom(start), 1.0e-10);
+        Assertions.assertEquals(startShift, logger.getLoggedEvents().getFirst().getDate().durationFrom(start), 1.0e-10);
         Assertions.assertEquals(stopShift,  logger.getLoggedEvents().get(1).getDate().durationFrom(stop),  1.0e-10);
     }
 
@@ -269,7 +318,7 @@ public class ParameterDrivenDateIntervalDetectorTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         Utils.setDataRoot("regular-data");
         final TimeScale utc = TimeScalesFactory.getUTC();
         final Vector3D position = new Vector3D(-6142438.668, 3492467.56, -25767.257);

@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -17,21 +17,20 @@
 package org.orekit.propagation.events;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
-import org.hipparchus.util.FastMath;
 import org.orekit.errors.OrekitException;
 import org.orekit.errors.OrekitMessages;
 import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.events.functions.EventFunction;
+import org.orekit.propagation.events.functions.TimeIntervalEventFunction;
 import org.orekit.propagation.events.handlers.EventHandler;
 import org.orekit.propagation.events.handlers.StopOnDecreasing;
 import org.orekit.propagation.events.intervals.DateDetectionAdaptableIntervalFactory;
 import org.orekit.time.AbsoluteDate;
-import org.orekit.utils.DateDriver;
-import org.orekit.utils.ParameterDriver;
-import org.orekit.utils.ParameterObserver;
-import org.orekit.utils.TimeSpanMap;
-import org.orekit.utils.TimeSpanMap.Span;
+import org.orekit.time.TimeInterval;
+import org.orekit.utils.drivers.DateDriver;
+import org.orekit.utils.drivers.ParameterDriver;
+import org.orekit.utils.drivers.ParameterObserver;
 
 /** Detector for date intervals that may be offset thanks to parameter drivers.
  * <p>
@@ -42,10 +41,7 @@ import org.orekit.utils.TimeSpanMap.Span;
  * be propagated to the other pair, but attempting to select drivers in both
  * pairs at the same time will trigger an exception. Changing the value of a driver
  * that is not selected should be avoided as it leads to inconsistencies between the pairs.
- * </p>. Warning, startDate driver, stopDate driver, duration driver and medianDate driver
- * must all have the same number of values to estimate (same number of span in valueSpanMap), that is is to
- * say that the {@link org.orekit.utils.ParameterDriver#addSpans(AbsoluteDate, AbsoluteDate, double)}
- * should be called with same arguments.
+ * </p>.
  * @see org.orekit.propagation.Propagator#addEventDetector(EventDetector)
  * @author Luc Maisonobe
  * @since 11.1
@@ -100,7 +96,8 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
              new DateDriver(refStart, prefix + START_SUFFIX, true),
              new DateDriver(refStop, prefix + STOP_SUFFIX, false),
              new DateDriver(refStart.shiftedBy(0.5 * refStop.durationFrom(refStart)), prefix + MEDIAN_SUFFIX, true),
-             new ParameterDriver(prefix + DURATION_SUFFIX, refStop.durationFrom(refStart), 1.0, 0.0, Double.POSITIVE_INFINITY));
+             new ParameterDriver(prefix + DURATION_SUFFIX, refStop.durationFrom(refStart), 1.0,
+                                 0.0, Double.POSITIVE_INFINITY, TimeInterval.UNLIMITED));
     }
 
     /** Protected constructor with full parameters.
@@ -159,7 +156,7 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
                                                  getObservers().
                                                  stream().
                                                  filter(observer -> observer instanceof ParameterDrivenDateIntervalDetector.BindingObserver).
-                                                 collect(Collectors.toList());
+                toList();
         original.forEach(driver::removeObserver);
 
         driver.addObserver(bindingObserver);
@@ -221,10 +218,9 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
         return duration;
     }
 
-    /** {@inheritDoc} */
     @Override
-    public boolean dependsOnTimeOnly() {
-        return true;
+    public EventFunction getEventFunction() {
+        return new ParameterDrivenDateIntervalEventFunction(start.getDate(), stop.getDate());
     }
 
     /** Compute the value of the switching function.
@@ -240,8 +236,7 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
      * @return value of the switching function
      */
     public double g(final SpacecraftState s) {
-        return FastMath.min(s.getDate().durationFrom(start.getDate()),
-                            stop.getDate().durationFrom(s.getDate()));
+        return getEventFunction().value(s);
     }
 
     /** Base observer. */
@@ -249,20 +244,12 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
 
         /** {@inheritDoc} */
         @Override
-        public void valueChanged(final double previousValue, final ParameterDriver driver, final AbsoluteDate date) {
+        public void valueChanged(final double previousValue, final ParameterDriver driver) {
             if (driver.isSelected()) {
-                setDelta(driver.getValue(date) - previousValue, date);
+                setDelta(driver.getValue() - previousValue);
             }
         }
-        /** {@inheritDoc} */
-        @Override
-        public void valueSpanMapChanged(final TimeSpanMap<Double> previousValue, final ParameterDriver driver) {
-            if (driver.isSelected()) {
-                for (Span<Double> span = driver.getValueSpanMap().getFirstSpan(); span != null; span = span.next()) {
-                    setDelta(span.getData() - previousValue.get(span.getStart()), span.getStart());
-                }
-            }
-        }
+
         /** {@inheritDoc} */
         @Override
         public void selectionChanged(final boolean previousSelection, final ParameterDriver driver) {
@@ -276,9 +263,8 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
 
         /** Change a value.
          * @param delta change of value
-         * @param date date at which the delta wants to be set
          */
-        protected abstract void setDelta(double delta, AbsoluteDate date);
+        protected abstract void setDelta(double delta);
 
     }
 
@@ -286,13 +272,9 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
     private class StartObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            // date driver has no validity period, only 1 value is estimated
-            // over the all interval so there is no problem for calling getValue with null argument
-            // or any date, it would give the same result as there is only 1 span on the valueSpanMap
-            // of the driver
-            median.setValue(median.getValue(date) + 0.5 * delta, date);
-            duration.setValue(duration.getValue(date) - delta, date);
+        protected void setDelta(final double delta) {
+            median.setValue(median.getValue() + 0.5 * delta);
+            duration.setValue(duration.getValue() - delta);
         }
     }
 
@@ -300,13 +282,9 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
     private class StopObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            // date driver has no validity period, only 1 value is estimated
-            // over the all interval so there is no problem for calling getValue with null argument
-            // or any date, it would give the same result as there is only 1 span on the valueSpanMap
-            // of the driver
-            median.setValue(median.getValue(date) + 0.5 * delta, date);
-            duration.setValue(duration.getValue(date) + delta, date);
+        protected void setDelta(final double delta) {
+            median.setValue(median.getValue() + 0.5 * delta);
+            duration.setValue(duration.getValue() + delta);
         }
     }
 
@@ -314,13 +292,9 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
     private class MedianObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            // date driver has no validity period, only 1 value is estimated
-            // over the all interval so there is no problem for calling getValue with null argument
-            // or any date, it would give the same result as there is only 1 span on the valueSpanMap
-            // of the driver
-            start.setValue(start.getValue(date) + delta, date);
-            stop.setValue(stop.getValue(date) + delta, date);
+        protected void setDelta(final double delta) {
+            start.setValue(start.getValue() + delta);
+            stop.setValue(stop.getValue() + delta);
         }
     }
 
@@ -328,14 +302,32 @@ public class ParameterDrivenDateIntervalDetector extends AbstractDetector<Parame
     private class DurationObserver extends BindingObserver {
         /** {@inheritDoc} */
         @Override
-        protected void setDelta(final double delta, final AbsoluteDate date) {
-            // date driver has no validity period, only 1 value is estimated
-            // over the all interval so there is no problem for calling getValue with null argument
-            // or any date, it would give the same result as there is only 1 span on the valueSpanMap
-            // of the driver
-            start.setValue(start.getValue(date) - 0.5 * delta, date);
-            stop.setValue(stop.getValue(date) + 0.5 * delta, date);
+        protected void setDelta(final double delta) {
+            start.setValue(start.getValue() - 0.5 * delta);
+            stop.setValue(stop.getValue() + 0.5 * delta);
         }
     }
 
+    private static class ParameterDrivenDateIntervalEventFunction extends TimeIntervalEventFunction {
+
+        /**
+         * Constructor.
+         * @param startDate start date
+         * @param endDate end date
+         */
+        ParameterDrivenDateIntervalEventFunction(final AbsoluteDate startDate, final AbsoluteDate endDate) {
+            super(new TimeInterval() {
+                // unsafe implementation without sorting check
+                @Override
+                public AbsoluteDate getStartDate() {
+                    return startDate;
+                }
+
+                @Override
+                public AbsoluteDate getEndDate() {
+                    return endDate;
+                }
+            });
+        }
+    }
 }

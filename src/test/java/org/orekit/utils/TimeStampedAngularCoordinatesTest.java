@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -49,7 +49,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testOnePair() throws java.io.IOException {
-        RandomGenerator random = new Well1024a(0xed7dd911a44c5197l);
+        RandomGenerator random = new Well1024a( 0xed7dd911a44c5197L);
 
         for (int i = 0; i < 20; ++i) {
 
@@ -73,7 +73,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testTwoPairs() throws java.io.IOException {
-        RandomGenerator random = new Well1024a(0x976ad943966c9f00l);
+        RandomGenerator random = new Well1024a( 0x976ad943966c9f00L);
 
         for (int i = 0; i < 20; ++i) {
 
@@ -102,7 +102,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures0() {
-        RandomGenerator random = new Well1024a(0x18a0a08fd63f047al);
+        RandomGenerator random = new Well1024a( 0x18a0a08fd63f047aL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -117,7 +117,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures1() {
-        RandomGenerator random = new Well1024a(0x8f8fc6d27bbdc46dl);
+        RandomGenerator random = new Well1024a( 0x8f8fc6d27bbdc46dL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -132,7 +132,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testDerivativesStructures2() {
-        RandomGenerator random = new Well1024a(0x1633878dddac047dl);
+        RandomGenerator random = new Well1024a( 0x1633878dddac047dL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -147,7 +147,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testUnivariateDerivative1() {
-        RandomGenerator random = new Well1024a(0x6de8cce747539904l);
+        RandomGenerator random = new Well1024a( 0x6de8cce747539904L);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -172,7 +172,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testUnivariateDerivative2() {
-        RandomGenerator random = new Well1024a(0x255710c8fa2247ecl);
+        RandomGenerator random = new Well1024a( 0x255710c8fa2247ecL);
 
         Rotation r    = randomRotation(random);
         Vector3D o    = randomVector(random, 1.0e-2);
@@ -262,7 +262,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testReverseOffset() {
-        RandomGenerator random = new Well1024a(0x4ecca9d57a8f1611l);
+        RandomGenerator random = new Well1024a( 0x4ecca9d57a8f1611L);
         for (int i = 0; i < 100; ++i) {
             Rotation r = randomRotation(random);
             Vector3D o = randomVector(random, 1.0e-3);
@@ -292,7 +292,7 @@ public class TimeStampedAngularCoordinatesTest {
 
     @Test
     public void testRoundTripNoOp() {
-        RandomGenerator random = new Well1024a(0x1e610cfe89306669l);
+        RandomGenerator random = new Well1024a( 0x1e610cfe89306669L);
         for (int i = 0; i < 100; ++i) {
 
             Rotation r1 = randomRotation(random);

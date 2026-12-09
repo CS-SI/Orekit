@@ -1,4 +1,4 @@
-/* Copyright 2002-2025 CS GROUP
+/* Copyright 2002-2026 CS GROUP
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -36,7 +36,7 @@ import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvide
 import org.orekit.orbits.FieldCartesianOrbit;
 import org.orekit.orbits.FieldCircularOrbit;
 import org.orekit.orbits.FieldOrbit;
-import org.orekit.orbits.OrbitType;
+import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.FieldSpacecraftState;
 import org.orekit.propagation.PropagationType;
@@ -46,7 +46,7 @@ import org.orekit.propagation.conversion.osc2mean.MeanTheory;
 import org.orekit.propagation.conversion.osc2mean.OsculatingToMeanConverter;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.FieldTimeSpanMap;
-import org.orekit.utils.ParameterDriver;
+import org.orekit.utils.drivers.ParameterDriver;
 import org.orekit.utils.TimeStampedFieldPVCoordinates;
 
 /** This class propagates a {@link org.orekit.propagation.FieldSpacecraftState}
@@ -71,16 +71,16 @@ public class FieldEcksteinHechlerPropagator<T extends CalculusFieldElement<T>> e
     private FieldEHModel<T> initialModel;
 
     /** All models. */
-    private transient FieldTimeSpanMap<FieldEHModel<T>, T> models;
+    private FieldTimeSpanMap<FieldEHModel<T>, T> models;
 
     /** Reference radius of the central body attraction model (m). */
-    private double referenceRadius;
+    private final double referenceRadius;
 
     /** Central attraction coefficient (m³/s²). */
-    private T mu;
+    private final T mu;
 
     /** Un-normalized zonal coefficients. */
-    private double[] ck0;
+    private final double[] ck0;
 
     /** Build a propagator from FieldOrbit and potential provider.
      *
@@ -698,7 +698,7 @@ public class FieldEcksteinHechlerPropagator<T extends CalculusFieldElement<T>> e
         // Set EH as the mean theory for converting
         final MeanTheory theory = new EcksteinHechlerTheory(referenceRadius, mu, c20, c30, c40, c50, c60);
         converter.setMeanTheory(theory);
-        return (FieldCircularOrbit<T>) OrbitType.CIRCULAR.convertType(converter.convertToMean(osculating));
+        return (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.convertType(converter.convertToMean(osculating));
     }
 
     /** {@inheritDoc}
@@ -749,12 +749,12 @@ public class FieldEcksteinHechlerPropagator<T extends CalculusFieldElement<T>> e
                                   final PropagationType stateType,
                                   final OsculatingToMeanConverter converter) {
         super.resetInitialState(state);
-        FieldCircularOrbit<T> circular = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.convertType(state.getOrbit());
+        FieldCircularOrbit<T> circular = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.convertType(state.getOrbit());
         if (stateType == PropagationType.OSCULATING) {
             final MeanTheory theory = new EcksteinHechlerTheory(referenceRadius, mu.getReal(),
                                                                 ck0[2], ck0[3], ck0[4], ck0[5], ck0[6]);
             converter.setMeanTheory(theory);
-            circular = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.convertType(converter.convertToMean(circular));
+            circular = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.convertType(converter.convertToMean(circular));
         }
         this.initialModel = new FieldEHModel<>(circular, state.getMass(), referenceRadius, mu, ck0);
         this.models = new FieldTimeSpanMap<>(initialModel, state.getMass().getField());
@@ -796,7 +796,7 @@ public class FieldEcksteinHechlerPropagator<T extends CalculusFieldElement<T>> e
         final MeanTheory theory = new EcksteinHechlerTheory(referenceRadius, mu.getReal(),
                                                             ck0[2], ck0[3], ck0[4], ck0[5], ck0[6]);
         converter.setMeanTheory(theory);
-        final FieldCircularOrbit<T> mean = (FieldCircularOrbit<T>) OrbitType.CIRCULAR.convertType(converter.convertToMean(state.getOrbit()));
+        final FieldCircularOrbit<T> mean = (FieldCircularOrbit<T>) OrbitParamsType.CIRCULAR.convertType(converter.convertToMean(state.getOrbit()));
         final FieldEHModel<T> newModel = new FieldEHModel<>(mean, state.getMass(), referenceRadius, mu, ck0);
         if (forward) {
             models.addValidAfter(newModel, state.getDate(), false);
@@ -826,15 +826,15 @@ public class FieldEcksteinHechlerPropagator<T extends CalculusFieldElement<T>> e
         // compute circular parameters from the model
         final FieldEHModel<T> current = models.get(date);
         final FieldUnivariateDerivative2<T>[] parameter = current.propagateParameters(date);
-        return new FieldCircularOrbit<T>(parameter[0].getValue(),
-                                         parameter[1].getValue(),
-                                         parameter[2].getValue(),
-                                         parameter[3].getValue(),
-                                         parameter[4].getValue(),
-                                         parameter[5].getValue(),
-                                         PositionAngleType.MEAN,
-                                         current.mean.getFrame(),
-                                         date, mu);
+        return new FieldCircularOrbit<>(parameter[0].getValue(),
+                parameter[1].getValue(),
+                parameter[2].getValue(),
+                parameter[3].getValue(),
+                parameter[4].getValue(),
+                parameter[5].getValue(),
+                PositionAngleType.MEAN,
+                current.mean.getFrame(),
+                date, mu);
     }
 
     /** Local class for Eckstein-Hechler model, with fixed mean parameters. */
