@@ -19,6 +19,8 @@
     <title>Orekit Changes</title>
   </properties>
   <body>
+      <release version="14.0.1" date="TBC" description="Orekit 14.0.1 is a patch release. ">
+      </release>
       <release version="14.0" date="2026-12-09" description="14.0 is a major release.">
           <action dev="maxime" type="fix" issue="2071">
               Fix RelativeManeuverComputer.convertToImpulseManeuver DV orientation and detector.
