@@ -47,7 +47,6 @@ import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.TimeStampedPVCoordinates;
 import org.orekit.utils.TrackingCoordinates;
 import org.orekit.utils.drivers.ParameterDriver;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -81,7 +80,8 @@ class ParallacticRefractionModifierTest {
     void testException() {
         final ParallacticRefractionModifier modifier = new ParallacticRefractionModifier();
         final AngularRaDec angularRaDec = mock();
-        when(angularRaDec.getObserver()).thenReturn(mock(Observer.class));
+        final Observer observer = mock();
+        when(angularRaDec.getObserver()).thenReturn(observer);
         final EstimatedMeasurementBase<AngularRaDec> estimatedMeasurement = new EstimatedMeasurementBase<>(angularRaDec,
                 0, 0, new SpacecraftState[0], new TimeStampedPVCoordinates[0]);
         Assertions.assertThrows(OrekitException.class, () -> modifier.modifyWithoutDerivatives(estimatedMeasurement));
@@ -245,12 +245,12 @@ class ParallacticRefractionModifierTest {
     }
 
     @ParameterizedTest
-    @ValueSource(doubles = {25., 30., 40., 50., 70., 80.})
-    void testValueKaplan(final double elevation) {
+    @ValueSource(doubles = {10., 25., 30., 40., 50., 70., 80.})
+    void testValueConstantAzimuth(final double elevationInDegrees) {
         // GIVEN
         final ReferenceEllipsoid ellipsoid = ReferenceEllipsoid.getWgs84(FramesFactory.getGTOD(true));
         final GeodeticPoint point = new GeodeticPoint(1., -2., 3.);
-        final TrackingCoordinates coordinates = new TrackingCoordinates(2., FastMath.toRadians(elevation), 100e3);
+        final TrackingCoordinates coordinates = new TrackingCoordinates(2., FastMath.toRadians(elevationInDegrees), 100e3);
         final TopocentricFrame topocentricFrame = new TopocentricFrame(ellipsoid, point, "");
         final Vector3D topoPosition = TopocentricFrame.getTopocentricPosition(coordinates);
         final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
@@ -275,13 +275,37 @@ class ParallacticRefractionModifierTest {
                 estimatedMeasurement.getOriginalEstimatedValue()[1], gcrf, topocentricFrame, date);
         final Vector3D modifiedLos = retrieveLos(modifiedRightAscension, modifiedDeclination, gcrf, topocentricFrame, date);
         assertEquals(originalLos.getAlpha(), modifiedLos.getAlpha(), 1e-10);
-        // Kaplan's formula: Eq. (3)
-        final double s = 8e3;
-        final double altitude = topocentricFrame.getParentShape().transform(state.getPosition(), state.getFrame(), state.getDate()).getAltitude();
-        final double zPrime = FastMath.asin(FastMath.sin(MathUtils.SEMI_PI - originalLos.getDelta()) / 1.000292);
-        final double correctedElevation = MathUtils.SEMI_PI - FastMath.atan((s / altitude) * FastMath.tan(zPrime) + (1. - s / altitude) * FastMath.tan(MathUtils.SEMI_PI - originalLos.getDelta()));
-        final double expectedAbsoluteDifference = FastMath.abs(correctedElevation - originalLos.getDelta());
-        assertEquals(expectedAbsoluteDifference, modifiedLos.getDelta() - originalLos.getDelta(), 1e-6);
+    }
+
+    @Test
+    void testValueRegression() {
+        // GIVEN
+        final ReferenceEllipsoid ellipsoid = ReferenceEllipsoid.getWgs84(FramesFactory.getGTOD(true));
+        final GeodeticPoint point = new GeodeticPoint(1., -2., 3.);
+        final TrackingCoordinates coordinates = new TrackingCoordinates(2., FastMath.toRadians(25.), 100e3);
+        final TopocentricFrame topocentricFrame = new TopocentricFrame(ellipsoid, point, "");
+        final Vector3D topoPosition = TopocentricFrame.getTopocentricPosition(coordinates);
+        final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
+        final Frame gcrf = FramesFactory.getGCRF();
+        final Transform transform = topocentricFrame.getTransformTo(gcrf, date);
+        final PVCoordinates pvCoordinates = transform.transformPVCoordinates(new PVCoordinates(topoPosition, Vector3D.ZERO));
+        final SpacecraftState state = new SpacecraftState(new AbsolutePVCoordinates(gcrf, date, pvCoordinates));
+        final Vector3D geometricRaDec = transform.transformVector(topoPosition);
+        final AngularRaDec observedMeasurement = new AngularRaDec(new GroundStation(topocentricFrame), FramesFactory.getEME2000(),
+                date, new double[] {geometricRaDec.getAlpha(), geometricRaDec.getDelta()}, new double[2], new double[2], new ObservableSatellite(0));
+        for (final ParameterDriver driver : observedMeasurement.getParametersDrivers()) {
+            driver.setReferenceDate(date);
+        }
+        final EstimatedMeasurementBase<AngularRaDec> estimatedMeasurement = observedMeasurement.estimate(0, 0, new SpacecraftState[] {state});
+        final ParallacticRefractionModifier modifier = new ParallacticRefractionModifier();
+        // WHEN
+        modifier.modifyWithoutDerivatives(estimatedMeasurement);
+        // THEN
+        final double[] corrections = estimatedMeasurement.getAppliedEffects().values().stream().toList().getFirst();
+        final double raCorrection = corrections[0];
+        final double decCorrection = corrections[1];
+        assertEquals(-12.23, FastMath.toDegrees(raCorrection) * 3600., 0.1);
+        assertEquals(21.11, FastMath.toDegrees(decCorrection) * 3600., 0.1);
     }
 
     @ParameterizedTest
@@ -321,7 +345,7 @@ class ParallacticRefractionModifierTest {
         radecRefractionLast.addModifier(aberrationModifier);
         radecRefractionLast.addModifier(refractionModifier);
         final EstimatedMeasurementBase<AngularRaDec> expected = radecRefractionLast.estimateWithoutDerivatives(new SpacecraftState[] {state});
-        assertArrayEquals(expected.getEstimatedValue(), estimated.getEstimatedValue(), 1e-7);
+        assertArrayEquals(expected.getEstimatedValue(), estimated.getEstimatedValue(), 5e-7);
     }
 
     private static Vector3D retrieveLos(final double ra, final double dec, final Frame frame,

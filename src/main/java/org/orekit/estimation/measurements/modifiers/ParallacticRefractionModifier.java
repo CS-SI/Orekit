@@ -20,7 +20,6 @@ import java.util.Collections;
 import java.util.List;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
-import org.hipparchus.util.FastMath;
 import org.hipparchus.util.MathUtils;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.errors.OrekitException;
@@ -48,15 +47,10 @@ import org.orekit.utils.drivers.ParameterDriver;
  * </p>
  *
  * @author Romain Serra
+ * @see ParallacticRefractionCorrector
  * @since 14.0
  */
 public class ParallacticRefractionModifier implements EstimationModifier<AngularRaDec> {
-
-    /** Default altitude of the troposphere in meters (m). */
-    private static final double DEFAULT_TROPOSPHERE_ALTITUDE = 8e3;
-
-    /** Default refraction index. */
-    private static final double DEFAULT_REFRACTION_INDEX = 1.000292;
 
     /** Altitude of the troposphere in meters (m). */
     private final double troposphereAltitude;
@@ -66,7 +60,8 @@ public class ParallacticRefractionModifier implements EstimationModifier<Angular
 
     /** Simple constructor. */
     public ParallacticRefractionModifier() {
-        this(DEFAULT_TROPOSPHERE_ALTITUDE, DEFAULT_REFRACTION_INDEX);
+        this(ParallacticRefractionCorrector.DEFAULT_TROPOSPHERE_ALTITUDE,
+                ParallacticRefractionCorrector.DEFAULT_REFRACTION_INDEX);
     }
 
     /** Constructor.
@@ -121,9 +116,8 @@ public class ParallacticRefractionModifier implements EstimationModifier<Angular
             // Satellite height
             final AbsoluteDate date = estimated.getDate();
             final SpacecraftState state = estimated.getStates()[0];
-            final double altitude = groundObserver.getParentShape().transform(state.getPosition(), state.getFrame(), date).getAltitude();
 
-            // Compute Azimuth/Elevation
+            // Compute original elevation
             final Frame frame = estimated.getObservedMeasurement().getReferenceFrame();
             final GeodeticPoint gp = groundObserver.getOffsetGeodeticPoint(date);
             final TopocentricFrame topocentricFrame = new TopocentricFrame(groundObserver.getParentShape(), gp, "station");
@@ -134,20 +128,22 @@ public class ParallacticRefractionModifier implements EstimationModifier<Angular
             final Vector3D los = transform.transformVector(raDecLos);
             final double elevation = los.getDelta();
 
-            if (elevation > 0.) {
-                // Compute correction on elevation
-                final double ratio = altitude / troposphereAltitude;
-                final double parallacticCorrection = (1. - refractionIndex ) * FastMath.tan(MathUtils.SEMI_PI - elevation) * (FastMath.exp(-ratio) - 1.) / ratio;
+            // Compute elevation correction
+            final ParallacticRefractionCorrector corrector = new ParallacticRefractionCorrector(getTroposphereAltitude(),
+                    getRefractionIndex());
+            final double distance = state.getPosition(topocentricFrame).getNorm();
+            final double parallacticCorrection = corrector.computeCorrection(elevation, distance);
 
+            if (parallacticCorrection != 0.) {
                 // Convert back to RA/Dec corrections
                 final double modifiedElevation = elevation + parallacticCorrection;
                 final Vector3D convertedBack = transform.getInverse().transformVector(new Vector3D(los.getAlpha(), modifiedElevation));
                 final double declinationCorrection = convertedBack.getDelta() - raDecLos.getDelta();
                 final double[] estimatedValue = estimated.getEstimatedValue();
-                final double   baseRightAscension = estimatedValue[0] + (convertedBack.getAlpha() - raDecLos.getAlpha());
+                final double baseRightAscension = estimatedValue[0] + (convertedBack.getAlpha() - raDecLos.getAlpha());
                 final double observedRightAscension = estimated.getObservedMeasurement().getObservedValue()[0];
-                final double   twoPiWrap          = MathUtils.normalizeAngle(baseRightAscension, observedRightAscension) - baseRightAscension;
-                final double   rightAscension     = baseRightAscension + twoPiWrap;
+                final double twoPiWrap = MathUtils.normalizeAngle(baseRightAscension, observedRightAscension) - baseRightAscension;
+                final double rightAscension = baseRightAscension + twoPiWrap;
 
                 // Update estimated values
                 estimated.modifyEstimatedValue(this, rightAscension, estimatedValue[1] + declinationCorrection);
