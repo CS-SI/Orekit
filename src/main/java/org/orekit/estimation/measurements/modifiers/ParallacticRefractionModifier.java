@@ -32,19 +32,17 @@ import org.orekit.estimation.measurements.Observer;
 import org.orekit.frames.Frame;
 import org.orekit.frames.StaticTransform;
 import org.orekit.frames.TopocentricFrame;
-import org.orekit.propagation.SpacecraftState;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.utils.TimeStampedPVCoordinates;
+import org.orekit.utils.TrackingCoordinates;
 import org.orekit.utils.drivers.ParameterDriver;
 
 
 /**
  * Class modifying theoretical angular measurement with so-called parallactic refraction. This only applies to astrometric
- * data obtained from ground-based observations.
- * <p>
- * This class implements equation (14) in Kaplan, Atmospheric Refraction of Light from Nearby Objects in Space,
- * itself coming from: Nugent, L. J., and Condon, R. J., 1966, “Velocity Aberration and Atmospheric Refraction in Satellite
- * Laser Communication Experiments,” Applied Optics, Vol. 5, pp. 1832–1837.
- * </p>
+ * data obtained from ground-based observations. It becomes non-negligible for close range and/or high zenithal distance,
+ * and only the apparent elevation is changed. The implemented correction uses a few approximations and might be
+ * inaccurate near the horizon or at very low range.
  *
  * @author Romain Serra
  * @see ParallacticRefractionCorrector
@@ -60,7 +58,7 @@ public class ParallacticRefractionModifier implements EstimationModifier<Angular
 
     /** Simple constructor. */
     public ParallacticRefractionModifier() {
-        this(ParallacticRefractionCorrector.DEFAULT_TROPOSPHERE_ALTITUDE,
+        this(ParallacticRefractionCorrector.DEFAULT_ATMOSPHERIC_SCALE_HEIGHT,
                 ParallacticRefractionCorrector.DEFAULT_REFRACTION_INDEX);
     }
 
@@ -113,31 +111,36 @@ public class ParallacticRefractionModifier implements EstimationModifier<Angular
         // Observation object
         final Observer observer = estimated.getObservedMeasurement().getObserver();
         if (observer instanceof GroundObserver groundObserver) {
-            // Satellite height
-            final AbsoluteDate date = estimated.getDate();
-            final SpacecraftState state = estimated.getStates()[0];
+            // Retrieve relative position
+            final TimeStampedPVCoordinates observedPV = estimated.getParticipants()[0];
+            final TimeStampedPVCoordinates stationPV = estimated.getParticipants()[1];
+            final Vector3D relativePosition = observedPV.getPosition().subtract(stationPV.getPosition());
 
-            // Compute original elevation
-            final Frame frame = estimated.getObservedMeasurement().getReferenceFrame();
+            // Build topocentric frame
+            final AbsoluteDate date = estimated.getDate();
             final GeodeticPoint gp = groundObserver.getOffsetGeodeticPoint(date);
             final TopocentricFrame topocentricFrame = new TopocentricFrame(groundObserver.getParentShape(), gp, "station");
-            final double offset = observer.getOffsetValue(estimated.getDate());
-            final AbsoluteDate actualReceptionDate = estimated.getDate().shiftedBy(-offset);
-            final Vector3D raDecLos = state.getPosition(frame).subtract(topocentricFrame.getPosition(actualReceptionDate, frame));
-            final StaticTransform transform = frame.getTransformTo(topocentricFrame, actualReceptionDate);
-            final Vector3D los = transform.transformVector(raDecLos);
+
+            // Compute original line of sight and elevation
+            final Frame raDecFrame = estimated.getObservedMeasurement().getReferenceFrame();
+            final AbsoluteDate receptionDate = estimated.getParticipants()[1].getDate();
+            final Frame stateFrame = estimated.getStates()[0].getFrame();
+            final StaticTransform stateFrameToRadecFrame = stateFrame.getStaticTransformTo(raDecFrame, date);
+            final Vector3D raDecLos = stateFrameToRadecFrame.transformVector(relativePosition);
+            final StaticTransform raDecFrameToAzElFrame = raDecFrame.getStaticTransformTo(topocentricFrame, receptionDate);
+            final Vector3D los = raDecFrameToAzElFrame.transformVector(raDecLos);
             final double elevation = los.getDelta();
 
             // Compute elevation correction
-            final ParallacticRefractionCorrector corrector = new ParallacticRefractionCorrector(getTroposphereAltitude(),
-                    getRefractionIndex());
-            final double distance = state.getPosition(topocentricFrame).getNorm();
-            final double parallacticCorrection = corrector.computeCorrection(elevation, distance);
+            final ParallacticRefractionCorrector corrector = new ParallacticRefractionCorrector(topocentricFrame,
+                    getTroposphereAltitude(), getRefractionIndex());
+            final double distance = relativePosition.getNorm();
+            final double parallacticCorrection = corrector.computeCorrection(new TrackingCoordinates(0., elevation, distance));
 
-            if (parallacticCorrection != 0.) {
+            if (parallacticCorrection > 0.) {
                 // Convert back to RA/Dec corrections
                 final double modifiedElevation = elevation + parallacticCorrection;
-                final Vector3D convertedBack = transform.getInverse().transformVector(new Vector3D(los.getAlpha(), modifiedElevation));
+                final Vector3D convertedBack = raDecFrameToAzElFrame.getInverse().transformVector(new Vector3D(los.getAlpha(), modifiedElevation));
                 final double declinationCorrection = convertedBack.getDelta() - raDecLos.getDelta();
                 final double[] estimatedValue = estimated.getEstimatedValue();
                 final double baseRightAscension = estimatedValue[0] + (convertedBack.getAlpha() - raDecLos.getAlpha());

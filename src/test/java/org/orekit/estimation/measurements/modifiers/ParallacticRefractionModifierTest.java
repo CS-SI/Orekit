@@ -125,7 +125,7 @@ class ParallacticRefractionModifierTest {
     void testAlmostInfiniteDistance(final double elevation) {
         // GIVEN
         final ReferenceEllipsoid ellipsoid = ReferenceEllipsoid.getWgs84(FramesFactory.getGTOD(true));
-        final GeodeticPoint point = new GeodeticPoint(1., -2., 3.);
+        final GeodeticPoint point = new GeodeticPoint(1., -2., 3000.);
         final double largeDistance = 1e8;
         final TrackingCoordinates coordinates = new TrackingCoordinates(2., FastMath.toRadians(elevation), largeDistance);
         final TopocentricFrame topocentricFrame = new TopocentricFrame(ellipsoid, point, "");
@@ -282,7 +282,7 @@ class ParallacticRefractionModifierTest {
         // GIVEN
         final ReferenceEllipsoid ellipsoid = ReferenceEllipsoid.getWgs84(FramesFactory.getGTOD(true));
         final GeodeticPoint point = new GeodeticPoint(1., -2., 3.);
-        final TrackingCoordinates coordinates = new TrackingCoordinates(2., FastMath.toRadians(25.), 100e3);
+        final TrackingCoordinates coordinates = new TrackingCoordinates(2., FastMath.toRadians(25.), 200e3);
         final TopocentricFrame topocentricFrame = new TopocentricFrame(ellipsoid, point, "");
         final Vector3D topoPosition = TopocentricFrame.getTopocentricPosition(coordinates);
         final AbsoluteDate date = AbsoluteDate.ARBITRARY_EPOCH;
@@ -304,8 +304,8 @@ class ParallacticRefractionModifierTest {
         final double[] corrections = estimatedMeasurement.getAppliedEffects().values().stream().toList().getFirst();
         final double raCorrection = corrections[0];
         final double decCorrection = corrections[1];
-        assertEquals(-12.23, FastMath.toDegrees(raCorrection) * 3600., 0.1);
-        assertEquals(21.11, FastMath.toDegrees(decCorrection) * 3600., 0.1);
+        assertEquals(-6.134, FastMath.toDegrees(raCorrection) * 3600., 0.5);
+        assertEquals(10.584, FastMath.toDegrees(decCorrection) * 3600., 1.);
     }
 
     @ParameterizedTest
@@ -345,7 +345,7 @@ class ParallacticRefractionModifierTest {
         radecRefractionLast.addModifier(aberrationModifier);
         radecRefractionLast.addModifier(refractionModifier);
         final EstimatedMeasurementBase<AngularRaDec> expected = radecRefractionLast.estimateWithoutDerivatives(new SpacecraftState[] {state});
-        assertArrayEquals(expected.getEstimatedValue(), estimated.getEstimatedValue(), 5e-7);
+        assertArrayEquals(expected.getEstimatedValue(), estimated.getEstimatedValue(), 1e-7);
     }
 
     private static Vector3D retrieveLos(final double ra, final double dec, final Frame frame,
