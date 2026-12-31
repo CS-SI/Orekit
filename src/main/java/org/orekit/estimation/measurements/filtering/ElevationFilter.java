@@ -17,7 +17,9 @@
 package org.orekit.estimation.measurements.filtering;
 
 import java.util.Arrays;
+import java.util.function.Predicate;
 
+import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.frames.TopocentricFrame;
@@ -38,12 +40,21 @@ public class ElevationFilter<T extends ObservedMeasurement<T>> implements Measur
 
     /**
      * Constructor.
+     * @param function elevation function
+     * @since 14.1
+     */
+    public ElevationFilter(final ElevationValueCrossingFunction function) {
+        this.elevationFunction = function;
+    }
+
+    /**
+     * Constructor.
      * @param topocentricFrame considered by the filter
      * @param threshold minimum elevation for a measurements to be accepted, in radians
      * @since 14.0
      */
     public ElevationFilter(final TopocentricFrame topocentricFrame, final double threshold) {
-        this.elevationFunction = new ElevationValueCrossingFunction(null, topocentricFrame, threshold);
+        this(new ElevationValueCrossingFunction(null, topocentricFrame, threshold));
     }
 
     /**
@@ -58,8 +69,27 @@ public class ElevationFilter<T extends ObservedMeasurement<T>> implements Measur
     /** {@inheritDoc} */
     @Override
     public void filter(final ObservedMeasurement<T> measurement, final SpacecraftState[] states) {
-        if (Arrays.stream(states).mapToDouble(elevationFunction::value).anyMatch(value -> value < 0.)) {
+        if (!test(states)) {
             measurement.setEnabled(false);
         }
+    }
+
+    /**
+     * Method building a predicate from the instance. Useful for measurement generation.
+     * @param <W> measurement type
+     * @return predicate
+     */
+    public <W extends ObservedMeasurement<W>> Predicate<EstimatedMeasurementBase<W>> toPredicate() {
+        return estimatedMeasurementBase -> test(estimatedMeasurementBase.getStates());
+    }
+
+    /**
+     * Method testing if all passed states are above required elevation.
+     * @param states observables
+     * @return filtering flag
+     * @since 14.1
+     */
+    private boolean test(final SpacecraftState[] states) {
+        return Arrays.stream(states).allMatch(spacecraftState -> elevationFunction.value(spacecraftState) >= 0.);
     }
 }

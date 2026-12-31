@@ -18,6 +18,7 @@ package org.orekit.estimation.measurements.filtering;
 
 import java.util.ArrayList;
 import java.util.SortedSet;
+import java.util.function.Predicate;
 
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.linear.MatrixUtils;
@@ -28,9 +29,10 @@ import org.hipparchus.random.GaussianRandomGenerator;
 import org.hipparchus.random.RandomGenerator;
 import org.hipparchus.random.Well19937a;
 import org.hipparchus.util.FastMath;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.orekit.Utils;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
@@ -58,6 +60,7 @@ import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.ElevationDetector;
 import org.orekit.propagation.events.EventDetector;
+import org.orekit.propagation.events.functions.ElevationValueCrossingFunction;
 import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FixedStepSelector;
@@ -65,6 +68,9 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.PVCoordinates;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class ElevationFilteringTest {
 
@@ -73,7 +79,7 @@ public class ElevationFilteringTest {
     final double threshold = FastMath.toRadians(5);
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         Utils.setDataRoot("orbit-determination/february-2016:potential/icgem-format");
         GravityFieldFactory.addPotentialCoefficientsReader(new ICGEMFormatReader("eigen-6s-truncated", true));
     }
@@ -114,7 +120,7 @@ public class ElevationFilteringTest {
 
 
     @Test
-    public void testElevationFilter() {
+    void testElevationFilter() {
 
         //We generate measurements where elevation < threshold
         //Create the initial orbit
@@ -160,12 +166,29 @@ public class ElevationFilteringTest {
                 processMeasurements.add(meas.getObservedMeasurement());
             }
         }
-        Assertions.assertEquals(processMeasurements.size(), measurementsPlusThreshold.size());
+        assertEquals(processMeasurements.size(), measurementsPlusThreshold.size());
         int i = 0;
         for(EstimatedMeasurementBase<?> meas: measurementsPlusThreshold) {
-            Assertions.assertEquals(0.0,  meas.getDate().durationFrom(processMeasurements.get(i).getDate()), 1.0e-9);
-            Assertions.assertEquals(0.0, meas.getObservedValue()[0] - processMeasurements.get(i).getObservedValue()[0], 1);
+            assertEquals(0.0,  meas.getDate().durationFrom(processMeasurements.get(i).getDate()), 1.0e-9);
+            assertEquals(0.0, meas.getObservedValue()[0] - processMeasurements.get(i).getObservedValue()[0], 1);
             i++;
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testPredicate(final boolean filteringIn) {
+        // GIVEN
+        final SpacecraftState spacecraftState = mock();
+        final ElevationValueCrossingFunction crossingFunction = mock();
+        when(crossingFunction.value(spacecraftState)).thenReturn(filteringIn ? 1. : -1.);
+        final ElevationFilter<Range> filter = new ElevationFilter<>(crossingFunction);
+        final EstimatedMeasurementBase<Range> estimatedMeasurementBase = mock();
+        when(estimatedMeasurementBase.getStates()).thenReturn(new SpacecraftState[] {spacecraftState});
+        final Predicate<EstimatedMeasurementBase<Range>> predicate = filter.toPredicate();
+        // WHEN
+        final boolean actual = predicate.test(estimatedMeasurementBase);
+        // THEN
+        assertEquals(filteringIn, actual);
     }
 }
