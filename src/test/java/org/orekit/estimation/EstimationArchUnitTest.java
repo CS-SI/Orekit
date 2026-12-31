@@ -26,9 +26,12 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 class EstimationArchUnitTest {
 
     private static final String MEASUREMENTS_NAME = "..measurements..";
+    private static final String MODIFIERS_NAME = "..measurements.modifiers..";
+    private static final String MODEL_NAME = "..measurements.model..";
+    private static final String FILTERING_NAME = "..measurements.filtering..";
+    private static final String GENERATION_NAME = "..measurements.generation..";
     private static final String SEQUENTIAL_NAME = "..sequential..";
     private static final String IOD_NAME = "..iod..";
-    private static final String MODEL_NAME = "..model..";
     private static final String LEAST_SQUARES_NAME = "..leastsquares..";
 
     // GIVEN
@@ -47,11 +50,23 @@ class EstimationArchUnitTest {
     }
 
     @Test
-    void testNoClassesModelPackageAccess() {
+    void testNoClassesModelSubPackageAccess() {
         // WHEN
         final ArchRule myRule = noClasses()
                 .that().resideInAPackage(MODEL_NAME)
-                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, SEQUENTIAL_NAME, IOD_NAME);
+                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, SEQUENTIAL_NAME, IOD_NAME,
+                        MODIFIERS_NAME, FILTERING_NAME, GENERATION_NAME);
+        // THEN
+        myRule.check(IMPORTED_CLASSES);
+    }
+
+    @Test
+    void testNoClassesModifiersSubPackageAccess() {
+        // WHEN
+        final ArchRule myRule = noClasses()
+                .that().resideInAPackage(MODIFIERS_NAME)
+                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, IOD_NAME, GENERATION_NAME,
+                        FILTERING_NAME, SEQUENTIAL_NAME);
         // THEN
         myRule.check(IMPORTED_CLASSES);
     }
@@ -61,7 +76,7 @@ class EstimationArchUnitTest {
         // WHEN
         final ArchRule myRule = noClasses()
                 .that().resideInAPackage(IOD_NAME)
-                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, SEQUENTIAL_NAME);
+                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, SEQUENTIAL_NAME, GENERATION_NAME);
         // THEN
         myRule.check(IMPORTED_CLASSES);
     }
@@ -71,7 +86,8 @@ class EstimationArchUnitTest {
         // WHEN
         final ArchRule myRule = noClasses()
                 .that().resideInAPackage(LEAST_SQUARES_NAME)
-                .should().dependOnClassesThat().resideInAnyPackage(SEQUENTIAL_NAME, IOD_NAME, MODEL_NAME);
+                .should().dependOnClassesThat().resideInAnyPackage(SEQUENTIAL_NAME, IOD_NAME, MODEL_NAME,
+                        MODIFIERS_NAME, GENERATION_NAME);
         // THEN
         myRule.check(IMPORTED_CLASSES);
     }
@@ -81,8 +97,32 @@ class EstimationArchUnitTest {
         // WHEN
         final ArchRule myRule = noClasses()
                 .that().resideInAPackage(SEQUENTIAL_NAME)
-                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, IOD_NAME, MODEL_NAME);
+                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, IOD_NAME, MODEL_NAME,
+                        GENERATION_NAME);
         // THEN
         myRule.check(IMPORTED_CLASSES);
     }
+
+    @Test
+    void testNoClassesGenerationSubPackageAccess() {
+        // WHEN
+        final ArchRule myRule = noClasses()
+                .that().resideInAPackage(GENERATION_NAME)
+                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, IOD_NAME, FILTERING_NAME,
+                        MODIFIERS_NAME, SEQUENTIAL_NAME);
+        // THEN
+        myRule.check(IMPORTED_CLASSES);
+    }
+
+    @Test
+    void testNoClassesFilteringSubPackageAccess() {
+        // WHEN
+        final ArchRule myRule = noClasses()
+                .that().resideInAPackage(FILTERING_NAME)
+                .should().dependOnClassesThat().resideInAnyPackage(LEAST_SQUARES_NAME, IOD_NAME, GENERATION_NAME,
+                        MODIFIERS_NAME, SEQUENTIAL_NAME);
+        // THEN
+        myRule.check(IMPORTED_CLASSES);
+    }
+
 }
