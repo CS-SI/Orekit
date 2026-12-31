@@ -17,6 +17,7 @@
 package org.orekit.estimation.measurements.generation;
 
 import java.util.SortedSet;
+import java.util.function.Predicate;
 
 import org.hipparchus.linear.MatrixUtils;
 import org.hipparchus.linear.RealMatrix;
@@ -35,6 +36,7 @@ import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservableSatellite;
 import org.orekit.estimation.measurements.TDOA;
+import org.orekit.estimation.measurements.filtering.ElevationFilter;
 import org.orekit.estimation.measurements.modifiers.Bias;
 import org.orekit.estimation.measurements.modifiers.MeasurementNoise;
 import org.orekit.orbits.OrbitParamsType;
@@ -95,8 +97,10 @@ class TDOABuilderTest {
         generator.addPropagator(buildPropagator()); // dummy second propagator
         ObservableSatellite satellite = generator.addPropagator(buildPropagator()); // useful third propagator
         generator.addPropagator(buildPropagator()); // dummy fourth propagator
+        final Predicate<EstimatedMeasurementBase<TDOA>> predicate = new ElevationFilter<>(emitter.getBaseFrame(), 0.).toPredicate();  // conservative predicate
         generator.addScheduler(new EventBasedScheduler<>(getBuilder(new Well19937a(seed), emitter, receiver, satellite),
                                                          new FixedStepSelector(step, TimeScalesFactory.getUTC()),
+                                                         predicate,
                                                          generator.getPropagator(satellite),
                                                          BooleanDetector.andCombine(EstimationTestUtils.getElevationDetector(emitter.getBaseFrame(),
                                                                                                                              FastMath.toRadians(5.0)),
@@ -115,6 +119,7 @@ class TDOABuilderTest {
         AbsoluteDate previous = null;
         AbsoluteDate tInf = t0.isBefore(t1) ? t0 : t1;
         AbsoluteDate tSup = t0.isBefore(t1) ? t1 : t0;
+        Assertions.assertNotEquals(0, measurements.size());
         for (EstimatedMeasurementBase<?> measurement : measurements) {
             AbsoluteDate date = measurement.getDate();
             double[] m = measurement.getObservedValue();
