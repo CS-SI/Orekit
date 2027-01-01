@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Romain Serra.
+/* Copyright 2022-2027 Romain Serra.
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,9 @@
  */
 package org.orekit.propagation.events.handlers;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.hipparchus.ode.events.Action;
 import org.hipparchus.util.Pair;
 import org.orekit.frames.Frame;
@@ -25,9 +28,6 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.AbsolutePVCoordinates;
 import org.orekit.utils.PVCoordinates;
 import org.orekit.utils.PVCoordinatesProvider;
-
-import java.util.ArrayList;
-import java.util.List;
 
 
 /**

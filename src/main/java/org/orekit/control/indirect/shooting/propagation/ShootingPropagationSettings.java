@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Romain Serra
+/* Copyright 2022-2027 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,8 @@
  */
 package org.orekit.control.indirect.shooting.propagation;
 
+import java.util.List;
+
 import org.orekit.annotation.DefaultDataContext;
 import org.orekit.attitudes.AttitudeProvider;
 import org.orekit.attitudes.AttitudeProviderModifier;
@@ -23,8 +25,6 @@ import org.orekit.attitudes.FrameAlignedProvider;
 import org.orekit.forces.ForceModel;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
-
-import java.util.List;
 
 /**
  * Defines propagation settings for indirect shooting methods.

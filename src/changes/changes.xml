@@ -20,6 +20,9 @@
   </properties>
   <body>
       <release version="14.1" date="TBD" description="TBD">
+          <action dev="serrof" type="add" issue="2086">
+              Introduced interface to easily generate measurement predicates from sieves.
+          </action>
     </release>
     <release version="14.0" date="2026-12-09" description="14.0 is a major release.">
           <action dev="maxime" type="fix" issue="2071">
