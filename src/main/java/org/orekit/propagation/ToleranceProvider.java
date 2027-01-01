@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Romain Serra
+/* Copyright 2022-2027 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,8 @@
  */
 package org.orekit.propagation;
 
+import java.util.Arrays;
+
 import org.hipparchus.CalculusFieldElement;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
@@ -28,8 +30,6 @@ import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.numerical.FieldNumericalPropagator;
 import org.orekit.propagation.numerical.NumericalPropagator;
 import org.orekit.utils.PVCoordinates;
-
-import java.util.Arrays;
 
 /**
  * Interface to define integration tolerances for adaptive schemes (like the embedded Runge-Kutta ones) propagating

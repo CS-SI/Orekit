@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Romain Serra
+/* Copyright 2022-2027 Romain Serra
  * Licensed to CS GROUP (CS) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -16,6 +16,9 @@
  */
 package org.orekit.propagation.numerical;
 
+import java.util.Arrays;
+import java.util.List;
+
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import org.orekit.errors.OrekitIllegalArgumentException;
@@ -24,9 +27,6 @@ import org.orekit.forces.ForceModel;
 import org.orekit.orbits.OrbitParamsType;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.SpacecraftState;
-
-import java.util.Arrays;
-import java.util.List;
 
 /**
  * First-order differential model representing the equations of motion.

@@ -32,7 +32,7 @@ import org.orekit.propagation.SpacecraftState;
  * @author David Soulard
  * @since 10.2
  */
-public class ResidualFilter<T extends ObservedMeasurement<T>> implements MeasurementFilter<T> {
+public class ResidualFilter<T extends ObservedMeasurement<T>> implements MeasurementPredicateFactory, MeasurementFilter<T> {
 
     /** Threshold over which the measurement will be rejected. */
     private final double threshold;
@@ -63,24 +63,32 @@ public class ResidualFilter<T extends ObservedMeasurement<T>> implements Measure
     @Override
     public void filter(final ObservedMeasurement<T> measurement, final SpacecraftState[] states) {
 
+        if (!test(measurement, states)) {
+            measurement.setEnabled(false);
+        }
+
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public <W extends ObservedMeasurement<W>> boolean test(final ObservedMeasurement<W> observedMeasurement,
+                                                           final SpacecraftState[] states) {
         // Computation of the estimated value of the measurement
-        final EstimatedMeasurementBase<T> estimated      = measurement.estimateWithoutDerivatives(states);
+        final EstimatedMeasurementBase<W> estimated      = observedMeasurement.estimateWithoutDerivatives(states);
         final double[]                    estimatedValue = estimated.getEstimatedValue();
 
         // Observed parameters (i.e. value and standard deviation)
-        final double[] observedValue = measurement.getObservedValue();
-        final double[] sigma         = measurement.getTheoreticalStandardDeviation();
+        final double[] observedValue = observedMeasurement.getObservedValue();
+        final double[] sigma         = observedMeasurement.getTheoreticalStandardDeviation();
 
         // Check if observed value is not too far from estimation
         for (int i = 0; i < observedValue.length; i++) {
             final double criticalValue = scaling ? threshold * sigma[i] : threshold;
             if (FastMath.abs(observedValue[i] - estimatedValue[i]) > criticalValue) {
                 // Observed value is too far, measurement is disabled
-                measurement.setEnabled(false);
-                break;
+                return false;
             }
         }
-
+        return true;
     }
-
 }

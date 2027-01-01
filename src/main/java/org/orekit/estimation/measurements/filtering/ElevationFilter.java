@@ -17,9 +17,7 @@
 package org.orekit.estimation.measurements.filtering;
 
 import java.util.Arrays;
-import java.util.function.Predicate;
 
-import org.orekit.estimation.measurements.EstimatedMeasurementBase;
 import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.frames.TopocentricFrame;
@@ -33,7 +31,7 @@ import org.orekit.propagation.events.functions.ElevationValueCrossingFunction;
  * @author David Soulard
  * @since 10.2
  */
-public class ElevationFilter<T extends ObservedMeasurement<T>> implements MeasurementFilter<T> {
+public class ElevationFilter<T extends ObservedMeasurement<T>> implements MeasurementPredicateFactory, MeasurementFilter<T> {
 
     /** Event function used to filter out. */
     private final ElevationValueCrossingFunction elevationFunction;
@@ -69,27 +67,15 @@ public class ElevationFilter<T extends ObservedMeasurement<T>> implements Measur
     /** {@inheritDoc} */
     @Override
     public void filter(final ObservedMeasurement<T> measurement, final SpacecraftState[] states) {
-        if (!test(states)) {
+        if (!test(measurement, states)) {
             measurement.setEnabled(false);
         }
     }
 
-    /**
-     * Method building a predicate from the instance. Useful for measurement generation.
-     * @param <W> measurement type
-     * @return predicate
-     */
-    public <W extends ObservedMeasurement<W>> Predicate<EstimatedMeasurementBase<W>> toPredicate() {
-        return estimatedMeasurementBase -> test(estimatedMeasurementBase.getStates());
-    }
-
-    /**
-     * Method testing if all passed states are above required elevation.
-     * @param states observables
-     * @return filtering flag
-     * @since 14.1
-     */
-    private boolean test(final SpacecraftState[] states) {
+    /** {@inheritDoc} */
+    @Override
+    public <W extends ObservedMeasurement<W>> boolean test(final ObservedMeasurement<W> observedMeasurement,
+                                                           final SpacecraftState[] states) {
         return Arrays.stream(states).allMatch(spacecraftState -> elevationFunction.value(spacecraftState) >= 0.);
     }
 }
