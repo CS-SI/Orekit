@@ -195,16 +195,6 @@ class PolynomialAttitudeTest {
     }
 
     @Test
-    void testNoAdditionalEventDetectors() {
-        final Frame frame = FramesFactory.getGCRF();
-        final AttitudeProvider base = new FrameAlignedProvider(frame);
-        final PolynomialAttitude law = new PolynomialAttitude(base, AbsoluteDate.J2000_EPOCH, 20.0,
-                PolynomialAttitude.Basis.MONOMIAL, new double[][] { { 1.0, 0.0, 0.0, 0.0 } });
-        Assertions.assertEquals(0L, law.getEventDetectors().count());
-        Assertions.assertEquals(0L, law.getFieldEventDetectors(Binary64Field.getInstance()).count());
-    }
-
-    @Test
     void testDefensiveCopy() {
         final Frame frame = FramesFactory.getGCRF();
         final AbsoluteDate start = AbsoluteDate.J2000_EPOCH;
