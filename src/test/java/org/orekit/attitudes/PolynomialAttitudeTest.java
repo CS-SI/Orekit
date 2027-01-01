@@ -16,8 +16,6 @@
  */
 package org.orekit.attitudes;
 
-import java.util.List;
-
 import org.hipparchus.geometry.euclidean.threed.Rotation;
 import org.hipparchus.geometry.euclidean.threed.RotationConvention;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
@@ -29,12 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
-import org.orekit.propagation.events.DateDetector;
-import org.orekit.propagation.events.EventDetector;
-import org.orekit.propagation.events.FieldDateDetector;
-import org.orekit.propagation.events.FieldEventDetector;
-import org.orekit.propagation.events.handlers.FieldResetDerivativesOnEvent;
-import org.orekit.propagation.events.handlers.ResetDerivativesOnEvent;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 
@@ -96,6 +88,46 @@ class PolynomialAttitudeTest {
                 checkAttitude(expected, law.getAttitude(null, date, frame));
                 checkAttitude(expected, law.getAttitude(null, new FieldAbsoluteDate<>(field, date), frame).toAttitude());
             }
+        }
+    }
+
+    @Test
+    void testGeneralQuaternionKinematics() {
+        final Frame frame = FramesFactory.getGCRF();
+        final AbsoluteDate start = AbsoluteDate.J2000_EPOCH;
+        final double duration = 8.0;
+        final AttitudeProvider base = new FrameAlignedProvider(frame);
+        final Binary64Field field = Binary64Field.getInstance();
+        final PolynomialAttitude law = new PolynomialAttitude(base, start, duration,
+                PolynomialAttitude.Basis.MONOMIAL, new double[][] {
+                    { 1.0, 0.1, -0.2, 0.3 },
+                    { 0.2, 0.0,  0.4, 0.0 },
+                    { 0.0, 0.3,  0.0, -0.15 }
+                });
+        for (final double dt : new double[] { 0.0, 1.0, 3.0, 6.0, duration }) {
+            final double tau = dt / duration;
+            // Evaluate the unnormalized quaternion and its time derivatives analytically.
+            final double p0 = 1.0 + 0.2 * tau;
+            final double p0Dot = 0.2 / duration;
+            final Vector3D p = new Vector3D(0.1 + 0.3 * tau * tau, -0.2 + 0.4 * tau,
+                                            0.3 - 0.15 * tau * tau);
+            final Vector3D pDot = new Vector3D(0.6 * tau / duration, 0.4 / duration,
+                                               -0.3 * tau / duration);
+            final Vector3D pDotDot = new Vector3D(0.6 / (duration * duration), 0.0,
+                                                  -0.3 / (duration * duration));
+            final double normSq = p0 * p0 + p.getNormSq();
+            final double normSqDot = 2.0 * (p0 * p0Dot + p.dotProduct(pDot));
+            // Use the unnormalized quaternion directly; no automatic differentiation.
+            final Vector3D spin = pDot.scalarMultiply(p0).subtract(p.scalarMultiply(p0Dot))
+                                      .subtract(p.crossProduct(pDot)).scalarMultiply(2.0 / normSq);
+            final Vector3D acceleration = pDotDot.scalarMultiply(p0).subtract(p.crossProduct(pDotDot))
+                                                 .scalarMultiply(2.0 / normSq)
+                                                 .subtract(spin.scalarMultiply(normSqDot / normSq));
+            final Rotation rotation = new Rotation(p0, p.getX(), p.getY(), p.getZ(), true);
+            final AbsoluteDate date = start.shiftedBy(dt);
+            final Attitude expected = new Attitude(date, frame, rotation, spin, acceleration);
+            checkAttitude(expected, law.getAttitude(null, date, frame));
+            checkAttitude(expected, law.getAttitude(null, new FieldAbsoluteDate<>(field, date), frame).toAttitude());
         }
     }
 
@@ -163,38 +195,13 @@ class PolynomialAttitudeTest {
     }
 
     @Test
-    void testEventDetectors() {
+    void testNoAdditionalEventDetectors() {
         final Frame frame = FramesFactory.getGCRF();
-        final AbsoluteDate start = AbsoluteDate.J2000_EPOCH;
-        final double duration = 20.0;
-        final double[][] identity = { { 1.0, 0.0, 0.0, 0.0 } };
-        // Use an underlying law with its own detectors to verify that they are preserved.
-        final PolynomialAttitude base = new PolynomialAttitude(new FrameAlignedProvider(frame),
-                start.shiftedBy(-40.0), duration, PolynomialAttitude.Basis.MONOMIAL, identity);
-        final PolynomialAttitude law = new PolynomialAttitude(base, start, duration,
-                PolynomialAttitude.Basis.MONOMIAL, identity);
-        final List<EventDetector> detectors = law.getEventDetectors().toList();
-        Assertions.assertEquals(2, detectors.size());
-        for (int i = 0; i < detectors.size(); ++i) {
-            final AbsoluteDate expected = i == 0 ? start.shiftedBy(-40.0) : start;
-            final DateDetector detector = Assertions.assertInstanceOf(DateDetector.class, detectors.get(i));
-            Assertions.assertEquals(2, detector.getDates().size());
-            Assertions.assertEquals(expected, detector.getDates().get(0).getDate());
-            Assertions.assertEquals(expected.shiftedBy(duration), detector.getDates().get(1).getDate());
-            Assertions.assertInstanceOf(ResetDerivativesOnEvent.class, detector.getHandler());
-        }
-        final Binary64Field field = Binary64Field.getInstance();
-        final List<FieldEventDetector<Binary64>> fieldDetectors = law.getFieldEventDetectors(field).toList();
-        Assertions.assertEquals(2, fieldDetectors.size());
-        for (int i = 0; i < fieldDetectors.size(); ++i) {
-            final AbsoluteDate expected = i == 0 ? start.shiftedBy(-40.0) : start;
-            final FieldDateDetector<?> detector = Assertions.assertInstanceOf(FieldDateDetector.class,
-                                                                                fieldDetectors.get(i));
-            Assertions.assertEquals(2, detector.getDates().size());
-            Assertions.assertEquals(expected, detector.getDates().get(0).getDate().toAbsoluteDate());
-            Assertions.assertEquals(expected.shiftedBy(duration), detector.getDates().get(1).getDate().toAbsoluteDate());
-            Assertions.assertInstanceOf(FieldResetDerivativesOnEvent.class, detector.getHandler());
-        }
+        final AttitudeProvider base = new FrameAlignedProvider(frame);
+        final PolynomialAttitude law = new PolynomialAttitude(base, AbsoluteDate.J2000_EPOCH, 20.0,
+                PolynomialAttitude.Basis.MONOMIAL, new double[][] { { 1.0, 0.0, 0.0, 0.0 } });
+        Assertions.assertEquals(0L, law.getEventDetectors().count());
+        Assertions.assertEquals(0L, law.getFieldEventDetectors(Binary64Field.getInstance()).count());
     }
 
     @Test

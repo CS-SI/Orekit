@@ -16,11 +16,7 @@
  */
 package org.orekit.attitudes;
 
-import java.util.List;
-import java.util.stream.Stream;
-
 import org.hipparchus.CalculusFieldElement;
-import org.hipparchus.Field;
 import org.hipparchus.analysis.differentiation.FieldUnivariateDerivative2;
 import org.hipparchus.analysis.differentiation.UnivariateDerivative2;
 import org.hipparchus.analysis.polynomials.PolynomialFunction;
@@ -29,15 +25,12 @@ import org.hipparchus.exception.LocalizedCoreFormats;
 import org.hipparchus.geometry.euclidean.threed.FieldRotation;
 import org.orekit.errors.OrekitIllegalArgumentException;
 import org.orekit.frames.Frame;
-import org.orekit.propagation.events.EventDetector;
-import org.orekit.propagation.events.FieldEventDetector;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.FieldAbsoluteDate;
 import org.orekit.utils.AngularCoordinates;
 import org.orekit.utils.FieldAngularCoordinates;
 import org.orekit.utils.FieldPVCoordinatesProvider;
 import org.orekit.utils.PVCoordinatesProvider;
-import org.orekit.utils.drivers.ParameterDriver;
 
 /** Attitude law applying a polynomial quaternion offset to an underlying attitude law.
  * <p>
@@ -58,8 +51,6 @@ import org.orekit.utils.drivers.ParameterDriver;
  * <p>
  * Continuity of rotation, rotation rate and rotation acceleration at the interval boundaries is
  * the responsibility of the caller through the appropriate selection of polynomial coefficients.
- * This law provides date detectors at both boundaries to reset the derivatives of integration-based
- * propagators at potential discontinuities.
  * </p>
  * @author rocca
  * @since 14.1
@@ -214,21 +205,6 @@ public class PolynomialAttitude implements AttitudeProviderModifier {
             return base;
         }
         return new FieldAttitude<>(date, frame, getOffset(date).addOffset(base.getOrientation()));
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Stream<EventDetector> getEventDetectors(final List<ParameterDriver> parameterDrivers) {
-        return Stream.concat(underlying.getEventDetectors(parameterDrivers),
-                             Stream.of(getDateDetector(start, end)));
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public <T extends CalculusFieldElement<T>> Stream<FieldEventDetector<T>>
-        getFieldEventDetectors(final Field<T> field, final List<ParameterDriver> parameterDrivers) {
-        return Stream.concat(underlying.getFieldEventDetectors(field, parameterDrivers),
-                             Stream.of(getFieldDateDetector(field, start, end)));
     }
 
     /** Get the offset angular coordinates.
