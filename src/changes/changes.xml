@@ -20,6 +20,9 @@
   </properties>
   <body>
       <release version="14.1" date="TBD" description="TBD">
+          <action dev="serrof" type="add" issue="2087">
+              Introduced class to build measurement filter from any event function.
+          </action>
           <action dev="serrof" type="add" issue="2086">
               Introduced interface to easily generate measurement predicates from sieves.
           </action>

@@ -16,12 +16,9 @@
  */
 package org.orekit.estimation.measurements.filtering;
 
-import java.util.Arrays;
-
 import org.orekit.estimation.measurements.GroundStation;
 import org.orekit.estimation.measurements.ObservedMeasurement;
 import org.orekit.frames.TopocentricFrame;
-import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.events.functions.ElevationValueCrossingFunction;
 
 /**
@@ -31,10 +28,7 @@ import org.orekit.propagation.events.functions.ElevationValueCrossingFunction;
  * @author David Soulard
  * @since 10.2
  */
-public class ElevationFilter<T extends ObservedMeasurement<T>> implements MeasurementPredicateFactory, MeasurementFilter<T> {
-
-    /** Event function used to filter out. */
-    private final ElevationValueCrossingFunction elevationFunction;
+public class ElevationFilter<T extends ObservedMeasurement<T>> extends EventBasedMeasurementFilter<T> {
 
     /**
      * Constructor.
@@ -42,7 +36,7 @@ public class ElevationFilter<T extends ObservedMeasurement<T>> implements Measur
      * @since 14.1
      */
     public ElevationFilter(final ElevationValueCrossingFunction function) {
-        this.elevationFunction = function;
+        super(function);
     }
 
     /**
@@ -52,7 +46,7 @@ public class ElevationFilter<T extends ObservedMeasurement<T>> implements Measur
      * @since 14.0
      */
     public ElevationFilter(final TopocentricFrame topocentricFrame, final double threshold) {
-        this(new ElevationValueCrossingFunction(null, topocentricFrame, threshold));
+        super(new ElevationValueCrossingFunction(null, topocentricFrame, threshold));
     }
 
     /**
@@ -64,18 +58,4 @@ public class ElevationFilter<T extends ObservedMeasurement<T>> implements Measur
         this(station.getBaseFrame(), threshold);
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public void filter(final ObservedMeasurement<T> measurement, final SpacecraftState[] states) {
-        if (!test(measurement, states)) {
-            measurement.setEnabled(false);
-        }
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public <W extends ObservedMeasurement<W>> boolean test(final ObservedMeasurement<W> observedMeasurement,
-                                                           final SpacecraftState[] states) {
-        return Arrays.stream(states).allMatch(spacecraftState -> elevationFunction.value(spacecraftState) >= 0.);
-    }
 }
